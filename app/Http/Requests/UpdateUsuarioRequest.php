@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\UnidadCompatibleConRol;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -34,6 +35,7 @@ class UpdateUsuarioRequest extends FormRequest
             'username' => ['required', 'string', 'max:60', Rule::unique('usuarios', 'username')->ignore($usuarioId)],
             'password' => ['nullable', 'string', 'min:8', 'max:255'],
             'rol_id' => ['required', 'integer', 'exists:roles,id'],
+            'unidad_id' => ['required', 'integer', 'exists:unidades,id', new UnidadCompatibleConRol($this->input('rol_id'))],
         ];
     }
 }

@@ -30,6 +30,11 @@ class UsuarioResource extends JsonResource
                 'codigo' => $usuario->rol->codigo,
                 'nombre' => $usuario->rol->nombre,
             ] : null,
+            'unidad' => $usuario->unidad ? [
+                'id' => $usuario->unidad->id,
+                'codigo' => $usuario->unidad->codigo,
+                'nombre' => $usuario->unidad->nombre,
+            ] : null,
         ];
     }
 }

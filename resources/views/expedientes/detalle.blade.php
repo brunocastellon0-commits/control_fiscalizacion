@@ -257,6 +257,8 @@
                 errorRemision: null,
                 archivoRemision: null,
                 formRemision: { unidad_id: '', motivo: '' },
+                unidadesRemision: [],
+                cargandoUnidadesRemision: false,
 
                 // Incompetencia (B4.2 / CTR-10)
                 modalIncompetenciaOpen: false,
@@ -1245,7 +1247,19 @@
                     }
                 },
 
-                abrirModalRemision(modo) {
+                async cargarUnidadesRemision() {
+                    this.cargandoUnidadesRemision = true;
+                    try {
+                        const { ok, data } = await window.apiFetch('/api/unidades?externas=1');
+                        this.unidadesRemision = ok ? (data.data || []) : [];
+                    } catch (e) {
+                        this.unidadesRemision = [];
+                    } finally {
+                        this.cargandoUnidadesRemision = false;
+                    }
+                },
+
+                async abrirModalRemision(modo) {
                     this.modoRemision = modo;
                     this.formRemision = { unidad_id: '', motivo: '' };
                     this.archivoRemision = null;
@@ -1253,6 +1267,7 @@
                     const input = document.getElementById('adjuntoRemision');
                     if (input) input.value = '';
                     this.modalRemisionOpen = true;
+                    await this.cargarUnidadesRemision();
                 },
                 cerrarModalRemision() { this.modalRemisionOpen = false; },
                 manejarArchivoRemision(event) { this.archivoRemision = event.target.files[0] || null; },

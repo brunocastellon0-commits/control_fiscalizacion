@@ -22,7 +22,7 @@
             Principal
         </div>
 
-        <template x-if="usuario?.rol && usuario.rol !== 'ENCARGADA' && usuario.rol !== 'ADMIN' && usuario.rol !== 'VENTANILLA'">
+        <template x-if="usuario?.rol && !['ENCARGADA', 'ADMIN', 'VENTANILLA', 'FUNCIONARIO_TRANSPARENCIA', 'FUNCIONARIO_SUMARIANTE', 'FUNCIONARIO_JUZGADO_DISCIPLINARIO'].includes(usuario.rol)">
             <div class="space-y-1">
                 <a href="/expedientes" title="Bandeja de entrada"
                     :class="activo('/expedientes') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
@@ -30,6 +30,18 @@
                     <i class="fa-solid fa-inbox w-5 text-center text-[15px]"
                         :class="activo('/expedientes') ? 'text-verde-profundo' : 'text-white/70'"></i>
                     <span class="sidebar-label">Bandeja de entrada</span>
+                </a>
+            </div>
+        </template>
+
+        <template x-if="usuario?.unidad && usuario.unidad !== 'CONTROL_Y_FISCALIZACION'">
+            <div class="space-y-1">
+                <a href="/unidad/bandeja" title="Bandeja de la unidad"
+                    :class="activo('/unidad/bandeja') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
+                    class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
+                    <i class="fa-solid fa-inbox w-5 text-center text-[15px]"
+                        :class="activo('/unidad/bandeja') ? 'text-verde-profundo' : 'text-white/70'"></i>
+                    <span class="sidebar-label">Bandeja de la unidad</span>
                 </a>
             </div>
         </template>
@@ -165,7 +177,7 @@
             </div>
         </template>
 
-        <template x-if="usuario?.rol && usuario.rol !== 'ADMIN' && usuario.rol !== 'VENTANILLA'">
+        <template x-if="usuario?.unidad === 'CONTROL_Y_FISCALIZACION' && usuario?.rol !== 'ADMIN' && usuario?.rol !== 'VENTANILLA'">
             <div class="space-y-1 mt-4">
                 <div class="sidebar-section px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
                     Reportes

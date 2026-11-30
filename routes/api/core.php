@@ -21,6 +21,7 @@ use App\Http\Controllers\HistorialOperativoController;
 use App\Http\Controllers\ReglamentoController;
 use App\Http\Controllers\TransferenciaUnidadController;
 use App\Http\Controllers\UnidadController;
+use App\Http\Controllers\UnidadExternaController;
 use Illuminate\Support\Facades\Route;
 
 // Sesión de usuario (Sanctum)
@@ -73,6 +74,10 @@ Route::post('/expedientes/{expediente}/nurej-hijo', [ExpedienteController::class
 // Unidades inter: par Remisión/Recepción (RF-05 / CTR-04 y CTR-05, solo Encargada)
 Route::post('/expedientes/{expediente}/remitir-unidad', [TransferenciaUnidadController::class, 'remitir']);
 Route::post('/expedientes/{expediente}/registrar-recepcion', [TransferenciaUnidadController::class, 'registrarRecepcion']);
+
+// Bandeja de entrada y consulta de solo lectura de una unidad externa
+Route::get('/unidad/bandeja', [UnidadExternaController::class, 'bandeja']);
+Route::get('/unidad/bandeja/{expediente}', [UnidadExternaController::class, 'show']);
 
 // Dashboard operativo de la Encargada
 Route::get('/encargada/dashboard', [EncargadaDashboardController::class, 'index']);

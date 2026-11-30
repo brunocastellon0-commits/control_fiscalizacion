@@ -175,6 +175,7 @@
         $usuarioInicial = [
             'nombre' => trim(($usuarioAutenticado?->nombres ?? '') . ' ' . ($usuarioAutenticado?->apellidos ?? '')),
             'rol' => $usuarioAutenticado?->rol?->codigo,
+            'unidad' => $usuarioAutenticado?->unidad?->codigo,
         ];
 
         // Rutas de los logos del sidebar. Los archivos van en public/images/.
@@ -313,9 +314,13 @@
                     const etiquetas = {
                         ADMIN: 'Administrador',
                         ENCARGADA: 'Encargada',
+                        VENTANILLA: 'Ventanilla',
                         TECNICO: 'Técnico',
                         AUD_JURIDICO: 'Auditor jurídico',
                         AUD_FINANCIERO: 'Auditor financiero',
+                        FUNCIONARIO_TRANSPARENCIA: 'Funcionario de Transparencia',
+                        FUNCIONARIO_SUMARIANTE: 'Funcionario de la Autoridad Sumariante',
+                        FUNCIONARIO_JUZGADO_DISCIPLINARIO: 'Funcionario del Juzgado Disciplinario',
                     };
                     return etiquetas[rol] ?? (rol || '');
                 },
@@ -329,6 +334,7 @@
                             this.usuario = data;
                             this.usuario.nombre = [data.nombres, data.apellidos].filter(Boolean).join(' ').trim();
                             this.usuario.rol = data.rol?.codigo || data.rol || '';
+                            this.usuario.unidad = data.unidad?.codigo || '';
                         } else {
                             this.usuarioError = data?.message || 'No se pudo cargar la información del usuario.';
                         }

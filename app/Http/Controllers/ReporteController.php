@@ -6,6 +6,7 @@ use App\Exports\ReporteExport;
 use App\Models\CatalogoEstado;
 use App\Models\Expediente;
 use App\Models\Rol;
+use App\Models\Unidad;
 use App\Models\Usuario;
 use App\Services\ReporteDatosService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -159,6 +160,15 @@ class ReporteController extends Controller
             ($usuario->rol?->codigo ?? null) === Rol::CODIGO_VENTANILLA,
             403,
             'El rol de Ventanilla no tiene acceso a los reportes institucionales.',
+        );
+
+        // Los reportes institucionales son de Control y Fiscalización: los
+        // usuarios de unidades externas (funcionarios, Ventanilla de
+        // Representación Distrital) no los consultan.
+        abort_if(
+            ($usuario->unidad?->codigo ?? null) !== Unidad::CODIGO_CONTROL,
+            403,
+            'Los usuarios de unidades externas no tienen acceso a los reportes institucionales.',
         );
     }
 

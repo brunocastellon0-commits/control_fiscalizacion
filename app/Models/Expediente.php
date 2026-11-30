@@ -151,4 +151,16 @@ class Expediente extends Model
     {
         return $this->hasMany(Transferencia::class, 'expediente_id');
     }
+
+    /**
+     * Transferencias inter-unidad Remisión/Recepción (RF-05, tabla
+     * `transferencias_unidad`). No confundir con `transferencias()`, que
+     * corresponde al reparto institucional.
+     *
+     * @return HasMany<TransferenciaUnidad, $this>
+     */
+    public function transferenciasUnidad(): HasMany
+    {
+        return $this->hasMany(TransferenciaUnidad::class, 'expediente_id');
+    }
 }

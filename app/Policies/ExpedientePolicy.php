@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\CatalogoActuado;
 use App\Models\Expediente;
 use App\Models\Rol;
+use App\Models\Unidad;
 use App\Models\Usuario;
 use App\Services\AmpliacionService;
 use App\Services\CierreExpedienteService;
@@ -478,6 +479,40 @@ class ExpedientePolicy
         return $user->activo
             && ($user->rol?->codigo ?? null) === Rol::CODIGO_ENCARGADA
             && $expediente->estadoActual?->codigo === TransferenciaUnidadService::ESTADO_REMITIDO_UNIDAD_EXTERNA;
+    }
+
+    /**
+     * Bandeja de entrada de una unidad externa. Regla por unidad, no por
+     * rol: cualquier usuario activo cuya unidad no sea Control y
+     * Fiscalización (incluida la Ventanilla de Representación Distrital y
+     * los funcionarios de las otras unidades). Control y Fiscalización es
+     * la casa: su gente usa las bandejas operativas normales.
+     */
+    public function bandejaUnidadExterna(Usuario $user): bool
+    {
+        if (! $user->activo || $user->unidad === null) {
+            return false;
+        }
+
+        return $user->unidad->codigo !== Unidad::CODIGO_CONTROL;
+    }
+
+    /**
+     * Consulta de solo lectura de un expediente recibido por la unidad del
+     * usuario: existe al menos una remisión cuyo destino fue su unidad.
+     * No habilita acciones ni escritura: la recepción la registra la
+     * Encargada (CTR-05).
+     */
+    public function verDetalleUnidadExterna(Usuario $user, Expediente $expediente): bool
+    {
+        if (! $this->bandejaUnidadExterna($user)) {
+            return false;
+        }
+
+        return $expediente->transferenciasUnidad()
+            ->where('tipo', TransferenciaUnidadService::TIPO_REMISION)
+            ->where('unidad_id', $user->unidad_id)
+            ->exists();
     }
 
     /**
