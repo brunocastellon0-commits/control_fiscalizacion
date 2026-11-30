@@ -19,9 +19,13 @@ use Database\Seeders\CatalogoEstadoSeeder;
 use Database\Seeders\ReglamentoSeeder;
 use Database\Seeders\RolSeeder;
 use Database\Seeders\UnidadSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
+
+use function Pest\Laravel\actingAs;
 
 /**
  * Semilla CTR-10: catálogos reales vía seeder (incluye el alta del par
@@ -31,6 +35,8 @@ use Tests\TestCase;
  */
 function incmpSemilla(TestCase $test): array
 {
+    Storage::fake('local');
+
     foreach ([
         RolSeeder::class,
         CatalogoEstadoSeeder::class,
@@ -120,10 +126,13 @@ function incmpAbrirPlazo(Expediente $expediente): Plazo
 
 function incmpSolicitar(Expediente $expediente, array $payload = [])
 {
-    return test()->postJson("/api/expedientes/{$expediente->id}/incompetencia/solicitar", array_merge([
+    return test()->post("/api/expedientes/{$expediente->id}/incompetencia/solicitar", array_merge([
         'unidad_destino_id' => Unidad::where('codigo', 'TRANSPARENCIA')->firstOrFail()->id,
         'motivo' => 'Indicios de delito de corrupción que competen a otra unidad (RN-09 Fase 5).',
-    ], $payload));
+        'adjunto' => UploadedFile::fake()->create('derivacion_transparencia.pdf', 100, 'application/pdf'),
+    ], $payload), [
+        'Accept' => 'application/json',
+    ]);
 }
 
 function incmpVistoBueno(Expediente $expediente, array $payload = [])
@@ -454,7 +463,7 @@ it('el seeder da de baja los tipos del flujo B1.3 y registra el par CTR-10 con s
 
     $solicitud = CatalogoActuado::where('codigo', TransparenciaService::CODIGO_ACT_SOLICITUD)->firstOrFail();
     expect($solicitud->estado_destino_id)->toBeNull()
-        ->and($solicitud->requiere_adjunto)->toBeFalse();
+        ->and($solicitud->requiere_adjunto)->toBeTrue();
 
     $vb = CatalogoActuado::where('codigo', TransparenciaService::CODIGO_ACT_VB)->firstOrFail();
     expect($vb->estado_destino_id)->toBeNull()
@@ -472,4 +481,97 @@ it('el seeder da de baja los tipos del flujo B1.3 y registra el par CTR-10 con s
     expect($pivotesVb->count())->toBe(1)
         ->and($pivotesVb->first()->rol_id)->toBe($semilla['rolEncargada']->id)
         ->and($pivotesVb->first()->reglamento_id)->toBeNull();
+});
+
+it('lista unidades filtradas por tipo TRANSPARENCIA', function () {
+    $semilla = incmpSemilla($this);
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $response = $this->getJson('/api/unidades?tipo=TRANSPARENCIA')->assertOk();
+    $codigos = collect($response->json('data'))->pluck('codigo');
+
+    expect($codigos)->toContain('TRANSPARENCIA')
+        ->not->toContain('MINISTERIO_PUBLICO')
+        ->not->toContain('REGIMEN_DISCIPLINARIO');
+});
+
+it('CTR-10 exige adjunto PDF obligatorio al solicitar derivación', function () {
+    $semilla = incmpSemilla($this);
+    $expediente = incmpCrearExpediente($semilla['planificacion']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
+    incmpAsignar($expediente, $semilla['tecnico']);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $this->postJson("/api/expedientes/{$expediente->id}/incompetencia/solicitar", [
+        'unidad_destino_id' => $semilla['unidadDestino']->id,
+        'motivo' => 'Indicios de delito de corrupción que competen a Transparencia (sin adjunto).',
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors(['adjunto']);
+});
+
+it('CTR-10 expone el resumen de la solicitud en el detalle con sus tres estados y el aviso en la vista', function () {
+    $semilla = incmpSemilla($this);
+    $expediente = incmpCrearExpediente($semilla['planificacion']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
+    incmpAsignar($expediente, $semilla['tecnico']);
+    incmpAbrirPlazo($expediente);
+
+    // Sin solicitud registrada: el resumen no existe.
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+    $sinSolicitud = $this->getJson("/api/expedientes/{$expediente->id}")->assertOk();
+    expect($sinSolicitud->json('data.solicitud_incompetencia'))->toBeNull();
+
+    incmpSolicitar($expediente)->assertOk();
+
+    // 1) Pendiente de visto bueno.
+    $pendiente = $this->getJson("/api/expedientes/{$expediente->id}")->assertOk();
+    $resumen = $pendiente->json('data.solicitud_incompetencia');
+    expect($resumen)->not->toBeNull()
+        ->and($resumen['estado'])->toBe('pendiente')
+        ->and($resumen['unidad_destino']['nombre'])->toBe($semilla['unidadDestino']->nombre)
+        ->and($resumen['motivo'])->toContain('Indicios de delito')
+        ->and($resumen['fecha_solicitud'])->not->toBeNull()
+        ->and($resumen['adjuntos'])->not->toBeEmpty()
+        ->and($resumen['fecha_resolucion'])->toBeNull()
+        ->and($resumen['observaciones'])->toBeNull();
+
+    actingAs($semilla['tecnico'])
+        ->get("/expedientes/{$expediente->id}")
+        ->assertOk()
+        ->assertSee('pendiente de visto bueno')
+        ->assertSee('panel-derivacion-transparencia', false);
+
+    // 2) Aprobada (visto bueno conforme).
+    Sanctum::actingAs($semilla['encargada'], ['*']);
+    incmpVistoBueno($expediente, [
+        'aprobado' => true,
+        'observaciones' => 'Visto bueno conforme con la competencia de la unidad destino.',
+    ])->assertOk();
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+    $aprobada = $this->getJson("/api/expedientes/{$expediente->id}")->assertOk();
+    $resumen = $aprobada->json('data.solicitud_incompetencia');
+    expect($resumen['estado'])->toBe('aprobada')
+        ->and($resumen['fecha_resolucion'])->not->toBeNull()
+        ->and($resumen['unidad_destino']['nombre'])->toBe($semilla['unidadDestino']->nombre);
+
+    // 3) Rechazada (otra causa, para no tocar la ya remitida).
+    $expedienteRechazo = incmpCrearExpediente($semilla['planificacion']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
+    incmpAsignar($expedienteRechazo, $semilla['tecnico']);
+    incmpAbrirPlazo($expedienteRechazo);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+    incmpSolicitar($expedienteRechazo)->assertOk();
+
+    Sanctum::actingAs($semilla['encargada'], ['*']);
+    incmpVistoBueno($expedienteRechazo, [
+        'aprobado' => false,
+        'observaciones' => 'No se observa incompetencia; continúe la sustanciación ordinaria.',
+    ])->assertOk();
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+    $rechazada = $this->getJson("/api/expedientes/{$expedienteRechazo->id}")->assertOk();
+    $resumen = $rechazada->json('data.solicitud_incompetencia');
+    expect($resumen['estado'])->toBe('rechazada')
+        ->and($resumen['fecha_resolucion'])->not->toBeNull()
+        ->and($resumen['observaciones'])->toBe('No se observa incompetencia; continúe la sustanciación ordinaria.');
 });

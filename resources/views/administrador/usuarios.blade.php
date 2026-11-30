@@ -75,6 +75,7 @@
                             <th class="px-4 py-3 text-left">Usuario</th>
                             <th class="px-4 py-3 text-left">Cargo</th>
                             <th class="px-4 py-3 text-left">Rol</th>
+                            <th class="px-4 py-3 text-left">Unidad</th>
                             <th class="px-4 py-3 text-center">Estado</th>
                             <th class="px-4 py-3 text-center">Acciones</th>
                         </tr>
@@ -82,7 +83,7 @@
                     <tbody>
                         <template x-if="cargando">
                             <tr>
-                                <td colspan="8" class="px-4 py-8 text-center text-gris">
+                                <td colspan="9" class="px-4 py-8 text-center text-gris">
                                     <i class="fa-solid fa-spinner fa-spin mr-2"></i>Cargando usuarios...
                                 </td>
                             </tr>
@@ -99,6 +100,7 @@
                                     <span class="px-2 py-1 rounded-full text-xs font-medium bg-verde-claro/60 text-verde-profundo"
                                           x-text="usuario.rol?.nombre ?? usuario.rol?.codigo ?? '-'"></span>
                                 </td>
+                                <td class="px-4 py-3" x-text="usuario.unidad?.nombre ?? '-'"></td>
                                 <td class="px-4 py-3 text-center">
                                     <span x-show="usuario.activo" class="px-2 py-1 rounded-full text-xs font-medium bg-[#8CC63F]/20 text-[#3F5E1B]">Activo</span>
                                     <span x-show="!usuario.activo" class="px-2 py-1 rounded-full text-xs font-medium bg-[#F15A24]/15 text-[#B53F12]">Inactivo</span>
@@ -121,7 +123,7 @@
 
                         <template x-if="!cargando && usuarios.length === 0">
                             <tr>
-                                <td colspan="8" class="px-4 py-10 text-center text-gris">
+                                <td colspan="9" class="px-4 py-10 text-center text-gris">
                                     <i class="fa-solid fa-user-slash text-3xl mb-2 opacity-40 block"></i>
                                     No se encontraron usuarios con los filtros aplicados.
                                 </td>
@@ -196,6 +198,17 @@
                         </div>
                     </div>
 
+                    <div>
+                        <label class="block text-xs font-medium text-grafito mb-1">Unidad</label>
+                        <select x-model="form.unidad_id" required class="w-full border border-gris-claro rounded-lg px-3 py-2 text-sm">
+                            <option value="" disabled>Seleccione...</option>
+                            <template x-for="unidad in unidades" :key="unidad.id">
+                                <option :value="unidad.id" x-text="unidad.nombre"></option>
+                            </template>
+                        </select>
+                        <p class="text-xs text-gris mt-1">Pertenencia organizacional: define la bandeja del usuario. Debe corresponder al rol.</p>
+                    </div>
+
                     <template x-if="erroresForm">
                         <div class="p-3 rounded-lg bg-[#F15A24]/10 border border-[#F15A24]/30 text-[#B53F12] text-xs whitespace-pre-line" x-text="erroresForm"></div>
                     </template>
@@ -221,6 +234,7 @@
                 usuarioActualId: usuarioActualId,
                 usuarios: [],
                 roles: [],
+                unidades: [],
                 filtros: { buscar: '', rol_id: '', activo: '' },
                 cargando: true,
                 error: '',
@@ -230,7 +244,7 @@
                 modoEdicion: false,
                 guardando: false,
                 erroresForm: '',
-                form: { id: null, ci: '', nombres: '', apellidos: '', cargo: '', username: '', password: '', rol_id: '' },
+                form: { id: null, ci: '', nombres: '', apellidos: '', cargo: '', username: '', password: '', rol_id: '', unidad_id: '' },
 
                 async cargar() {
                     this.cargando = true;
@@ -248,6 +262,7 @@
 
                         this.usuarios = data.data ?? [];
                         this.roles = data.roles ?? this.roles;
+                        this.unidades = data.unidades ?? this.unidades;
                     } catch (e) {
                         this.error = e.message;
                         this.usuarios = [];
@@ -264,7 +279,7 @@
                 abrirCrear() {
                     this.modoEdicion = false;
                     this.erroresForm = '';
-                    this.form = { id: null, ci: '', nombres: '', apellidos: '', cargo: '', username: '', password: '', rol_id: '' };
+                    this.form = { id: null, ci: '', nombres: '', apellidos: '', cargo: '', username: '', password: '', rol_id: '', unidad_id: '' };
                     this.modalAbierto = true;
                 },
 
@@ -280,6 +295,7 @@
                         username: usuario.username ?? '',
                         password: '',
                         rol_id: usuario.rol?.id ?? '',
+                        unidad_id: usuario.unidad?.id ?? '',
                     };
                     this.modalAbierto = true;
                 },

@@ -3,11 +3,13 @@
 namespace App\Services;
 
 use App\Models\Actuado;
+use App\Models\Adjunto;
 use App\Models\CatalogoActuado;
 use App\Models\CatalogoEstado;
 use App\Models\Expediente;
 use App\Models\Unidad;
 use App\Models\Usuario;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -52,8 +54,9 @@ class TransparenciaService
         int $unidadDestinoId,
         string $motivo,
         ?string $ipOrigen = null,
+        ?UploadedFile $adjunto = null,
     ): Actuado {
-        return DB::transaction(function () use ($expediente, $operador, $unidadDestinoId, $motivo, $ipOrigen) {
+        return DB::transaction(function () use ($expediente, $operador, $unidadDestinoId, $motivo, $ipOrigen, $adjunto) {
             $expediente = Expediente::query()->lockForUpdate()->findOrFail($expediente->id);
 
             $this->validarSolicitudHabilitada($expediente);
@@ -90,6 +93,7 @@ class TransparenciaService
                     'plazos_suspendidos' => $plazos,
                 ],
                 ipOrigen: $ipOrigen,
+                adjunto: $adjunto,
                 estadoNuevoIdExplicito: (int) $estadoEspera->id,
             );
         }, 3);
@@ -227,6 +231,86 @@ class TransparenciaService
     public function haySolicitudAbierta(Expediente $expediente): bool
     {
         return $this->solicitudAbierta($expediente) !== null;
+    }
+
+    /**
+     * Resumen de presentación de la última solicitud de incompetencia para
+     * el panel naranja del workstation. Se deriva solo de los actuados ya
+     * cargados en el expediente (una única query adicional para el nombre
+     * de la unidad destino). `null` si el expediente no tiene solicitud
+     * registrada.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function resumenSolicitud(Expediente $expediente): ?array
+    {
+        if (! $expediente->relationLoaded('actuados')) {
+            return null;
+        }
+
+        $solicitud = null;
+
+        foreach ($expediente->actuados as $actuado) {
+            if ($actuado->tipoActuado?->codigo === self::CODIGO_ACT_SOLICITUD
+                && ($solicitud === null || $actuado->id > $solicitud->id)) {
+                $solicitud = $actuado;
+            }
+        }
+
+        if ($solicitud === null) {
+            return null;
+        }
+
+        $vistoBueno = null;
+
+        foreach ($expediente->actuados as $actuado) {
+            if ($actuado->tipoActuado?->codigo === self::CODIGO_ACT_VB
+                && $actuado->id > $solicitud->id
+                && ($vistoBueno === null || $actuado->id < $vistoBueno->id)) {
+                $vistoBueno = $actuado;
+            }
+        }
+
+        $contenidoSolicitud = $solicitud->contenido ?? [];
+        $contenidoVb = $vistoBueno?->contenido ?? [];
+        $unidadDestinoId = (int) ($contenidoSolicitud['unidad_destino_id'] ?? 0);
+        $unidadDestino = $unidadDestinoId > 0 ? Unidad::query()->find($unidadDestinoId) : null;
+
+        return [
+            'estado' => $vistoBueno === null
+                ? 'pendiente'
+                : (($contenidoVb['aprobado'] ?? false) ? 'aprobada' : 'rechazada'),
+            'fecha_solicitud' => $solicitud->fecha_hora?->format('Y-m-d H:i:s'),
+            'motivo' => $contenidoSolicitud['descripcion'] ?? null,
+            'unidad_destino' => $unidadDestino === null ? null : [
+                'id' => $unidadDestino->id,
+                'nombre' => $unidadDestino->nombre,
+            ],
+            'adjuntos' => $this->adjuntosResumen($solicitud),
+            'fecha_resolucion' => $vistoBueno?->fecha_hora?->format('Y-m-d H:i:s'),
+            'observaciones' => $vistoBueno === null ? null : ($contenidoVb['observaciones'] ?? null),
+        ];
+    }
+
+    /**
+     * Adjuntos del documento de respaldo de la solicitud para el panel.
+     *
+     * @return array<int, array{id: int, nombre_original: string, mime_type: string|null}>
+     */
+    private function adjuntosResumen(Actuado $solicitud): array
+    {
+        if (! $solicitud->relationLoaded('adjuntos')) {
+            return [];
+        }
+
+        return $solicitud->adjuntos
+            ->map(fn (Adjunto $adjunto): array => [
+                'id' => $adjunto->id,
+                'nombre_original' => $adjunto->nombre_original,
+                'mime_type' => $adjunto->mime_type,
+            ])
+            ->values()
+            ->all();
     }
 
     /**

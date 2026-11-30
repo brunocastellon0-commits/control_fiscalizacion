@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Rol;
+use App\Models\Unidad;
 use App\Models\Usuario;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -13,10 +14,16 @@ class UsuariosExtraSeeder extends Seeder
      * Segundo lote de usuarios de prueba: 2 adicionales por cada rol, para
      * ejercitar el sorteo probabilístico con varios candidatos activos por vía.
      * Idempotente: re-ejecutar no duplica (updateOrCreate por username).
-     * Contraseña compartida con UsuarioSeeder: password123.
+     * Contraseña compartida con UsuarioSeeder: password123. Todos
+     * pertenecen a Control y Fiscalización (unidad_id obligatorio).
      */
     public function run(): void
     {
+        $control = Unidad::firstOrCreate(
+            ['codigo' => Unidad::CODIGO_CONTROL],
+            ['nombre' => 'Control y Fiscalización', 'tipo' => Unidad::TIPO_CONTROL_Y_FISCALIZACION],
+        );
+
         $usuarios = [
             ['ci' => '2000001', 'nombres' => 'Marta', 'apellidos' => 'Fernandez Rios', 'cargo' => 'Encargada - Unidad', 'username' => 'encargada02', 'rol' => Rol::CODIGO_ENCARGADA],
             ['ci' => '2000002', 'nombres' => 'Carmen', 'apellidos' => 'Gutierrez Paz', 'cargo' => 'Encargada - Unidad', 'username' => 'encargada03', 'rol' => Rol::CODIGO_ENCARGADA],
@@ -35,7 +42,7 @@ class UsuariosExtraSeeder extends Seeder
 
             // password_hash no es mass-assignable ($fillable): se persiste en
             // un ámbito unguarded propio de este seeder.
-            Usuario::unguarded(function () use ($u, $rol): void {
+            Usuario::unguarded(function () use ($u, $rol, $control): void {
                 Usuario::updateOrCreate(
                     ['username' => $u['username']],
                     [
@@ -45,6 +52,7 @@ class UsuariosExtraSeeder extends Seeder
                         'cargo' => $u['cargo'],
                         'password_hash' => Hash::make('password123'),
                         'rol_id' => $rol->id,
+                        'unidad_id' => $control->id,
                         'activo' => true,
                     ]
                 );

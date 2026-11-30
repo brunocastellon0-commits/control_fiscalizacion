@@ -6,6 +6,7 @@ use App\Http\Resources\Concerns\IncluyeDocumentosExpediente;
 use App\Models\Expediente;
 use App\Services\PasosExpedienteService;
 use App\Services\SemaforoPlazoService;
+use App\Services\TransparenciaService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -40,7 +41,13 @@ class ExpedienteResource extends JsonResource
                 'codigo' => $expediente->estadoActual->codigo,
                 'nombre' => $expediente->estadoActual->nombre,
                 'es_final' => (bool) $expediente->estadoActual->es_final,
+                'estado_padre' => $expediente->estadoActual->padre ? [
+                    'id' => $expediente->estadoActual->padre->id,
+                    'codigo' => $expediente->estadoActual->padre->codigo,
+                    'nombre' => $expediente->estadoActual->padre->nombre,
+                ] : null,
             ] : null),
+            'naturaleza' => $expediente->naturaleza,
             'resumen_hechos' => $expediente->resumen_hechos,
             'fecha_ingreso' => $expediente->fecha_ingreso?->format('Y-m-d H:i:s'),
             'creador' => $this->whenLoaded('creador', fn () => $expediente->creador ? [
@@ -65,6 +72,7 @@ class ExpedienteResource extends JsonResource
             'plazos' => PlazoResource::collection($this->whenLoaded('plazos')),
             'actuados' => ActuadoResource::collection($this->whenLoaded('actuados')),
             'pasos' => $this->whenLoaded('actuados', fn () => app(PasosExpedienteService::class)->calcular($expediente)),
+            'solicitud_incompetencia' => $this->whenLoaded('actuados', fn () => app(TransparenciaService::class)->resumenSolicitud($expediente)),
             'boleta_apertura' => $this->documentoBoletaApertura($expediente),
             'ficha_sorteo' => $this->documentoFichaSorteo($expediente),
             'sem_plazo' => $this->semPlazoMasUrgente($expediente),

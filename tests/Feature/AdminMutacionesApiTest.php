@@ -3,6 +3,7 @@
 use App\Models\AuditoriaUsuario;
 use App\Models\Feriado;
 use App\Models\Rol;
+use App\Models\Unidad;
 use App\Models\Usuario;
 use Database\Seeders\RolSeeder;
 use Illuminate\Support\Facades\Hash;
@@ -44,6 +45,10 @@ function f17mPayloadUsuario(int $rolId): array
         'username' => fake()->unique()->userName(),
         'password' => 'secreto.f17',
         'rol_id' => $rolId,
+        'unidad_id' => Unidad::firstOrCreate(
+            ['codigo' => Unidad::CODIGO_CONTROL],
+            ['nombre' => 'Control y Fiscalización', 'tipo' => Unidad::TIPO_CONTROL_Y_FISCALIZACION],
+        )->id,
     ];
 }
 
@@ -172,6 +177,7 @@ it('ejecuta las 7 mutaciones del panel admin con un ADMIN activo y persiste los 
         'cargo' => 'Coordinador',
         'username' => $payload['username'],
         'rol_id' => $rolTecnico,
+        'unidad_id' => $payload['unidad_id'],
     ])
         ->assertOk()
         ->assertJsonPath('data.nombres', 'Nombres Actualizados');
@@ -192,6 +198,7 @@ it('ejecuta las 7 mutaciones del panel admin con un ADMIN activo y persiste los 
         'username' => $payload['username'],
         'password' => 'nueva.clave.f17',
         'rol_id' => $rolTecnico,
+        'unidad_id' => $payload['unidad_id'],
     ])->assertOk();
 
     $creado->refresh();

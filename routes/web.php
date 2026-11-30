@@ -28,6 +28,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/ventanilla/aperturas/{expediente}', [WorkstationController::class, 'detalleApertura'])->name('ventanilla.aperturas.detalle');
     Route::get('/operativo/historial', [WorkstationController::class, 'historialOperativo'])->name('operativo.historial');
     Route::get('/operativo/historial/{expediente}', [WorkstationController::class, 'detalleHistorialOperativo'])->name('operativo.historial.detalle');
+    Route::get('/unidad/bandeja', [WorkstationController::class, 'bandejaUnidad'])->name('unidad.bandeja');
+    Route::get('/unidad/bandeja/{expediente}', [WorkstationController::class, 'detalleUnidad'])->name('unidad.bandeja.detalle');
     Route::get('/expedientes/{expediente}', [WorkstationController::class, 'detalle'])->name('expedientes.detalle');
     Route::get('/reportes', [ReporteController::class, 'index'])->name('reportes.index');
 });

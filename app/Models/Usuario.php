@@ -22,6 +22,7 @@ class Usuario extends Authenticatable
         'cargo',
         'username',
         'rol_id',
+        'unidad_id',
         'activo',
     ];
 
@@ -43,6 +44,15 @@ class Usuario extends Authenticatable
     public function rol(): BelongsTo
     {
         return $this->belongsTo(Rol::class, 'rol_id');
+    }
+
+    /**
+     * Unidad organizacional a la que pertenece el usuario (obligatoria):
+     * determina su bandeja de entrada de unidad, no sus capacidades.
+     */
+    public function unidad(): BelongsTo
+    {
+        return $this->belongsTo(Unidad::class, 'unidad_id');
     }
 
     public function sesiones(): HasMany

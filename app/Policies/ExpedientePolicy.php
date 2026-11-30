@@ -2,9 +2,11 @@
 
 namespace App\Policies;
 
+use App\Models\Adjunto;
 use App\Models\CatalogoActuado;
 use App\Models\Expediente;
 use App\Models\Rol;
+use App\Models\Unidad;
 use App\Models\Usuario;
 use App\Services\AmpliacionService;
 use App\Services\CierreExpedienteService;
@@ -178,6 +180,33 @@ class ExpedientePolicy
     public function descargarFichaSorteo(Usuario $user, Expediente $expediente): bool
     {
         return $this->historialGeneralEncargada($user);
+    }
+
+    /**
+     * Formato de observación (procedimiento de observación): lo consulta el
+     * operador que tiene la causa asignada (RF-03), la Encargada y ADMIN.
+     * No se reutiliza `view` ni `descargarFichaSorteo` para no exponerlo a la
+     * Ventanilla ni a operadores sin banda.
+     */
+    public function verFormatoObservacion(Usuario $user, Expediente $expediente): bool
+    {
+        if (! $user->activo) {
+            return false;
+        }
+
+        $rol = $user->rol?->codigo ?? null;
+
+        if (in_array($rol, [Rol::CODIGO_ENCARGADA, Rol::CODIGO_ADMIN], true)) {
+            return true;
+        }
+
+        $esOperador = in_array($rol, [
+            Rol::CODIGO_TECNICO,
+            Rol::CODIGO_AUD_JURIDICO,
+            Rol::CODIGO_AUD_FINANCIERO,
+        ], true);
+
+        return $esOperador && $expediente->asignacionActiva?->usuario_id === $user->id;
     }
 
     /**
@@ -483,6 +512,74 @@ class ExpedientePolicy
         return $user->activo
             && ($user->rol?->codigo ?? null) === Rol::CODIGO_ENCARGADA
             && $expediente->estadoActual?->codigo === TransferenciaUnidadService::ESTADO_REMITIDO_UNIDAD_EXTERNA;
+    }
+
+    /**
+     * Bandeja de entrada de una unidad externa. Regla por unidad, no por
+     * rol: cualquier usuario activo cuya unidad no sea Control y
+     * Fiscalización (incluida la Ventanilla de Representación Distrital y
+     * los funcionarios de las otras unidades). Control y Fiscalización es
+     * la casa: su gente usa las bandejas operativas normales.
+     */
+    public function bandejaUnidadExterna(Usuario $user): bool
+    {
+        if (! $user->activo || $user->unidad === null) {
+            return false;
+        }
+
+        return $user->unidad->codigo !== Unidad::CODIGO_CONTROL;
+    }
+
+    /**
+     * Consulta de solo lectura de un expediente recibido por la unidad del
+     * usuario: existe al menos una remisión cuyo destino fue su unidad.
+     * No habilita acciones ni escritura: la recepción la registra la
+     * Encargada (CTR-05).
+     */
+    public function verDetalleUnidadExterna(Usuario $user, Expediente $expediente): bool
+    {
+        if (! $this->bandejaUnidadExterna($user)) {
+            return false;
+        }
+
+        return $expediente->transferenciasUnidad()
+            ->where('tipo', TransferenciaUnidadService::TIPO_REMISION)
+            ->where('unidad_id', $user->unidad_id)
+            ->exists();
+    }
+
+    /**
+     * Descarga de un adjunto (RF-03 ampliado): quien puede `view` el
+     * expediente baja cualquier adjunto (comportamiento histórico). Una
+     * unidad externa solo baja: (1) los adjuntos del actuado que ampara una
+     * transferencia inter-unidad de SU unidad (el PDF de la remisión que
+     * le remitió la Encargada) y (2) los adjuntos de la solicitud de
+     * incompetencia vinculada al visto bueno que originó esa remisión
+     * (cadena solicitud_actuado_id), para que comprenda el motivo
+     * recibido. Ningún otro actuado ni expediente.
+     */
+    public function descargarAdjunto(Usuario $user, Expediente $expediente, Adjunto $adjunto): bool
+    {
+        if ($this->view($user, $expediente)) {
+            return true;
+        }
+
+        if ($adjunto->actuado_id === null || ! $this->verDetalleUnidadExterna($user, $expediente)) {
+            return false;
+        }
+
+        if ($expediente->transferenciasUnidad()
+            ->where('unidad_id', $user->unidad_id)
+            ->where('actuado_id', $adjunto->actuado_id)
+            ->exists()) {
+            return true;
+        }
+
+        return $expediente->transferenciasUnidad()
+            ->where('unidad_id', $user->unidad_id)
+            ->whereHas('actuado', fn ($consulta) => $consulta
+                ->where('contenido->solicitud_actuado_id', $adjunto->actuado_id))
+            ->exists();
     }
 
     /**

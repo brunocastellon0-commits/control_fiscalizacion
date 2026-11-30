@@ -381,6 +381,14 @@
                                 break;
                         }
 
+                        // Unidad externa (FUNCIONARIO_*, Ventanilla de
+                        // Representación Distrital): su casa es la bandeja
+                        // de la unidad. Control y Fiscalización conserva su
+                        // destino por rol.
+                        if (data.usuario.unidad && data.usuario.unidad !== 'CONTROL_Y_FISCALIZACION') {
+                            destino = '/unidad/bandeja';
+                        }
+
                         setTimeout(() => {
                             window.location.href = destino;
                         }, 800);

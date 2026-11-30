@@ -7,6 +7,7 @@ use App\Models\Expediente;
 use App\Models\Feriado;
 use App\Models\Reglamento;
 use App\Models\Rol;
+use App\Models\Unidad;
 use App\Models\Usuario;
 use Database\Seeders\RolSeeder;
 use Illuminate\Support\Facades\Route;
@@ -59,6 +60,10 @@ function frcPayloadUsuario(int $rolId, string $password = 'secreto.frc'): array
         'username' => fake()->unique()->userName(),
         'password' => $password,
         'rol_id' => $rolId,
+        'unidad_id' => Unidad::firstOrCreate(
+            ['codigo' => Unidad::CODIGO_CONTROL],
+            ['nombre' => 'Control y Fiscalización', 'tipo' => Unidad::TIPO_CONTROL_Y_FISCALIZACION],
+        )->id,
     ];
 }
 

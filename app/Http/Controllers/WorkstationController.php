@@ -84,6 +84,31 @@ class WorkstationController extends Controller
     }
 
     /**
+     * Bandeja de entrada de una unidad externa (solo lectura): causas
+     * actualmente remitidas a la unidad del usuario.
+     */
+    public function bandejaUnidad(): View
+    {
+        $this->authorize('bandejaUnidadExterna', Expediente::class);
+
+        return view('expedientes.unidad-bandeja');
+    }
+
+    /**
+     * Detalle de solo lectura de un expediente recibido por la unidad del
+     * usuario: sin acciones de escritura (la recepción la registra la
+     * Encargada).
+     */
+    public function detalleUnidad(Expediente $expediente): View
+    {
+        $this->authorize('verDetalleUnidadExterna', $expediente);
+
+        return view('expedientes.unidad-bandeja-detalle', [
+            'expedienteId' => $expediente->id,
+        ]);
+    }
+
+    /**
      * Apertura de causa nueva (rol VENTANILLA).
      */
     public function apertura(): View

@@ -6,7 +6,7 @@
     @php
         $rolUsuario = auth()->user()?->rol?->codigo;
     @endphp
-    <div x-data="detalleExpediente({{ (int) $expedienteId }}, @js($rolUsuario))" x-init="init()" @keydown.escape.window="hashActuado = null; avisoPaso = null" class="p-6" x-cloak>
+    <div x-data="detalleExpediente({{ (int) $expedienteId }}, @js($rolUsuario), @js(auth()->id()))" x-init="init()" @keydown.escape.window="hashActuado = null; avisoPaso = null" class="p-6" x-cloak>
         <div x-show="loading" class="flex justify-center py-20">
             <i class="fa-solid fa-circle-notch fa-spin text-4xl text-verde-institucional"></i>
         </div>
@@ -109,32 +109,19 @@
                             </div>
                         </template>
 
-                        <template x-if="trazabilidadAbierta || seccionActiva === 'historial'">
-                            <div>@include('expedientes.detalle.trazabilidad')</div>
-                        </template>
+                        <div>@include('expedientes.detalle.acciones-operativas')</div>
 
-                        <template x-if="pasoSiguiente()">
-                            <div class="space-y-2">
-                                <button type="button" @click="irASiguientePaso()"
-                                    :disabled="!puedeAvanzarPaso()"
-                                    :title="puedeAvanzarPaso()
-                                        ? `Avanza al paso ${pasoSiguiente().numero}: ${pasoSiguiente().nombre}`
-                                        : 'Complete y guarde el trabajo de esta etapa para habilitar el avance'"
-                                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:bg-verde-institucional transition disabled:cursor-not-allowed disabled:opacity-50">
-                                    <span x-text="etiquetaSiguientePaso()"></span>
-                                    <i class="fa-solid" :class="puedeAvanzarPaso() ? 'fa-arrow-right' : 'fa-lock'"></i>
-                                </button>
-                                <p x-show="!puedeAvanzarPaso()" class="text-[11px] text-gris">
-                                    Complete y guarde el trabajo de esta etapa para habilitar el avance.
-                                </p>
-                            </div>
+                        <div>@include('expedientes.detalle.subsanacion')</div>
+
+                        <div>@include('expedientes.detalle.historial-actuados')</div>
+
+                        <template x-if="(trazabilidadAbierta || seccionActiva === 'historial') && esAdmin()">
+                            <div>@include('expedientes.detalle.trazabilidad')</div>
                         </template>
                     </div>
 
                     <aside class="space-y-6">
                         @include('expedientes.detalle.estado-expediente')
-                        @include('expedientes.detalle.acciones-operativas')
-                        @include('expedientes.detalle.historial-resumen')
                     </aside>
                 </div>
 
@@ -143,15 +130,50 @@
 
         @include('expedientes.detalle.modal-actuado')
         @include('expedientes.detalle.modal-enmienda')
+        @include('expedientes.detalle.modal-enmienda-actuado')
         @include('expedientes.detalle.remision-unidad')
         @include('expedientes.detalle.modal-hash')
+
+        <div x-show="modalRechazarIncompetenciaOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-grafito/60 p-4" x-cloak>
+            <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-gris-claro" @click.away="modalRechazarIncompetenciaOpen = false">
+                <div class="bg-gris-claro px-5 py-3.5 flex justify-between items-center border-b border-gris-claro">
+                    <h3 class="font-bold text-sm text-grafito uppercase"><i class="fa-solid fa-xmark text-[#B53F12] mr-2"></i> Rechazar derivación a Transparencia</h3>
+                    <button type="button" @click="modalRechazarIncompetenciaOpen = false" class="text-gris hover:text-grafito" aria-label="Cerrar">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <form @submit.prevent="confirmarRechazoIncompetencia()" class="p-5 space-y-4">
+                    <p class="text-sm text-grafito/80">
+                        La solicitud será devuelta al operador asignado y se reanudarán los plazos que estaban congelados.
+                    </p>
+                    <div>
+                        <label class="block text-xs font-semibold text-grafito uppercase mb-1">Observaciones (opcional)</label>
+                        <textarea x-model="observacionesRechazoIncompetencia" rows="3"
+                            placeholder="Indique el motivo de la observación para el operador..."
+                            class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 focus:border-verde-institucional focus:ring-verde-institucional text-grafito"></textarea>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-3 border-t border-gris-claro">
+                        <button type="button" @click="modalRechazarIncompetenciaOpen = false" :disabled="submittingVbIncompetencia"
+                            class="px-3 py-2 bg-gris-claro text-grafito rounded-lg text-xs font-medium hover:bg-gris-claro/70 disabled:opacity-50">
+                            Cancelar
+                        </button>
+                        <button type="submit" :disabled="submittingVbIncompetencia"
+                            class="px-4 py-2 rounded-lg border border-[#F15A24]/40 bg-[#F15A24]/15 text-[#B53F12] text-xs font-semibold hover:bg-[#F15A24]/25 disabled:opacity-50">
+                            <i class="fa-solid" :class="submittingVbIncompetencia ? 'fa-spinner fa-spin' : 'fa-xmark'"></i>
+                            <span class="ml-1" x-text="submittingVbIncompetencia ? 'Rechazando...' : 'Confirmar rechazo'"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 
     <script>
-        function detalleExpediente(id, rolInicial = null) {
+        function detalleExpediente(id, rolInicial = null, usuarioId = null) {
             return {
                 expedienteId: id,
                 rolInicial: rolInicial,
+                usuarioId: usuarioId,
                 expediente: null,
                 loading: true,
                 error: null,
@@ -165,6 +187,8 @@
 
                 // Actuados / catálogo (B4.5)
                 modalActuadoOpen: false,
+                confirmarFaseModalOpen: false,
+                submittingPasarFase: false,
                 catalogoActuados: [],
                 catalogoCargado: false,
                 cargandoCatalogoActuados: false,
@@ -180,7 +204,13 @@
                 errorRequisitos: null,
                 submittingEvaluacion: false,
                 resultadoEvaluacion: null,
-                documentosEvaluacion: {},
+                detalleObservacion: '',
+
+                // Subsanación (procedimiento de observación, RN-03)
+                formSubsanacion: { descripcion: 'Subsanación presentada por el interesado y verificada por el operador.' },
+                archivoSubsanacion: null,
+                submittingSubsanacion: false,
+                errorSubsanacion: null,
 
                 // Planificación (paso 3)
                 submittingPlanificacion: false,
@@ -213,6 +243,13 @@
                 errorEnmienda: null,
                 formEnmienda: { campo_modificado: '', valor_nuevo: '', motivo: '' },
 
+                // Enmienda de actuado (Fase B)
+                modalEnmiendaActuadoOpen: false,
+                submittingEnmiendaActuado: false,
+                errorEnmiendaActuado: null,
+                enmiendaActuadoObjetivo: null,
+                formEnmiendaActuado: { descripcion: '', motivo: '' },
+
                 // Remisión/recepción (B4.9 / CTR-04,05)
                 modalRemisionOpen: false,
                 modoRemision: 'remitir',
@@ -220,10 +257,20 @@
                 errorRemision: null,
                 archivoRemision: null,
                 formRemision: { unidad_id: '', motivo: '' },
+                unidadesRemision: [],
+                cargandoUnidadesRemision: false,
 
                 // Incompetencia (B4.2 / CTR-10)
                 modalIncompetenciaOpen: false,
+                ocultarPanelSolicitud: false,
+                destacarTransparencia: false,
                 submittingIncompetencia: false,
+                modalRechazarIncompetenciaOpen: false,
+                observacionesRechazoIncompetencia: '',
+                submittingVbIncompetencia: false,
+                unidadesTransparencia: [],
+                cargandoUnidadesTransparencia: false,
+                archivoIncompetencia: null,
                 formIncompetencia: { unidad_destino_id: '', motivo: '' },
 
                 get pasos() {
@@ -251,6 +298,39 @@
 
                 esEncargada() {
                     return this.rolUsuarioActual() === 'ENCARGADA';
+                },
+
+                esAdmin() {
+                    return this.rolUsuarioActual() === 'ADMIN';
+                },
+
+                estadoPrincipal() {
+                    const estado = this.expediente?.estado_actual;
+                    return estado?.estado_padre?.nombre || estado?.nombre || 'Sin estado';
+                },
+
+                subestado() {
+                    const estado = this.expediente?.estado_actual;
+                    return estado?.estado_padre ? (estado?.nombre || '—') : '—';
+                },
+
+                plazoVigenteFase() {
+                    return [...(this.expediente?.plazos || [])]
+                        .filter(plazo => plazo.estado === 'VIGENTE')
+                        .sort((a, b) => new Date(a.fecha_limite || 0) - new Date(b.fecha_limite || 0))[0] || null;
+                },
+
+                actuadosDescendentes() {
+                    return [...(this.expediente?.actuados || [])]
+                        .sort((a, b) => (b.id || 0) - (a.id || 0));
+                },
+
+                abrirAdjuntoActuado(actuado) {
+                    const adjunto = (actuado?.adjuntos || [])[0];
+                    if (!adjunto) {
+                        return;
+                    }
+                    window.open(`/api/adjuntos/${adjunto.id}/descargar`, '_blank');
                 },
 
                 esAc022() {
@@ -696,6 +776,7 @@
 
                 async abrirModalActuado(catalogoId = null) {
                     this.modalActuadoOpen = true;
+                    this.confirmarFaseModalOpen = false;
                     this.errorActuado = null;
                     this.formActuado = { catalogo_actuado_id: catalogoId ? String(catalogoId) : '', descripcion: '' };
                     this.archivoSeleccionado = null;
@@ -705,21 +786,64 @@
                     await this.cargarCatalogoActuados();
                     if (catalogoId) this.verificarRequisitoAdjunto();
                 },
-                cerrarModalActuado() { this.modalActuadoOpen = false; },
+                cerrarModalActuado() {
+                    this.confirmarFaseModalOpen = false;
+                    this.modalActuadoOpen = false;
+                },
+
+                actuadoSeleccionado() {
+                    return this.catalogoActuados.find(c => String(c.id) === String(this.formActuado.catalogo_actuado_id)) || null;
+                },
+
+                estadoActualEtiqueta() {
+                    return this.expediente?.estado_actual?.nombre || this.expediente?.estado_actual?.codigo || 'actual';
+                },
+
+                estadoDestinoSeleccionado() {
+                    const seleccionado = this.actuadoSeleccionado();
+                    return seleccionado?.estado_destino?.nombre || seleccionado?.estado_destino?.codigo || '';
+                },
+
+                actuadoSeleccionadoCambiaFase() {
+                    const seleccionado = this.actuadoSeleccionado();
+                    const actualId = this.expediente?.estado_actual?.id || this.expediente?.estado_actual_id;
+                    return !!(seleccionado?.estado_destino && String(seleccionado.estado_destino.id) !== String(actualId));
+                },
+
+                fasePendiente() {
+                    const actualId = this.expediente?.estado_actual?.id || this.expediente?.estado_actual_id;
+                    return [...(this.expediente?.actuados || [])]
+                        .reverse()
+                        .find(a => a.cambiar_fase === false
+                            && a.estado_nuevo
+                            && a.estado_anterior
+                            && String(a.estado_nuevo.id) !== String(a.estado_anterior.id)
+                            && String(a.estado_anterior.id) === String(actualId)) || null;
+                },
 
                 verificarRequisitoAdjunto() {
-                    const seleccionado = this.catalogoActuados.find(c => String(c.id) === String(this.formActuado.catalogo_actuado_id));
+                    const seleccionado = this.actuadoSeleccionado();
                     this.requiereAdjunto = !!(seleccionado && (seleccionado.requiere_adjunto || seleccionado.requiereAdjunto));
                 },
                 manejarArchivoActuado(event) { this.archivoSeleccionado = event.target.files[0] || null; },
 
                 async submitActuado() {
+                    this.errorActuado = null;
+                    if (this.actuadoSeleccionadoCambiaFase() && !this.confirmarFaseModalOpen) {
+                        this.confirmarFaseModalOpen = true;
+                        return;
+                    }
+                    await this.ejecutarSubmitActuado(true);
+                },
+
+                async ejecutarSubmitActuado(cambiarFase = true) {
                     this.submittingActuado = true;
                     this.errorActuado = null;
                     try {
                         const formData = new FormData();
                         formData.append('catalogo_actuado_id', this.formActuado.catalogo_actuado_id);
                         formData.append('descripcion', this.formActuado.descripcion || '');
+                        formData.append('cambiar_fase', cambiarFase ? '1' : '0');
                         if (this.requiereAdjunto && this.archivoSeleccionado) {
                             formData.append('adjunto', this.archivoSeleccionado);
                         }
@@ -729,6 +853,7 @@
                         });
                         if (ok || status === 201) {
                             window.apiToast('exito', data?.message || 'Actuado registrado correctamente.');
+                            this.confirmarFaseModalOpen = false;
                             this.modalActuadoOpen = false;
                             await this.recargarTrasAccion();
                         } else {
@@ -739,6 +864,26 @@
                         this.errorActuado = e.message || 'Error al registrar el actuado.';
                     } finally {
                         this.submittingActuado = false;
+                    }
+                },
+
+                async pasarDeFase() {
+                    if (this.submittingPasarFase) return;
+                    this.submittingPasarFase = true;
+                    try {
+                        const { ok, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/pasar-fase`, {
+                            method: 'POST',
+                        });
+                        if (ok) {
+                            window.apiToast('exito', data?.message || 'Cambio de fase aplicado correctamente.');
+                            await this.recargarTrasAccion();
+                        } else {
+                            window.apiToast('error', data?.message || 'No se pudo aplicar el cambio de fase.');
+                        }
+                    } catch (e) {
+                        window.apiToast('error', e.message || 'Error al aplicar el cambio de fase.');
+                    } finally {
+                        this.submittingPasarFase = false;
                     }
                 },
 
@@ -781,53 +926,33 @@
                     this.resultadoEvaluacion = null;
 
                     try {
-                        const faltantes = this.requisitosQueNecesitanPdf();
-                        const pasoAntesDeGuardar = this.esSubsanacionPendiente() ? this.pasoActivo : null;
-                        const formData = new FormData();
-
-                        this.requisitos.forEach((r, index) => {
-                            formData.append(`requisitos[${index}][requisito_id]`, r.id);
-                            formData.append(`requisitos[${index}][cumple]`, r._cumplido ? '1' : '0');
-                        });
-
-                        faltantes.forEach(r => {
-                            formData.append(`documentos[${r.id}][requisito_id]`, r.id);
-                            formData.append(`documentos[${r.id}][finalidad]`, this.finalidadRequisito(r));
-                            formData.append(`documentos[${r.id}][archivo]`, this.documentosEvaluacion[r.id]);
-                        });
-
-                        let url = `/api/expedientes/${this.expedienteId}/evaluacion`;
-                        let mensaje = 'Evaluación de admisibilidad registrada.';
-
-                        if (this.esSubsanacionPendiente()) {
-                            url = `/api/expedientes/${this.expedienteId}/subsanacion/aceptar`;
-                            formData.append('descripcion', 'Subsanación presentada por el ciudadano y cargada por el operador asignado.');
-                            mensaje = 'Se subsanó la observación. Ya puede continuar al siguiente paso.';
-                        } else if (this.esImpugnacionPendiente()) {
-                            url = `/api/expedientes/${this.expedienteId}/impugnacion/resolver`;
-                            formData.append('ratifica', '0');
-                            formData.append('justificacion', 'Se revoca el rechazo por haberse presentado la documentación que lo motivó.');
-                            if (faltantes.length > 0) {
-                                formData.append('archivo', this.documentosEvaluacion[faltantes[0].id]);
-                                formData.append('requisito_id', faltantes[0].id);
-                            }
-                            mensaje = 'Impugnación resuelta: rechazo revocado.';
-                        }
-
-                        const { ok, status, data } = await window.apiFetch(url, {
+                        const payload = {
+                            requisitos: this.requisitos.map(r => ({
+                                requisito_id: r.id,
+                                cumple: !!r._cumplido,
+                            })),
+                            detalle_observacion: this.detalleObservacion || '',
+                        };
+                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/evaluacion`, {
                             method: 'POST',
                             body: formData,
                         });
 
                         if (ok || status === 201) {
                             this.resultadoEvaluacion = data?.resumen || data?.data || data || { resultado: 'Registrado' };
-                            this.documentosEvaluacion = {};
-                            window.apiToast('exito', mensaje);
+                            this.detalleObservacion = '';
+                            window.apiToast('exito', 'Evaluación de admisibilidad registrada.');
                             await this.recargarTrasAccion();
-
-                            if (pasoAntesDeGuardar) {
-                                this.pasoActivo = pasoAntesDeGuardar;
-                                this.avisoPaso = null;
+                            if (this.resultadoEvaluacion?.resultado === 'ACT_OBSERVACION') {
+                                const observacion = [...(this.expediente?.actuados || [])]
+                                    .reverse()
+                                    .find(a => a.tipo_actuado?.codigo === 'ACT_OBSERVACION');
+                                if (observacion) {
+                                    window.imprimirPdf({
+                                        url: `/api/expedientes/${this.expedienteId}/actuados/${observacion.id}/formato-observacion`,
+                                        titulo: 'Formato de observación',
+                                    });
+                                }
                             }
                         } else {
                             window.apiToast('error', data?.message || 'No se pudo registrar la evaluación.', data?.errors);
@@ -1102,59 +1227,265 @@
                     }
                 },
 
-                abrirModalIncompetencia() {
+                actuadosConEnmienda() {
+                    return (this.expediente?.actuados || [])
+                        .map(a => a.actuado_referencia_id)
+                        .filter(id => id !== null && id !== undefined);
+                },
+
+                esActuadoEnmendado(actuado) {
+                    return this.actuadosConEnmienda().includes(actuado?.id);
+                },
+
+                puedeEnmendarActuado(actuado) {
+                    if (!actuado || this.esEncargada()) {
+                        return false;
+                    }
+                    // No se enmienda una enmienda ni un actuado ya enmendado.
+                    if ((actuado.actuado_referencia_id ?? null) !== null || this.esActuadoEnmendado(actuado)) {
+                        return false;
+                    }
+                    return (this.expediente?.asignacion_activa?.usuario?.id ?? null) === (this.usuarioId ?? null);
+                },
+
+                abrirModalEnmiendaActuado(actuado) {
+                    this.enmiendaActuadoObjetivo = actuado;
+                    this.formEnmiendaActuado = { descripcion: actuado?.descripcion || '', motivo: '' };
+                    this.errorEnmiendaActuado = null;
+                    this.modalEnmiendaActuadoOpen = true;
+                },
+
+                imprimirFormatoObservacion(actuado) {
+                    window.imprimirPdf({
+                        url: `/api/expedientes/${this.expedienteId}/actuados/${actuado.id}/formato-observacion`,
+                        titulo: 'Formato de observación',
+                    });
+                },
+
+                observacionActuada() {
+                    return this.actuadosDescendentes()
+                        .find(a => a.tipo_actuado?.codigo === 'ACT_OBSERVACION') || null;
+                },
+
+                async aceptarSubsanacion() {
+                    if (this.submittingSubsanacion) return;
+                    this.errorSubsanacion = null;
+                    const catalogo = this.catalogoActuados.find(c => c.codigo === 'ACT_SUBSANACION_ACEPTADA');
+                    if (!catalogo) {
+                        this.errorSubsanacion = 'No tiene habilitada la aceptación de subsanación.';
+                        return;
+                    }
+                    if (!this.archivoSubsanacion) {
+                        this.errorSubsanacion = 'Debe adjuntar el documento de subsanación en PDF.';
+                        return;
+                    }
+                    this.submittingSubsanacion = true;
+                    try {
+                        const formData = new FormData();
+                        formData.append('catalogo_actuado_id', catalogo.id);
+                        formData.append('descripcion', this.formSubsanacion.descripcion || '');
+                        formData.append('adjunto', this.archivoSubsanacion);
+                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/actuados`, {
+                            method: 'POST',
+                            body: formData,
+                        });
+                        if (ok || status === 201) {
+                            window.apiToast('exito', data?.message || 'Subsanación aceptada correctamente.');
+                            this.formSubsanacion = { descripcion: 'Subsanación presentada por el interesado y verificada por el operador.' };
+                            this.archivoSubsanacion = null;
+                            const input = document.getElementById('subs-adjunto');
+                            if (input) input.value = '';
+                            await this.recargarTrasAccion();
+                        } else {
+                            this.errorSubsanacion = data?.message || 'No se pudo aceptar la subsanación.';
+                            if (data?.errors) window.apiToast('error', this.errorSubsanacion, data.errors);
+                        }
+                    } catch (e) {
+                        this.errorSubsanacion = e.message || 'Error al aceptar la subsanación.';
+                    } finally {
+                        this.submittingSubsanacion = false;
+                    }
+                },
+                cerrarModalEnmiendaActuado() { this.modalEnmiendaActuadoOpen = false; },
+                async submitEnmiendaActuado() {
+                    if (!this.enmiendaActuadoObjetivo) {
+                        return;
+                    }
+                    this.submittingEnmiendaActuado = true;
+                    this.errorEnmiendaActuado = null;
+                    try {
+                        const { ok, status, data } = await window.apiFetch(
+                            `/api/expedientes/${this.expedienteId}/actuados/${this.enmiendaActuadoObjetivo.id}/enmienda`,
+                            { method: 'POST', body: { ...this.formEnmiendaActuado } },
+                        );
+                        if (ok || status === 200 || status === 201) {
+                            window.apiToast('exito', 'Enmienda del actuado registrada correctamente.');
+                            this.modalEnmiendaActuadoOpen = false;
+                            await this.cargarExpediente();
+                        } else {
+                            this.errorEnmiendaActuado = data?.message
+                                || data?.errors?.actuado?.[0]
+                                || data?.errors?.motivo?.[0]
+                                || data?.errors?.descripcion?.[0]
+                                || 'No se pudo registrar la enmienda.';
+                        }
+                    } catch (e) {
+                        this.errorEnmiendaActuado = e.message || 'Error al registrar la enmienda.';
+                    } finally {
+                        this.submittingEnmiendaActuado = false;
+                    }
+                },
+
+                async cargarUnidadesTransparencia() {
+                    this.cargandoUnidadesTransparencia = true;
+                    try {
+                        const { ok, data } = await window.apiFetch('/api/unidades?tipo=TRANSPARENCIA');
+                        if (ok) {
+                            this.unidadesTransparencia = data.data || [];
+                            if (this.unidadesTransparencia.length === 1 && !this.formIncompetencia.unidad_destino_id) {
+                                this.formIncompetencia.unidad_destino_id = String(this.unidadesTransparencia[0].id);
+                            }
+                        } else {
+                            this.unidadesTransparencia = [];
+                        }
+                    } catch (e) {
+                        this.unidadesTransparencia = [];
+                    } finally {
+                        this.cargandoUnidadesTransparencia = false;
+                    }
+                },
+
+                manejarArchivoIncompetencia(event) {
+                    this.archivoIncompetencia = event.target.files[0] || null;
+                },
+
+                async abrirModalIncompetencia() {
                     this.formIncompetencia = { unidad_destino_id: '', motivo: '' };
+                    this.archivoIncompetencia = null;
+                    const input = document.getElementById('adjuntoIncompetencia');
+                    if (input) input.value = '';
                     this.modalIncompetenciaOpen = true;
+                    this.ocultarPanelSolicitud = false;
+                    this.destacarTransparencia = true;
+                    this.$nextTick(() => {
+                        const panel = document.getElementById('panel-derivacion-transparencia');
+                        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    });
+                    setTimeout(() => { this.destacarTransparencia = false; }, 2800);
+                    await this.cargarUnidadesTransparencia();
                 },
                 async submitIncompetenciaSolicitud() {
+                    if (!this.formIncompetencia.unidad_destino_id) {
+                        window.apiToast('error', 'Seleccione la unidad de destino.');
+                        return;
+                    }
                     if (!this.formIncompetencia.motivo) {
                         window.apiToast('error', 'Ingrese el motivo o justificación.');
                         return;
                     }
+                    if (!this.archivoIncompetencia) {
+                        window.apiToast('error', 'Adjunte el documento de respaldo en PDF.');
+                        return;
+                    }
                     this.submittingIncompetencia = true;
                     try {
-                        const payload = {
-                            unidad_destino_id: this.formIncompetencia.unidad_destino_id || null,
-                            motivo: this.formIncompetencia.motivo,
-                            justificacion: this.formIncompetencia.motivo,
-                        };
+                        const formData = new FormData();
+                        formData.append('unidad_destino_id', String(this.formIncompetencia.unidad_destino_id));
+                        formData.append('motivo', this.formIncompetencia.motivo);
+                        formData.append('adjunto', this.archivoIncompetencia);
                         const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/incompetencia/solicitar`, {
                             method: 'POST',
-                            body: payload,
+                            body: formData,
                         });
                         if (ok || status === 201) {
-                            window.apiToast('exito', data?.message || 'Solicitud de incompetencia enviada.');
+                            window.apiToast('exito', data?.message || 'Solicitud de derivación enviada.');
                             this.modalIncompetenciaOpen = false;
+                            this.ocultarPanelSolicitud = false;
                             await this.cargarExpediente();
                         } else {
-                            window.apiToast('error', data?.message || 'No se pudo enviar la solicitud de incompetencia.', data?.errors);
+                            window.apiToast('error', data?.message || 'No se pudo enviar la solicitud de derivación.', data?.errors);
                         }
                     } catch (e) {
-                        window.apiToast('error', e.message || 'Error al solicitar incompetencia.');
+                        window.apiToast('error', e.message || 'Error al solicitar la derivación.');
                     } finally {
                         this.submittingIncompetencia = false;
                     }
                 },
-                async resolverIncompetencia(aprobado) {
-                    const observaciones = aprobado ? null : prompt('Observaciones (opcional):');
-                    if (!aprobado && observaciones === null) return;
+                solicitudIncompetenciaAbierta() {
+                    if (this.estadoCodigo() !== 'EN_EVALUACION') {
+                        return null;
+                    }
+                    const actuados = this.expediente?.actuados || [];
+                    let ultimaSolicitud = null;
+                    let ultimoVbId = 0;
+                    for (const a of actuados) {
+                        const codigo = a?.tipo_actuado?.codigo;
+                        if (codigo === 'ACT_SOLICITUD_INCOMPETENCIA' && (a.id || 0) > (ultimaSolicitud?.id || 0)) {
+                            ultimaSolicitud = a;
+                        }
+                        if (codigo === 'ACT_VB_INCOMPETENCIA' && (a.id || 0) > ultimoVbId) {
+                            ultimoVbId = a.id || 0;
+                        }
+                    }
+                    return ultimaSolicitud && (ultimaSolicitud.id || 0) > ultimoVbId ? ultimaSolicitud : null;
+                },
+
+                tieneSolicitudIncompetenciaAbierta() {
+                    return this.solicitudIncompetenciaAbierta() !== null;
+                },
+
+                resumenSolicitud() {
+                    return this.expediente?.solicitud_incompetencia || null;
+                },
+
+                panelSolicitudVisible() {
+                    return this.resumenSolicitud() !== null && !this.ocultarPanelSolicitud;
+                },
+
+                abrirModalRechazarIncompetencia() {
+                    this.observacionesRechazoIncompetencia = '';
+                    this.modalRechazarIncompetenciaOpen = true;
+                },
+
+                async confirmarRechazoIncompetencia() {
+                    await this.resolverIncompetencia(false, this.observacionesRechazoIncompetencia || null);
+                    this.modalRechazarIncompetenciaOpen = false;
+                },
+
+                async resolverIncompetencia(aprobado, observaciones = null) {
+                    if (this.submittingVbIncompetencia) return;
+                    this.submittingVbIncompetencia = true;
                     try {
                         const { ok, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/incompetencia/visto-bueno`, {
                             method: 'POST',
                             body: { aprobado: !!aprobado, observaciones: observaciones || null },
                         });
                         if (ok) {
-                            window.apiToast('exito', data?.message || (aprobado ? 'Incompetencia aprobada.' : 'Incompetencia rechazada.'));
-                            await this.cargarExpediente();
+                            window.apiToast('exito', data?.message || (aprobado ? 'Derivación aprobada.' : 'Derivación rechazada.'));
+                            await this.recargarTrasAccion();
                         } else {
-                            window.apiToast('error', data?.message || 'No se pudo resolver la incompetencia.', data?.errors);
+                            window.apiToast('error', data?.message || 'No se pudo resolver la derivación.', data?.errors);
                         }
                     } catch (e) {
-                        window.apiToast('error', e.message || 'Error al resolver la incompetencia.');
+                        window.apiToast('error', e.message || 'Error al resolver la derivación.');
+                    } finally {
+                        this.submittingVbIncompetencia = false;
                     }
                 },
 
-                abrirModalRemision(modo) {
+                async cargarUnidadesRemision() {
+                    this.cargandoUnidadesRemision = true;
+                    try {
+                        const { ok, data } = await window.apiFetch('/api/unidades?externas=1');
+                        this.unidadesRemision = ok ? (data.data || []) : [];
+                    } catch (e) {
+                        this.unidadesRemision = [];
+                    } finally {
+                        this.cargandoUnidadesRemision = false;
+                    }
+                },
+
+                async abrirModalRemision(modo) {
                     this.modoRemision = modo;
                     this.formRemision = { unidad_id: '', motivo: '' };
                     this.archivoRemision = null;
@@ -1162,6 +1493,7 @@
                     const input = document.getElementById('adjuntoRemision');
                     if (input) input.value = '';
                     this.modalRemisionOpen = true;
+                    await this.cargarUnidadesRemision();
                 },
                 cerrarModalRemision() { this.modalRemisionOpen = false; },
                 manejarArchivoRemision(event) { this.archivoRemision = event.target.files[0] || null; },
