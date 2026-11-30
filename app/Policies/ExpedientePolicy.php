@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\Adjunto;
 use App\Models\CatalogoActuado;
 use App\Models\Expediente;
 use App\Models\Rol;
@@ -512,6 +513,40 @@ class ExpedientePolicy
         return $expediente->transferenciasUnidad()
             ->where('tipo', TransferenciaUnidadService::TIPO_REMISION)
             ->where('unidad_id', $user->unidad_id)
+            ->exists();
+    }
+
+    /**
+     * Descarga de un adjunto (RF-03 ampliado): quien puede `view` el
+     * expediente baja cualquier adjunto (comportamiento histórico). Una
+     * unidad externa solo baja: (1) los adjuntos del actuado que ampara una
+     * transferencia inter-unidad de SU unidad (el PDF de la remisión que
+     * le remitió la Encargada) y (2) los adjuntos de la solicitud de
+     * incompetencia vinculada al visto bueno que originó esa remisión
+     * (cadena solicitud_actuado_id), para que comprenda el motivo
+     * recibido. Ningún otro actuado ni expediente.
+     */
+    public function descargarAdjunto(Usuario $user, Expediente $expediente, Adjunto $adjunto): bool
+    {
+        if ($this->view($user, $expediente)) {
+            return true;
+        }
+
+        if ($adjunto->actuado_id === null || ! $this->verDetalleUnidadExterna($user, $expediente)) {
+            return false;
+        }
+
+        if ($expediente->transferenciasUnidad()
+            ->where('unidad_id', $user->unidad_id)
+            ->where('actuado_id', $adjunto->actuado_id)
+            ->exists()) {
+            return true;
+        }
+
+        return $expediente->transferenciasUnidad()
+            ->where('unidad_id', $user->unidad_id)
+            ->whereHas('actuado', fn ($consulta) => $consulta
+                ->where('contenido->solicitud_actuado_id', $adjunto->actuado_id))
             ->exists();
     }
 

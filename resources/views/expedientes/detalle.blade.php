@@ -262,6 +262,7 @@
 
                 // Incompetencia (B4.2 / CTR-10)
                 modalIncompetenciaOpen: false,
+                ocultarPanelSolicitud: false,
                 destacarTransparencia: false,
                 submittingIncompetencia: false,
                 modalRechazarIncompetenciaOpen: false,
@@ -1149,6 +1150,7 @@
                     const input = document.getElementById('adjuntoIncompetencia');
                     if (input) input.value = '';
                     this.modalIncompetenciaOpen = true;
+                    this.ocultarPanelSolicitud = false;
                     this.destacarTransparencia = true;
                     this.$nextTick(() => {
                         const panel = document.getElementById('panel-derivacion-transparencia');
@@ -1183,6 +1185,7 @@
                         if (ok || status === 201) {
                             window.apiToast('exito', data?.message || 'Solicitud de derivación enviada.');
                             this.modalIncompetenciaOpen = false;
+                            this.ocultarPanelSolicitud = false;
                             await this.cargarExpediente();
                         } else {
                             window.apiToast('error', data?.message || 'No se pudo enviar la solicitud de derivación.', data?.errors);
@@ -1214,6 +1217,14 @@
 
                 tieneSolicitudIncompetenciaAbierta() {
                     return this.solicitudIncompetenciaAbierta() !== null;
+                },
+
+                resumenSolicitud() {
+                    return this.expediente?.solicitud_incompetencia || null;
+                },
+
+                panelSolicitudVisible() {
+                    return this.resumenSolicitud() !== null && !this.ocultarPanelSolicitud;
                 },
 
                 abrirModalRechazarIncompetencia() {

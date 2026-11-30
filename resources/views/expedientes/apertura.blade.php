@@ -48,11 +48,11 @@
 
                                 <div class="min-w-0">
                                     <label for="naturaleza" class="block text-xs font-semibold text-grafito">
-                                        Naturaleza <span class="text-[#B53F12]">*</span>
+                                        Área <span class="text-[#B53F12]">*</span>
                                     </label>
                                     <select id="naturaleza" x-model="form.naturaleza" required
-                                            class="mt-1.5 w-full min-w-0 rounded-lg border border-[#DDE5DF] bg-white px-3.5 py-2.5 text-sm text-grafito outline-none transition focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
-                                        <option value="" disabled>-- Seleccione naturaleza --</option>
+                                        class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2.5 focus:border-verde-institucional focus:ring-verde-institucional">
+                                        <option value="" disabled>-- Seleccione área --</option>
                                         <option value="JURISDICCIONAL">Jurisdiccional</option>
                                         <option value="ADMINISTRATIVA">Administrativa</option>
                                     </select>
@@ -342,7 +342,7 @@
 
                 submit() {
                     if (!this.form.naturaleza) {
-                        window.apiToast('error', 'Seleccione la naturaleza del expediente (jurisdiccional o administrativa).');
+                        window.apiToast('error', 'Seleccione el área del expediente (jurisdiccional o administrativa).');
                         return;
                     }
                     if (this.form.via === this.viaDistrital && !this.form.numero_hoja_ruta.trim()) {

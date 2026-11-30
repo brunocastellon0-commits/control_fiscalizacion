@@ -107,6 +107,12 @@ class PasosExpedienteService
             ? 'Primero debe cargar el MPA y esperar el Visto Bueno de la Encargada.'
             : 'Primero debe cargar el cronograma de trabajo o el MPA.';
 
+        $nombrePlanificacion = $this->nombrePlanificacion($expediente);
+
+        $mensajeBloqueoPlanificacion = $admision && ! $planificacionAprobada
+            ? "Debe registrarse el {$nombrePlanificacion} para habilitar la ejecución."
+            : 'Primero debe registrar la evaluación de admisibilidad y obtener la admisión del expediente.';
+
         $pasos = [
             $this->paso(
                 'recepcion',
@@ -127,11 +133,11 @@ class PasosExpedienteService
             $this->paso(
                 'planificacion',
                 3,
-                'Cronograma / MPA',
+                $nombrePlanificacion,
                 'Plan de trabajo',
                 $planificacionAprobada ? 'completado'
                     : ($admision && in_array($estado, ['EN_PLANIFICACION', 'PENDIENTE_VISTO_BUENO'], true) ? 'activo' : 'bloqueado'),
-                'Primero debe registrar la evaluación de admisibilidad y obtener la admisión del expediente.'
+                $mensajeBloqueoPlanificacion
             ),
             $this->paso(
                 'ejecucion',
@@ -162,9 +168,64 @@ class PasosExpedienteService
                 $pasos[$indice]['estado'] = 'bloqueado';
                 $pasos[$indice]['mensaje_bloqueo'] = 'El expediente está remitido a una unidad externa. Al registrar su recepción se restablecerá la etapa previa.';
             }
+        } elseif ($this->solicitudIncompetenciaAbierta($expediente)) {
+            foreach ($pasos as $indice => $paso) {
+                if ($indice === 0 || $paso['estado'] !== 'bloqueado') {
+                    continue;
+                }
+
+                $pasos[$indice]['mensaje_bloqueo'] = 'En espera del visto bueno de la Encargada por la solicitud de incompetencia procesal; el trámite está congelado hasta la resolución.';
+            }
         }
 
         return $pasos;
+    }
+
+    /**
+     * Nombre del paso 3 según el reglamento de la causa: AC_022 lo llama
+     * Cronograma de Trabajo, AC_054 MPA y referentes, AC_055 MPA.
+     */
+    private function nombrePlanificacion(Expediente $expediente): string
+    {
+        return match ($expediente->reglamento?->codigo) {
+            'AC_022_2018' => 'Cronograma de Trabajo',
+            'AC_054_2018' => 'MPA y referentes',
+            'AC_055_2018' => 'MPA',
+            default => 'Cronograma / MPA',
+        };
+    }
+
+    /**
+     * ¿Hay una solicitud de incompetencia abierta (sin visto bueno
+     * posterior)? Solo mira los actuados ya cargados: sin queries.
+     */
+    private function solicitudIncompetenciaAbierta(Expediente $expediente): bool
+    {
+        if (! $expediente->relationLoaded('actuados')) {
+            return false;
+        }
+
+        $ultimaSolicitudId = null;
+
+        foreach ($expediente->actuados as $actuado) {
+            if ($actuado->tipoActuado?->codigo === TransparenciaService::CODIGO_ACT_SOLICITUD
+                && ($ultimaSolicitudId === null || $actuado->id > $ultimaSolicitudId)) {
+                $ultimaSolicitudId = (int) $actuado->id;
+            }
+        }
+
+        if ($ultimaSolicitudId === null) {
+            return false;
+        }
+
+        foreach ($expediente->actuados as $actuado) {
+            if ($actuado->tipoActuado?->codigo === TransparenciaService::CODIGO_ACT_VB
+                && (int) $actuado->id > $ultimaSolicitudId) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

@@ -122,7 +122,7 @@
 </div>
 
 <div id="panel-derivacion-transparencia"
-    x-show="(!esEncargada() && modalIncompetenciaOpen) || (esEncargada() && tieneSolicitudIncompetenciaAbierta())"
+    x-show="(!esEncargada() && (modalIncompetenciaOpen || panelSolicitudVisible())) || (esEncargada() && tieneSolicitudIncompetenciaAbierta())"
     x-cloak
     x-transition:enter="transition ease-out duration-300"
     x-transition:enter-start="opacity-0 scale-95"
@@ -136,13 +136,13 @@
             <i class="fa-solid fa-share-from-square text-[#F15A24]"></i>
             Derivación a Transparencia (Ley N° 974)
         </h3>
-        <button type="button" x-show="!esEncargada()" @click="modalIncompetenciaOpen = false" title="Cerrar solicitud" aria-label="Cerrar solicitud"
+        <button type="button" x-show="!esEncargada()" @click="modalIncompetenciaOpen = false; ocultarPanelSolicitud = true" title="Cerrar solicitud" aria-label="Cerrar solicitud"
             class="text-[#B53F12]/70 hover:text-[#B53F12] text-sm">
             <i class="fa-solid fa-xmark"></i>
         </button>
     </div>
 
-    <template x-if="!esEncargada()">
+    <template x-if="!esEncargada() && modalIncompetenciaOpen">
         <form @submit.prevent="submitIncompetenciaSolicitud()" class="p-4 space-y-3 bg-[#F15A24]/[0.06]">
             <div>
                 <label class="block text-xs font-semibold text-grafito uppercase mb-1">Unidad de destino <span class="text-[#F15A24]">*</span></label>
@@ -181,6 +181,63 @@
                 </button>
             </div>
         </form>
+    </template>
+
+    <template x-if="!esEncargada() && !modalIncompetenciaOpen && resumenSolicitud()">
+        <div class="p-4 space-y-3 bg-[#F15A24]/[0.06]">
+            <template x-if="resumenSolicitud().estado === 'pendiente'">
+                <div class="rounded-lg border border-[#F15A24]/20 bg-white p-3 space-y-2">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-[#B53F12]">
+                        <i class="fa-solid fa-hourglass-half mr-1"></i> Solicitud enviada, pendiente de visto bueno
+                    </p>
+                    <p class="text-xs text-gris">
+                        Enviada el <span class="font-semibold" x-text="formatDate(resumenSolicitud().fecha_solicitud)"></span>
+                        a <span class="font-semibold" x-text="resumenSolicitud().unidad_destino?.nombre || 'la unidad destino'"></span>.
+                        La Encargada debe resolverla: mientras tanto el trámite está congelado y los plazos permanecen suspendidos.
+                    </p>
+                    <p class="text-xs text-grafito whitespace-pre-line" x-text="resumenSolicitud().motivo || 'Sin motivo registrado.'"></p>
+                    <template x-if="(resumenSolicitud().adjuntos || []).length > 0">
+                        <a :href="`/api/adjuntos/${resumenSolicitud().adjuntos[0].id}/descargar`" target="_blank"
+                            class="inline-flex items-center gap-1.5 text-xs font-semibold text-azul-petroleo hover:underline">
+                            <i class="fa-solid fa-file-pdf text-[#F15A24]"></i> Ver documento de respaldo (PDF)
+                        </a>
+                    </template>
+                </div>
+            </template>
+
+            <template x-if="resumenSolicitud().estado === 'aprobada'">
+                <div class="rounded-lg border border-verde-institucional/40 bg-white p-3 space-y-2">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-verde-profundo">
+                        <i class="fa-solid fa-circle-check mr-1"></i> Derivada a la unidad destino
+                    </p>
+                    <p class="text-xs text-gris">
+                        Visto bueno de la Encargada el <span class="font-semibold" x-text="formatDate(resumenSolicitud().fecha_resolucion)"></span>:
+                        el expediente fue remitido a <span class="font-semibold" x-text="resumenSolicitud().unidad_destino?.nombre || 'la unidad destino'"></span>.
+                        Los plazos continúan suspendidos hasta la recepción por la unidad destino.
+                    </p>
+                    <p class="text-xs text-grafito whitespace-pre-line" x-text="resumenSolicitud().motivo || ''"></p>
+                    <template x-if="(resumenSolicitud().adjuntos || []).length > 0">
+                        <a :href="`/api/adjuntos/${resumenSolicitud().adjuntos[0].id}/descargar`" target="_blank"
+                            class="inline-flex items-center gap-1.5 text-xs font-semibold text-azul-petroleo hover:underline">
+                            <i class="fa-solid fa-file-pdf text-[#F15A24]"></i> Ver documento de respaldo (PDF)
+                        </a>
+                    </template>
+                </div>
+            </template>
+
+            <template x-if="resumenSolicitud().estado === 'rechazada'">
+                <div class="rounded-lg border border-[#F15A24]/20 bg-white p-3 space-y-2">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-[#B53F12]">
+                        <i class="fa-solid fa-circle-xmark mr-1"></i> Solicitud rechazada
+                    </p>
+                    <p class="text-xs text-gris">
+                        Resuelta por la Encargada el <span class="font-semibold" x-text="formatDate(resumenSolicitud().fecha_resolucion)"></span>.
+                        La causa restauró su estado previo y los plazos reanudaron su curso.
+                    </p>
+                    <p class="text-xs text-grafito whitespace-pre-line" x-text="resumenSolicitud().observaciones || 'Sin observaciones registradas.'"></p>
+                </div>
+            </template>
+        </div>
     </template>
 
     <template x-if="esEncargada() && tieneSolicitudIncompetenciaAbierta()">

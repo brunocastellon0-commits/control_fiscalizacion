@@ -8,7 +8,7 @@
             <dd class="text-grafito" x-text="expediente.reglamento?.codigo || '—'"></dd>
         </div>
         <div>
-            <dt class="text-[10px] font-bold uppercase tracking-wider text-gris">Naturaleza</dt>
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-gris">Área</dt>
             <dd class="text-grafito" x-text="expediente.naturaleza || '—'"></dd>
         </div>
     </dl>

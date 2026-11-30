@@ -56,7 +56,8 @@ class UnidadExternaController extends Controller
                 'estadoActual',
                 'transferenciasUnidad' => fn ($consulta) => $consulta
                     ->where('unidad_id', $unidadId)
-                    ->orderByDesc('fecha'),
+                    ->orderByDesc('fecha')
+                    ->with(['actuado.adjuntos', 'actuado.tipoActuado', 'actuado.usuario.rol', 'actuado.usuario.unidad', 'unidad']),
             ])
             ->orderByDesc('fecha_ingreso')
             ->paginate(15);
@@ -66,8 +67,11 @@ class UnidadExternaController extends Controller
 
     /**
      * Detalle de solo lectura de un expediente recibido por la unidad del
-     * usuario (política verDetalleUnidadExterna). Sin actuados, plazos,
-     * adjuntos ni acciones: la escritura la registra la Encargada.
+     * usuario (política verDetalleUnidadExterna). No expone el listado
+     * completo de actuados ni plazos: solo la cadena de la derivación
+     * (solicitud → visto bueno → remisión → recepción) y el resumen CTR-10
+     * para que la unidad comprenda la causa recibida. La escritura la
+     * registra la Encargada.
      */
     public function show(Request $request, Expediente $expediente): JsonResource
     {
@@ -80,7 +84,11 @@ class UnidadExternaController extends Controller
             'estadoActual',
             'transferenciasUnidad' => fn ($consulta) => $consulta
                 ->where('unidad_id', $unidadId)
-                ->orderByDesc('fecha'),
+                ->orderByDesc('fecha')
+                ->with(['actuado.adjuntos', 'actuado.tipoActuado', 'actuado.usuario.rol', 'actuado.usuario.unidad', 'unidad']),
+            'actuados' => fn ($consulta) => $consulta
+                ->orderBy('fecha_hora')
+                ->with(['tipoActuado', 'adjuntos', 'usuario.rol']),
         ]));
     }
 }

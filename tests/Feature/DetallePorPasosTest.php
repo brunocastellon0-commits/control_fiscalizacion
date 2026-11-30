@@ -221,3 +221,74 @@ it('muestra el botón para avanzar al siguiente paso al pie del detalle', functi
         ->assertSee('cumple: !!r._cumplido', false)
         ->assertDontSee('Observación (si no se cumple)');
 });
+
+it('explica en los pasos bloqueados la espera del visto bueno de la solicitud de incompetencia', function () {
+    ['expediente' => $expediente, 'usuario' => $usuario, 'estado' => $estado] = pasosSemilla('EN_EVALUACION');
+
+    $catalogoSolicitud = CatalogoActuado::create([
+        'codigo' => 'ACT_SOLICITUD_INCOMPETENCIA',
+        'nombre' => 'Solicitud de incompetencia',
+        'fase' => 'PRUEBA',
+        'rol_id' => $usuario->rol_id,
+        'estado_destino_id' => $estado->id,
+        'es_automatico' => false,
+        'requiere_adjunto' => false,
+    ]);
+
+    Actuado::create([
+        'expediente_id' => $expediente->id,
+        'catalogo_actuado_id' => $catalogoSolicitud->id,
+        'usuario_id' => $usuario->id,
+        'estado_nuevo_id' => $estado->id,
+        'contenido' => ['descripcion' => 'Solicitud de incompetencia esperando VB.'],
+    ]);
+
+    Sanctum::actingAs($usuario, ['*']);
+
+    $pasos = $this->getJson('/api/expedientes/'.$expediente->id)
+        ->assertOk()
+        ->json('data.pasos');
+
+    expect(array_column($pasos, 'estado'))->toBe(['completado', 'activo', 'bloqueado', 'bloqueado', 'bloqueado'])
+        ->and($pasos[2]['mensaje_bloqueo'])->toContain('visto bueno de la Encargada')
+        ->and($pasos[3]['mensaje_bloqueo'])->toContain('visto bueno de la Encargada')
+        ->and($pasos[4]['mensaje_bloqueo'])->toContain('visto bueno de la Encargada');
+});
+
+it('indica registrar el Cronograma de Trabajo en el paso 3 cuando la admisión ya está hecha (AC_022)', function () {
+    ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_EVALUACION', ['ACT_ADMISION'], 'AC_022_2018');
+
+    Sanctum::actingAs($usuario, ['*']);
+
+    $pasos = $this->getJson('/api/expedientes/'.$expediente->id)
+        ->assertOk()
+        ->json('data.pasos');
+
+    expect($pasos[2]['nombre'])->toBe('Cronograma de Trabajo')
+        ->and($pasos[2]['estado'])->toBe('bloqueado')
+        ->and($pasos[2]['mensaje_bloqueo'])->toBe('Debe registrarse el Cronograma de Trabajo para habilitar la ejecución.');
+});
+
+it('muestra MPA y referentes como nombre del paso 3 en AC_054', function () {
+    ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_EVALUACION', [], 'AC_054_2018');
+
+    Sanctum::actingAs($usuario, ['*']);
+
+    $pasos = $this->getJson('/api/expedientes/'.$expediente->id)
+        ->assertOk()
+        ->json('data.pasos');
+
+    expect($pasos[2]['nombre'])->toBe('MPA y referentes');
+});
+
+it('muestra MPA como nombre del paso 3 en AC_055', function () {
+    ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_EVALUACION', [], 'AC_055_2018');
+
+    Sanctum::actingAs($usuario, ['*']);
+
+    $pasos = $this->getJson('/api/expedientes/'.$expediente->id)
+        ->assertOk()
+        ->json('data.pasos');
+
+    expect($pasos[2]['nombre'])->toBe('MPA');
+});

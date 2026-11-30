@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             UsuariosExtraSeeder::class,
             CatalogoActuadoSeeder::class,
             UnidadSeeder::class,
+            UsuariosUnidadesExternasSeeder::class,
             ExpedienteDemoSeeder::class,
             ExpedienteDemoSorteoSeeder::class,
             ExpedienteMasaSorteoSeeder::class,

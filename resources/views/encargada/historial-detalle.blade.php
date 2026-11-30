@@ -84,7 +84,7 @@
                             <p class="text-grafito" x-text="expediente.via || '—'"></p>
                         </div>
                         <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Naturaleza</p>
+                            <p class="text-xs text-gris uppercase tracking-wide">Área</p>
                             <p class="text-grafito" x-text="etiquetaNaturaleza(expediente.naturaleza)"></p>
                         </div>
                         <div>
