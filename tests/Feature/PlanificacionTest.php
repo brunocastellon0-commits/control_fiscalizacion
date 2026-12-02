@@ -11,6 +11,7 @@ use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Notifications\CronogramaCargado;
+use App\Notifications\MpaCargado;
 use App\Services\PlanificacionService;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
@@ -229,6 +230,7 @@ it('el Técnico de AC022 carga el Cronograma, continúa en Ejecución y solo not
 it('el Auditor Jurídico de AC054 carga el MPA con la fecha límite dinámica en metadatos', function () {
     Carbon::setTestNow('2026-09-10 10:00:00');
     Storage::fake('local');
+    Notification::fake();
 
     $semilla = planificacionSemilla();
     $expediente = planificacionCrearExpediente($semilla['planificacion']->id, $semilla['ac054']->id, 'INGRESO_VERBAL', $semilla['audJuridico']->id);
@@ -254,6 +256,9 @@ it('el Auditor Jurídico de AC054 carga el MPA con la fecha límite dinámica en
         ->and($asignacionActiva->usuario_id)->toBe($semilla['encargada']->id);
 
     expect($actuado->contenido[PlanificacionService::METADATO_FECHA_LIMITE])->toBe('2026-10-15');
+
+    Notification::assertSentTo($semilla['encargada'], MpaCargado::class);
+    Notification::assertNotSentTo($semilla['audJuridico'], MpaCargado::class);
 
     Carbon::setTestNow();
 });

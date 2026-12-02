@@ -12,6 +12,7 @@ use App\Models\CatalogoEstado;
 use App\Models\Expediente;
 use App\Services\ExpedienteService;
 use App\Services\NurejHijoService;
+use App\Services\RecepcionBandejaService;
 use App\Services\TransferenciaUnidadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class ExpedienteController extends Controller
     public function __construct(
         protected ExpedienteService $expedienteService,
         protected NurejHijoService $nurejHijoService,
+        protected RecepcionBandejaService $recepcionBandejaService,
     ) {}
 
     /**
@@ -118,10 +120,15 @@ class ExpedienteController extends Controller
 
     /**
      * Detalle de un expediente (RF-03: solo si hay asignación activa o es Encargada).
+     *
+     * La primera apertura por el funcionario asignado registra
+     * ACT_RECEPCION_BANDEJA (idempotente; no-op de estado/plazos).
      */
     public function show(Request $request, Expediente $expediente): JsonResource
     {
         $this->authorize('view', $expediente);
+
+        $this->recepcionBandejaService->registrarSiCorresponde($expediente, $request->user());
 
         return new ExpedienteResource($expediente->load($this->relacionesDetalle()));
     }

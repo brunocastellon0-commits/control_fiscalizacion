@@ -93,10 +93,15 @@ class PasosExpedienteService
         $estado = $expediente->estadoActual?->codigo ?? '';
         $actuados = $this->codigosActuados($expediente);
 
-        $recibido = $this->fueRecibido($expediente, $estado, $actuados);
         $admision = in_array('ACT_ADMISION', $actuados, true)
             || in_array('ACT_RESOLUCION_REVOCA_RECHAZO', $actuados, true)
             || in_array($estado, self::ESTADOS_POST_ADMISION, true);
+        // Recepción no puede quedar "En curso" en paralelo con admisibilidad:
+        // si la evaluación ya arrancó o la admisión ya está hecha, el paso 1
+        // está completado aunque aún no exista ACT_RECEPCION_BANDEJA.
+        $recibido = $this->fueRecibido($expediente)
+            || $admision
+            || in_array($estado, self::ESTADOS_EVALUACION, true);
         $planificacionAprobada = in_array('ACT_VISTO_BUENO_PLANIFICACION', $actuados, true)
             || in_array($estado, self::ESTADOS_POST_PLANIFICACION, true);
         $informeFinal = $this->tieneInformeFinal($actuados, $estado);
@@ -245,16 +250,12 @@ class PasosExpedienteService
     }
 
     /**
-     * @param  array<int, string>  $actuados
+     * Fuente de verdad de la recepción: RecepcionBandejaService (actuado
+     * ACT_RECEPCION_BANDEJA + asignación activa). Sin backfill histórico.
      */
-    private function fueRecibido(Expediente $expediente, string $estado, array $actuados): bool
+    private function fueRecibido(Expediente $expediente): bool
     {
-        if ($expediente->relationLoaded('asignacionActiva') && $expediente->asignacionActiva !== null) {
-            return true;
-        }
-
-        return in_array('ACT_SORTEO_INICIAL', $actuados, true)
-            || ($estado !== '' && $estado !== 'PENDIENTE_SORTEO');
+        return app(RecepcionBandejaService::class)->fueRecibido($expediente);
     }
 
     /**

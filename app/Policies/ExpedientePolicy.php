@@ -210,6 +210,15 @@ class ExpedientePolicy
     }
 
     /**
+     * Formato de rechazo de admisibilidad: mismas reglas de consulta que el
+     * formato de observación (operador con causa asignada, Encargada, ADMIN).
+     */
+    public function verFormatoRechazo(Usuario $user, Expediente $expediente): bool
+    {
+        return $this->verFormatoObservacion($user, $expediente);
+    }
+
+    /**
      * Consulta de catalogos de soporte (actuados, reglamentos, estados):
      * roles operativos, Encargada y ADMIN activos. La Ventanilla accede
      * únicamente a reglamentos, que necesita para aperturar causas.
@@ -250,6 +259,29 @@ class ExpedientePolicy
      * ciudadano. La Encargada solo recibe el aviso para su visto de revisado.
      */
     public function aceptarSubsanacion(Usuario $user, Expediente $expediente): bool
+    {
+        return $this->resolverSubsanacion($user, $expediente);
+    }
+
+    /**
+     * RN-03 (presentar): el operador asignado registra los documentos que el
+     * interesado presenta; el expediente permanece en EN_SUBSANACION.
+     */
+    public function presentarSubsanacion(Usuario $user, Expediente $expediente): bool
+    {
+        return $this->resolverSubsanacion($user, $expediente);
+    }
+
+    /**
+     * RN-03/RN-08 (rechazar): el operador asignado rechaza la subsanación;
+     * el expediente pasa a RECHAZADO y abre el plazo de impugnación.
+     */
+    public function rechazarSubsanacion(Usuario $user, Expediente $expediente): bool
+    {
+        return $this->resolverSubsanacion($user, $expediente);
+    }
+
+    private function resolverSubsanacion(Usuario $user, Expediente $expediente): bool
     {
         if (! $user->activo) {
             return false;

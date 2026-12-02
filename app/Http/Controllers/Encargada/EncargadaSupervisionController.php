@@ -9,6 +9,7 @@ use App\Models\Expediente;
 use App\Services\EvaluacionAdmisibilidadService;
 use App\Services\ImpugnacionService;
 use App\Services\PlanificacionService;
+use App\Services\RecepcionBandejaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -93,6 +94,9 @@ class EncargadaSupervisionController extends Controller
                 'asignado_a' => $usuarioAsignado
                     ? trim($usuarioAsignado->nombres.' '.$usuarioAsignado->apellidos)
                     : null,
+                'recepcionado' => $expediente !== null
+                    ? app(RecepcionBandejaService::class)->fueRecibido($expediente)
+                    : false,
                 'fecha_hora' => optional($actuado->fecha_hora)->toIso8601String(),
                 'adjuntos' => $actuado->adjuntos->map(fn ($adjunto) => [
                     'id' => $adjunto->id,

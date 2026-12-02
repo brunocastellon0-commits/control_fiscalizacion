@@ -30,6 +30,7 @@
 
             <p class="text-xs text-gris">
                 El actuado original permanece inmutable; la corrección se registra como un nuevo actuado en la cadena de custodia.
+                La enmienda no modifica la evaluación de admisibilidad ni su checklist.
             </p>
 
             <p x-show="errorEnmiendaActuado" class="text-sm text-[#B53F12] bg-[#F15A24]/10 border border-[#F15A24]/20 rounded-lg p-3">

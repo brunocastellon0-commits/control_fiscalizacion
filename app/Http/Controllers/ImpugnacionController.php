@@ -16,8 +16,9 @@ class ImpugnacionController extends Controller
     ) {}
 
     /**
-     * RN-08: remite un expediente rechazado para su impugnación, sin sacarlo
-     * de la bandeja del operador que luego deberá resolverla.
+     * RN-08: remite un expediente rechazado para su impugnación con el PDF
+     * presentado por el ciudadano, sin sacarlo de la bandeja del operador
+     * que luego deberá resolverla.
      */
     public function remitir(ImpugnacionRemitirRequest $request, Expediente $expediente): JsonResponse
     {
@@ -25,6 +26,7 @@ class ImpugnacionController extends Controller
             expediente: $expediente,
             emisor: $request->user(),
             descripcion: $request->input('descripcion'),
+            archivo: $request->file('archivo'),
         );
 
         return (new ExpedienteResource($expediente->load($this->relacionesDetalle())))

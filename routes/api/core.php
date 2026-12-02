@@ -67,6 +67,8 @@ Route::get('/expedientes/{expediente}/ficha-sorteo', [DocumentoExpedienteControl
 Route::post('/expedientes/{expediente}/ficha-sorteo/regenerar', [DocumentoExpedienteController::class, 'regenerarFichaSorteo']);
 // Procedimiento de observación: formato on-demand del actuado de observación
 Route::get('/expedientes/{expediente}/actuados/{actuado}/formato-observacion', [DocumentoExpedienteController::class, 'formatoObservacion']);
+// Admisibilidad: formato on-demand del actuado de rechazo
+Route::get('/expedientes/{expediente}/actuados/{actuado}/formato-rechazo', [DocumentoExpedienteController::class, 'formatoRechazo']);
 
 // Derivación NUREJ Hijo (E9-S1, RN-10)
 Route::post('/expedientes/{expediente}/nurej-hijo', [ExpedienteController::class, 'derivarNurejHijo']);

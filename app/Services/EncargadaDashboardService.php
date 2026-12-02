@@ -78,6 +78,8 @@ class EncargadaDashboardService
                     'id',
                     'expediente_id',
                     'usuario_id',
+                    'actuado_origen_id',
+                    'fecha_asignacion',
                     'activa',
                 ]),
                 'asignacionActiva.usuario:id,nombres,apellidos',
@@ -99,6 +101,7 @@ class EncargadaDashboardService
                 'asignado_a' => $expediente->asignacionActiva?->usuario
                     ? trim($expediente->asignacionActiva->usuario->nombres.' '.$expediente->asignacionActiva->usuario->apellidos)
                     : null,
+                'recepcionado' => app(RecepcionBandejaService::class)->fueRecibido($expediente),
             ])
             ->values();
 
@@ -123,6 +126,8 @@ class EncargadaDashboardService
                     'id',
                     'expediente_id',
                     'usuario_id',
+                    'actuado_origen_id',
+                    'fecha_asignacion',
                     'activa',
                 ]),
                 'asignacionActiva.usuario:id,nombres,apellidos',
@@ -151,6 +156,7 @@ class EncargadaDashboardService
                     'asignado_a' => $expediente->asignacionActiva?->usuario
                         ? trim($expediente->asignacionActiva->usuario->nombres.' '.$expediente->asignacionActiva->usuario->apellidos)
                         : 'Sin asignar',
+                    'recepcionado' => app(RecepcionBandejaService::class)->fueRecibido($expediente),
                 ];
             })
             ->filter()

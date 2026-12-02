@@ -10,6 +10,7 @@ use App\Models\Plazo;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\RecepcionBandejaService;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\Sanctum;
 
@@ -81,6 +82,28 @@ function historialOperativoAsignar(
         'actuado_origen_id' => $actuado->id,
         'fecha_asignacion' => now()->subMinutes(5),
         'activa' => $activa,
+    ]);
+
+    $catalogoRecepcion = CatalogoActuado::firstOrCreate(
+        ['codigo' => RecepcionBandejaService::CODIGO_ACT_RECEPCION],
+        [
+            'nombre' => 'Recepción en Bandeja',
+            'fase' => 'ADMISIBILIDAD',
+            'rol_id' => $usuario->rol_id,
+            'estado_origen_id' => null,
+            'estado_destino_id' => null,
+            'es_automatico' => true,
+            'requiere_adjunto' => false,
+        ],
+    );
+
+    Actuado::create([
+        'expediente_id' => $expediente->id,
+        'catalogo_actuado_id' => $catalogoRecepcion->id,
+        'usuario_id' => $usuario->id,
+        'estado_anterior_id' => $expediente->estado_actual_id,
+        'estado_nuevo_id' => $expediente->estado_actual_id,
+        'contenido' => ['descripcion' => 'Recepción del expediente en la bandeja.'],
     ]);
 
     return $actuado;

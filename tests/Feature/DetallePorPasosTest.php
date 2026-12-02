@@ -8,6 +8,8 @@ use App\Models\Expediente;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\PasosExpedienteService;
+use App\Services\RecepcionBandejaService;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\actingAs;
@@ -32,6 +34,19 @@ function pasosSemilla(string $codigoEstado, array $codigosActuados = [], string 
         'es_automatico' => false,
         'requiere_adjunto' => false,
     ]);
+
+    CatalogoActuado::firstOrCreate(
+        ['codigo' => RecepcionBandejaService::CODIGO_ACT_RECEPCION],
+        [
+            'nombre' => 'Recepción en Bandeja',
+            'fase' => 'ADMISIBILIDAD',
+            'rol_id' => $rol->id,
+            'estado_origen_id' => null,
+            'estado_destino_id' => null,
+            'es_automatico' => true,
+            'requiere_adjunto' => false,
+        ],
+    );
 
     $expediente = Expediente::create([
         'nurej_code' => 'PASOS-'.fake()->unique()->numberBetween(10000, 99999),
@@ -98,6 +113,42 @@ it('bloquea los pasos posteriores mientras el expediente está en evaluación', 
         ->and($this->getJson('/api/expedientes/'.$expediente->id)->json('data.estado_actual.es_final'))->toBeFalse()
         ->and($pasos[3]['mensaje_bloqueo'])->toContain('cronograma')
         ->and($pasos[4]['mensaje_bloqueo'])->toContain('informe final');
+});
+
+it('no deja recepción y admisibilidad en curso en paralelo si la evaluación ya arrancó', function () {
+    ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_EVALUACION');
+
+    Sanctum::actingAs($usuario, ['*']);
+
+    // Sin ACT_RECEPCION_BANDEJA explícito: el detalle la registra al abrir.
+    $pasos = $this->getJson('/api/expedientes/'.$expediente->id)
+        ->assertOk()
+        ->json('data.pasos');
+
+    $recepcion = collect($pasos)->firstWhere('codigo', 'recepcion');
+    $admisibilidad = collect($pasos)->firstWhere('codigo', 'admisibilidad');
+
+    expect($recepcion['estado'])->toBe('completado')
+        ->and($admisibilidad['estado'])->toBe('activo');
+});
+
+it('marca recepción completada si ya hay admisión aunque falte el actuado de bandeja', function () {
+    ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_PLANIFICACION', ['ACT_ADMISION']);
+
+    // Se fuerza el escenario en el que la evaluación avanzó sin
+    // ACT_RECEPCION_BANDEJA (p. ej. consulta de la Encargada previa).
+    Actuado::where('expediente_id', $expediente->id)
+        ->whereHas('tipoActuado', fn ($q) => $q->where('codigo', RecepcionBandejaService::CODIGO_ACT_RECEPCION))
+        ->delete();
+    Asignacion::where('expediente_id', $expediente->id)->update([
+        'actuado_origen_id' => Actuado::where('expediente_id', $expediente->id)->max('id'),
+    ]);
+
+    $pasos = app(PasosExpedienteService::class)
+        ->calcular($expediente->fresh(['actuados.tipoActuado', 'estadoActual', 'reglamento', 'asignacionActiva']));
+
+    expect(collect($pasos)->firstWhere('codigo', 'recepcion')['estado'])->toBe('completado')
+        ->and(collect($pasos)->firstWhere('codigo', 'admisibilidad')['estado'])->toBe('completado');
 });
 
 it('habilita la ejecución cuando la planificación ya fue completada', function () {
@@ -267,6 +318,56 @@ it('indica registrar el Cronograma de Trabajo en el paso 3 cuando la admisión y
     expect($pasos[2]['nombre'])->toBe('Cronograma de Trabajo')
         ->and($pasos[2]['estado'])->toBe('bloqueado')
         ->and($pasos[2]['mensaje_bloqueo'])->toBe('Debe registrarse el Cronograma de Trabajo para habilitar la ejecución.');
+});
+
+it('muestra la evaluación en solo lectura cuando ya hay actuado de evaluación', function () {
+    ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_EVALUACION', ['ACT_ADMISION']);
+
+    actingAs($usuario)
+        ->get('/expedientes/'.$expediente->id)
+        ->assertOk()
+        ->assertSee('Evaluación registrada. Los requisitos se muestran tal como se guardaron y no pueden modificarse.')
+        ->assertSee('!this.resultadoEvaluacionGuardado()', false)
+        ->assertSee(':disabled="!esEvaluacionEditable()"', false)
+        ->assertSee('Solo consulta');
+});
+
+it('separa la gestión del rechazo del formulario de evaluación', function () {
+    ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('RECHAZADO', ['ACT_RECHAZO']);
+
+    actingAs($usuario)
+        ->get('/expedientes/'.$expediente->id)
+        ->assertOk()
+        ->assertSee('Gestión del rechazo')
+        ->assertSee('La evaluación original permanece inmutable')
+        ->assertSee('Remitir impugnación')
+        ->assertSee('Gestión del rechazo');
+});
+
+it('oculta la gestión de subsanación cuando el rechazo ya está en impugnación', function () {
+    ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_IMPUGNACION', ['ACT_RECHAZO']);
+
+    $pagina = actingAs($usuario)
+        ->get('/expedientes/'.$expediente->id)
+        ->assertOk()
+        ->assertSee('Gestión del rechazo')
+        ->assertSee('impugnación en trámite')
+        ->getContent();
+
+    // El panel de subsanación solo se muestra en EN_SUBSANACION.
+    expect($pagina)->toContain("estadoCodigo() === 'EN_SUBSANACION'");
+});
+
+it('la enmienda de actuado no ofrece checklist de requisitos', function () {
+    ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_EVALUACION', ['ACT_ADMISION']);
+
+    actingAs($usuario)
+        ->get('/expedientes/'.$expediente->id)
+        ->assertOk()
+        ->assertSee('Enmienda de actuado')
+        ->assertSee('no modifica la evaluación de admisibilidad ni su checklist')
+        ->assertDontSee('enmiendaRequisitosAplica', false)
+        ->assertDontSee('requisitosEnmienda', false);
 });
 
 it('muestra MPA y referentes como nombre del paso 3 en AC_054', function () {

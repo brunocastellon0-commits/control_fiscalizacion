@@ -39,6 +39,9 @@ class StoreEnmiendaActuadoRequest extends FormRequest
         return [
             'descripcion' => ['required', 'string', 'min:5', 'max:10000'],
             'motivo' => ['required', 'string', 'min:10', 'max:1000'],
+            // La enmienda solo corrige texto del actuado: no reabre la
+            // evaluación de admisibilidad ni admite un nuevo checklist.
+            'requisitos' => ['prohibited'],
         ];
     }
 

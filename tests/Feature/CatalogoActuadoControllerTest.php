@@ -5,6 +5,7 @@ use App\Models\CatalogoEstado;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Services\EnmiendaService;
+use App\Services\EvaluacionAdmisibilidadService;
 use App\Services\TransferenciaUnidadService;
 use App\Services\TransparenciaService;
 use Laravel\Sanctum\Sanctum;
@@ -20,8 +21,8 @@ function fase3SemillaCatalogo(): array
     $evaluacion = CatalogoEstado::factory()->create(['codigo' => 'EN_EVALUACION']);
 
     $catalogoOperador = CatalogoActuado::create([
-        'codigo' => 'ACT_OBSERVACION',
-        'nombre' => 'Observacion',
+        'codigo' => 'ACT_INTERVENCION_TECNICA',
+        'nombre' => 'Intervencion Tecnica',
         'fase' => 'ADMISIBILIDAD',
         'rol_id' => $rolOperador->id,
         'estado_origen_id' => $evaluacion->id,
@@ -89,7 +90,7 @@ it('devuelve 401 sin token de sanctum', function () {
     $this->getJson('/api/catalogo/actuados')->assertUnauthorized();
 });
 
-it('excluye del catalogo los cinco actuados de flujo especializado (CTR-03)', function () {
+it('excluye del catalogo los actuados de flujo especializado (CTR-03)', function () {
     [
         'operador' => $operador,
         'rolOperador' => $rolOperador,
@@ -103,6 +104,11 @@ it('excluye del catalogo los cinco actuados de flujo especializado (CTR-03)', fu
         TransparenciaService::CODIGO_ACT_VB,
         TransferenciaUnidadService::CODIGO_ACT_REMISION_UNIDAD,
         TransferenciaUnidadService::CODIGO_ACT_RECEPCION_UNIDAD,
+        EvaluacionAdmisibilidadService::CODIGO_ACT_ADMISION,
+        EvaluacionAdmisibilidadService::CODIGO_ACT_OBSERVACION,
+        EvaluacionAdmisibilidadService::CODIGO_ACT_RECHAZO,
+        EvaluacionAdmisibilidadService::CODIGO_ACT_PRESENTACION_SUBSANACION,
+        EvaluacionAdmisibilidadService::CODIGO_ACT_RECHAZO_SUBSANACION,
     ];
 
     foreach ($codigosEspecializados as $codigo) {

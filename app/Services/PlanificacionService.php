@@ -11,6 +11,7 @@ use App\Models\Plazo;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Notifications\CronogramaCargado;
+use App\Notifications\MpaCargado;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -100,6 +101,13 @@ class PlanificacionService
 
             if ($esCronograma) {
                 $encargada->notify(new CronogramaCargado(
+                    expediente: $expediente,
+                    actuado: $actuado,
+                    descripcion: $descripcion,
+                    adjunto: $actuado->adjuntos()->latest('id')->first(),
+                ));
+            } else {
+                $encargada->notify(new MpaCargado(
                     expediente: $expediente,
                     actuado: $actuado,
                     descripcion: $descripcion,

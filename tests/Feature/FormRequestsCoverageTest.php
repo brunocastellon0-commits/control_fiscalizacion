@@ -10,7 +10,9 @@ use App\Models\Rol;
 use App\Models\Unidad;
 use App\Models\Usuario;
 use Database\Seeders\RolSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -208,9 +210,12 @@ describe('ImpugnacionRemitirRequest / ResolverImpugnacionRequest (respuesta unif
     });
 
     it('un expediente inexistente responde 403 y no 404 al remitir', function () {
+        Storage::fake('local');
+
         $this->actingAs($this->semilla['tecnico'])
-            ->postJson('/_test/impugnacion/remitir/999999', [
+            ->post('/_test/impugnacion/remitir/999999', [
                 'descripcion' => 'Descripción suficientemente larga para pasar la validación.',
+                'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 8, 'application/pdf'),
             ])
             ->assertForbidden();
     });

@@ -298,17 +298,43 @@ it('conserva el checklist guardado y rechaza una nueva evaluación cuando el pas
             ['requisito_id' => $semilla['critico']->id, 'cumple' => false],
             ['requisito_id' => $semilla['noCritico']->id, 'cumple' => false],
         ],
-        'documentos' => [
-            $semilla['critico']->id => [
-                'requisito_id' => $semilla['critico']->id,
-                'finalidad' => 'IMPUGNACION',
-                'archivo' => evaluacionPdf('impugnacion.pdf'),
-            ],
-            $semilla['noCritico']->id => [
-                'requisito_id' => $semilla['noCritico']->id,
-                'finalidad' => 'SUBSANACION',
-                'archivo' => evaluacionPdf('subsanacion.pdf'),
-            ],
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors('expediente');
+
+    expect(EvaluacionAdmisibilidad::where('expediente_id', $expediente->id)->count())->toBe($evaluacionesAntes)
+        ->and(Actuado::where('expediente_id', $expediente->id)->count())->toBe($actuadosAntes);
+});
+
+it('rechaza una segunda evaluación aunque el expediente siga en EN_EVALUACION', function () {
+    $semilla = evaluacionSemilla();
+
+    $expediente = evaluacionCrearExpediente($semilla['evaluacion']->id, $semilla['tecnico']->id, $semilla['reglamento']->id);
+    evaluacionAsignarBandeja($expediente, $semilla['tecnico'], $semilla['evaluacion']->id, $semilla['catalogoAdmision']->id);
+
+    // Evaluación previa ya registrada (p. ej. con cambiar_fase=false):
+    // el estado permanece EN_EVALUACION pero el actuado de evaluación existe.
+    Actuado::create([
+        'expediente_id' => $expediente->id,
+        'catalogo_actuado_id' => $semilla['catalogoAdmision']->id,
+        'usuario_id' => $semilla['tecnico']->id,
+        'estado_nuevo_id' => $semilla['evaluacion']->id,
+        'contenido' => [
+            'descripcion' => 'Admision previa registrada.',
+            'tipo' => 'EVALUACION_ADMISIBILIDAD',
+        ],
+    ]);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    expect($expediente->fresh()->estado_actual_id)->toBe($semilla['evaluacion']->id);
+
+    $evaluacionesAntes = EvaluacionAdmisibilidad::where('expediente_id', $expediente->id)->count();
+    $actuadosAntes = Actuado::where('expediente_id', $expediente->id)->count();
+
+    $this->postJson('/api/expedientes/'.$expediente->id.'/evaluacion', [
+        'requisitos' => [
+            ['requisito_id' => $semilla['critico']->id, 'cumple' => false],
+            ['requisito_id' => $semilla['noCritico']->id, 'cumple' => false],
         ],
     ])->assertStatus(422)
         ->assertJsonValidationErrors('expediente');
@@ -341,11 +367,12 @@ it('emite ACT_OBSERVACION hacia EN_SUBSANACION con 3 días hábiles reales (téc
 
     $detalle = 'Falta la firma del denunciante en el formato de hoja de ruta. Debe subsanar en 3 días hábiles.';
 
-    $this->postJson('/api/expedientes/'.$expediente->id.'/evaluacion', [
+    $this->post('/api/expedientes/'.$expediente->id.'/evaluacion', [
         'requisitos' => [
             ['requisito_id' => $semilla['critico']->id, 'cumple' => true],
             ['requisito_id' => $semilla['noCritico']->id, 'cumple' => false],
         ],
+        'documento_actuado' => evaluacionPdf('actuado-observacion.pdf'),
         'detalle_observacion' => $detalle,
     ])->assertStatus(201)
         ->assertJsonPath('resumen.resultado', 'ACT_OBSERVACION')
@@ -382,11 +409,12 @@ it('devuelve 422 sin detalle_observacion cuando el resultado es ACT_OBSERVACION'
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $this->postJson('/api/expedientes/'.$expediente->id.'/evaluacion', [
+    $this->post('/api/expedientes/'.$expediente->id.'/evaluacion', [
         'requisitos' => [
             ['requisito_id' => $semilla['critico']->id, 'cumple' => true],
             ['requisito_id' => $semilla['noCritico']->id, 'cumple' => false],
         ],
+        'documento_actuado' => evaluacionPdf('actuado-observacion.pdf'),
     ])->assertStatus(422)
         ->assertJsonValidationErrors('detalle_observacion');
 
@@ -412,6 +440,7 @@ it('emite ACT_OBSERVACION sin plazo cuando el reglamento no parametriza SUBSANAC
             ['requisito_id' => $critico->id, 'cumple' => true],
             ['requisito_id' => $noCritico->id, 'cumple' => false],
         ],
+        'documento_actuado' => evaluacionPdf('actuado-observacion.pdf'),
         'detalle_observacion' => 'Detalle de la observación para el reglamento sin plazo parametrizado.',
     ])->assertStatus(201)
         ->assertJsonPath('resumen.resultado', 'ACT_OBSERVACION');
@@ -420,6 +449,8 @@ it('emite ACT_OBSERVACION sin plazo cuando el reglamento no parametriza SUBSANAC
 });
 
 it('emite ACT_RECHAZO, pasa a RECHAZADO y conserva 1 día para remitir la impugnación', function () {
+    Storage::fake('local');
+
     $semilla = evaluacionSemilla();
 
     $expediente = evaluacionCrearExpediente($semilla['evaluacion']->id, $semilla['tecnico']->id, $semilla['reglamento']->id);
@@ -451,13 +482,7 @@ it('emite ACT_RECHAZO, pasa a RECHAZADO y conserva 1 día para remitir la impugn
             ['requisito_id' => $semilla['critico']->id, 'cumple' => false],
             ['requisito_id' => $semilla['noCritico']->id, 'cumple' => true],
         ],
-        'documentos' => [
-            $semilla['critico']->id => [
-                'requisito_id' => $semilla['critico']->id,
-                'finalidad' => 'IMPUGNACION',
-                'archivo' => evaluacionPdf('impugnacion.pdf'),
-            ],
-        ],
+        'documento_actuado' => evaluacionPdf('actuado-rechazo.pdf'),
     ])->assertStatus(201)
         ->assertJsonPath('resumen.resultado', 'ACT_RECHAZO')
         ->assertJsonPath('resumen.faltantes_criticos', [$semilla['critico']->id]);
@@ -489,9 +514,19 @@ it('emite ACT_RECHAZO, pasa a RECHAZADO y conserva 1 día para remitir la impugn
         ->where('nombre_original', 'aviso-rechazo.pdf')
         ->first();
 
+    $pdfActuado = Adjunto::where('actuado_id', $actuadoRechazo->id)
+        ->where('nombre_original', 'actuado-rechazo.pdf')
+        ->first();
+
     expect($actuadoRechazo)->not->toBeNull()
         ->and($actuadoRechazo->estado_nuevo_id)->toBe($semilla['rechazado']->id)
-        ->and($aviso)->not->toBeNull();
+        ->and($aviso)->not->toBeNull()
+        ->and($pdfActuado)->not->toBeNull()
+        ->and($pdfActuado->requisito_id)->toBeNull()
+        ->and($pdfActuado->finalidad)->toBeNull()
+        ->and(Adjunto::where('actuado_id', $actuadoRechazo->id)->whereNotNull('requisito_id')->exists())->toBeFalse();
+
+    Storage::disk('local')->assertExists("formatos/{$expediente->id}/formato-rechazo.pdf");
 });
 
 it('lista solo los requisitos activos del reglamento para el operador asignado (RF-04)', function () {
@@ -529,7 +564,7 @@ it('exige autorización RF-03 también en el catálogo de requisitos', function 
         ->assertForbidden();
 });
 
-it('exige un PDF junto a cada requisito no cumplido para guardar la evaluación', function () {
+it('exige el PDF único del actuado para guardar una observación', function () {
     $semilla = evaluacionSemilla();
     $expediente = evaluacionCrearExpediente($semilla['evaluacion']->id, $semilla['tecnico']->id, $semilla['reglamento']->id);
     evaluacionAsignarBandeja($expediente, $semilla['tecnico'], $semilla['evaluacion']->id, $semilla['catalogoObservacion']->id);
@@ -541,8 +576,99 @@ it('exige un PDF junto a cada requisito no cumplido para guardar la evaluación'
             ['requisito_id' => $semilla['critico']->id, 'cumple' => true],
             ['requisito_id' => $semilla['noCritico']->id, 'cumple' => false],
         ],
+        'detalle_observacion' => 'Observación de requisito no crítico sin el PDF del actuado.',
     ])->assertStatus(422)
-        ->assertJsonValidationErrors('documentos');
+        ->assertJsonValidationErrors('documento_actuado');
+
+    expect(Actuado::where('expediente_id', $expediente->id)
+        ->where('catalogo_actuado_id', $semilla['catalogoObservacion']->id)
+        ->where('estado_nuevo_id', $semilla['subsanacion']->id)->exists())->toBeFalse();
+});
+
+it('exige el PDF del actuado para guardar un rechazo', function () {
+    $semilla = evaluacionSemilla();
+    $expediente = evaluacionCrearExpediente($semilla['evaluacion']->id, $semilla['tecnico']->id, $semilla['reglamento']->id);
+    evaluacionAsignarBandeja($expediente, $semilla['tecnico'], $semilla['evaluacion']->id, $semilla['catalogoRechazo']->id);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $this->postJson('/api/expedientes/'.$expediente->id.'/evaluacion', [
+        'requisitos' => [
+            ['requisito_id' => $semilla['critico']->id, 'cumple' => false],
+            ['requisito_id' => $semilla['noCritico']->id, 'cumple' => true],
+        ],
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors('documento_actuado');
+
+    expect(Actuado::where('expediente_id', $expediente->id)
+        ->where('catalogo_actuado_id', $semilla['catalogoRechazo']->id)
+        ->where('estado_nuevo_id', $semilla['rechazado']->id)->exists())->toBeFalse();
+});
+
+it('no admite documento de actuado cuando todos los requisitos se cumplen (admisión)', function () {
+    $semilla = evaluacionSemilla();
+    $expediente = evaluacionCrearExpediente($semilla['evaluacion']->id, $semilla['tecnico']->id, $semilla['reglamento']->id);
+    evaluacionAsignarBandeja($expediente, $semilla['tecnico'], $semilla['evaluacion']->id, $semilla['catalogoAdmision']->id);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $this->post('/api/expedientes/'.$expediente->id.'/evaluacion', [
+        'requisitos' => [
+            ['requisito_id' => $semilla['critico']->id, 'cumple' => true],
+            ['requisito_id' => $semilla['noCritico']->id, 'cumple' => true],
+        ],
+        'documento_actuado' => evaluacionPdf('no-corresponde.pdf'),
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors('documento_actuado');
+});
+
+it('registra la observación con un único PDF adjunto al actuado y sin PDFs por requisito', function () {
+    Storage::fake('local');
+
+    $semilla = evaluacionSemilla();
+
+    $expediente = evaluacionCrearExpediente($semilla['evaluacion']->id, $semilla['tecnico']->id, $semilla['reglamento']->id);
+    evaluacionAsignarBandeja($expediente, $semilla['tecnico'], $semilla['evaluacion']->id, $semilla['catalogoObservacion']->id);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $this->post('/api/expedientes/'.$expediente->id.'/evaluacion', [
+        'requisitos' => [
+            ['requisito_id' => $semilla['critico']->id, 'cumple' => true],
+            ['requisito_id' => $semilla['noCritico']->id, 'cumple' => false],
+        ],
+        'documento_actuado' => evaluacionPdf('actuado-observacion.pdf'),
+        'detalle_observacion' => 'Requisito no crítico pendiente; se adjunta el documento formal de la observación.',
+    ])->assertStatus(201);
+
+    $actuado = Actuado::where('expediente_id', $expediente->id)
+        ->where('catalogo_actuado_id', $semilla['catalogoObservacion']->id)
+        ->latest('id')
+        ->first();
+
+    expect($actuado)->not->toBeNull();
+
+    $pdfActuado = Adjunto::where('actuado_id', $actuado->id)
+        ->where('nombre_original', 'actuado-observacion.pdf')
+        ->first();
+
+    expect($pdfActuado)->not->toBeNull()
+        ->and($pdfActuado->requisito_id)->toBeNull()
+        ->and($pdfActuado->finalidad)->toBeNull();
+
+    Storage::disk('local')->assertExists($pdfActuado->ruta_almacenamiento);
+
+    // Sin un PDF independiente por requisito faltante: solo el aviso y el PDF del actuado.
+    expect(Adjunto::where('actuado_id', $actuado->id)->whereNotNull('requisito_id')->exists())->toBeFalse()
+        ->and(Adjunto::where('actuado_id', $actuado->id)->count())->toBe(2);
+
+    // Los requisitos quedan registrados en evaluaciones_admisibilidad.
+    $evaluaciones = EvaluacionAdmisibilidad::where('expediente_id', $expediente->id)->get();
+
+    expect($evaluaciones)->toHaveCount(2)
+        ->and($evaluaciones->where('actuado_id', $actuado->id)->count())->toBe(2)
+        ->and($evaluaciones->firstWhere('requisito_id', $semilla['critico']->id)->cumple)->toBeTrue()
+        ->and($evaluaciones->firstWhere('requisito_id', $semilla['noCritico']->id)->cumple)->toBeFalse();
 });
 
 it('genera el aviso PDF del ciudadano y notifica a la Encargada solo para revisado', function () {
@@ -573,13 +699,8 @@ it('genera el aviso PDF del ciudadano y notifica a la Encargada solo para revisa
             ['requisito_id' => $semilla['critico']->id, 'cumple' => true],
             ['requisito_id' => $semilla['noCritico']->id, 'cumple' => false],
         ],
-        'documentos' => [
-            $semilla['noCritico']->id => [
-                'requisito_id' => $semilla['noCritico']->id,
-                'finalidad' => 'SUBSANACION',
-                'archivo' => evaluacionPdf('subsanacion.pdf'),
-            ],
-        ],
+        'documento_actuado' => evaluacionPdf('actuado-observacion.pdf'),
+        'detalle_observacion' => 'Observación de requisito no crítico para el aviso al ciudadano.',
     ])->assertCreated();
 
     $actuado = Actuado::where('expediente_id', $expediente->id)
@@ -684,4 +805,60 @@ it('acepta la subsanación con un PDF por requisito y abre 2 días de planificac
     expect($plazoPlanificacion)->not->toBeNull()
         ->and($plazoPlanificacion->dias_habiles_otorgados)->toBe(2)
         ->and($plazoPlanificacion->estado)->toBe('VIGENTE');
+});
+
+it('fuerza ACT_RECHAZO con motivo del operador aunque todos los requisitos se cumplan', function () {
+    Storage::fake('local');
+
+    $semilla = evaluacionSemilla();
+
+    $expediente = evaluacionCrearExpediente($semilla['evaluacion']->id, $semilla['tecnico']->id, $semilla['reglamento']->id);
+    evaluacionAsignarBandeja($expediente, $semilla['tecnico'], $semilla['evaluacion']->id, $semilla['catalogoRechazo']->id);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $motivo = 'Rechazo fundado en la inexistencia del objeto denunciado (test).';
+
+    $this->post('/api/expedientes/'.$expediente->id.'/evaluacion', [
+        'requisitos' => [
+            ['requisito_id' => $semilla['critico']->id, 'cumple' => true],
+            ['requisito_id' => $semilla['noCritico']->id, 'cumple' => true],
+        ],
+        'forzar_rechazo' => true,
+        'motivo_rechazo' => $motivo,
+        'documento_actuado' => evaluacionPdf('actuado-rechazo-forzado.pdf'),
+    ])->assertStatus(201)
+        ->assertJsonPath('resumen.resultado', 'ACT_RECHAZO');
+
+    $expediente->refresh();
+    expect($expediente->estado_actual_id)->toBe($semilla['rechazado']->id);
+
+    $actuado = Actuado::where('expediente_id', $expediente->id)
+        ->where('catalogo_actuado_id', $semilla['catalogoRechazo']->id)
+        ->latest('id')
+        ->first();
+
+    expect($actuado)->not->toBeNull()
+        ->and($actuado->contenido['motivo_rechazo'] ?? null)->toBe($motivo)
+        ->and($actuado->contenido['rechazo_forzado'] ?? null)->toBeTrue()
+        ->and($actuado->contenido['descripcion'] ?? null)->toContain('inexistencia del objeto denunciado');
+});
+
+it('rechaza el rechazo forzado sin motivo o con motivo demasiado corto', function () {
+    $semilla = evaluacionSemilla();
+    $expediente = evaluacionCrearExpediente($semilla['evaluacion']->id, $semilla['tecnico']->id, $semilla['reglamento']->id);
+    evaluacionAsignarBandeja($expediente, $semilla['tecnico'], $semilla['evaluacion']->id, $semilla['catalogoRechazo']->id);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $this->post('/api/expedientes/'.$expediente->id.'/evaluacion', [
+        'requisitos' => [
+            ['requisito_id' => $semilla['critico']->id, 'cumple' => true],
+            ['requisito_id' => $semilla['noCritico']->id, 'cumple' => true],
+        ],
+        'forzar_rechazo' => true,
+        'motivo_rechazo' => 'corto',
+        'documento_actuado' => evaluacionPdf('actuado-rechazo.pdf'),
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors('motivo_rechazo');
 });

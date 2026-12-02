@@ -57,7 +57,7 @@ function fjSemilla(): array
         'estado_origen_id' => $rechazado->id,
         'estado_destino_id' => $enImpugnacion->id,
         'es_automatico' => false,
-        'requiere_adjunto' => false,
+        'requiere_adjunto' => true,
     ]);
 
     // Réplica del seeder (CatalogoActuadoSeeder:62,113-115): informe jurídico
@@ -159,8 +159,11 @@ it('permite al Auditor Jurídico rechazar y remitir la impugnación sin soltar l
 
     Sanctum::actingAs($s['juridico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+    Storage::fake('local');
+
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
         'descripcion' => 'Remisión para resolución de la impugnación (test).',
+        'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 32, 'application/pdf'),
     ])->assertCreated();
 
     $expediente->refresh();
@@ -301,12 +304,16 @@ it('bloquea con 403 la doble remisión de impugnación: el segundo envío queda 
 
     Sanctum::actingAs($s['juridico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+    Storage::fake('local');
+
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
         'descripcion' => 'Primer envío de la impugnación a la Encargada (test).',
+        'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 32, 'application/pdf'),
     ])->assertCreated();
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
         'descripcion' => 'Segundo envío duplicado de la impugnación (test).',
+        'archivo' => UploadedFile::fake()->create('impugnacion-dup.pdf', 32, 'application/pdf'),
     ])->assertForbidden();
 
     expect(Impugnacion::where('expediente_id', $expediente->id)->count())->toBe(1)
@@ -320,8 +327,11 @@ it('bloquea con 403 remitir la impugnación cuando el expediente no está en REC
 
     Sanctum::actingAs($s['juridico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+    Storage::fake('local');
+
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
         'descripcion' => 'Remisión intentada antes de que exista un rechazo (test).',
+        'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 8, 'application/pdf'),
     ])->assertForbidden();
 
     expect(Impugnacion::where('expediente_id', $expediente->id)->count())->toBe(0);

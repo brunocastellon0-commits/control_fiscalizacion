@@ -176,8 +176,17 @@
                     <div class="divide-y divide-gris-claro">
                         <template x-for="expediente in datos.expedientes.ultimos" :key="expediente.id">
                             <a :href="`/expedientes/${expediente.id}`" class="flex items-center justify-between py-2.5 text-sm hover:bg-gris-claro/50 -mx-2 px-2 rounded">
-                                <div><p class="font-medium text-grafito" x-text="expediente.nurej_code"></p><p class="text-xs text-gris" x-text="expediente.creador || 'Sin creador registrado'"></p></div>
-                                <div class="text-right"><p class="text-xs text-gris" x-text="expediente.estado"></p><p class="text-[11px] text-gris" x-text="expediente.fecha_ingreso"></p></div>
+                                <div>
+                                    <p class="font-medium text-grafito" x-text="expediente.nurej_code"></p>
+                                    <p class="text-xs text-gris" x-text="expediente.creador || 'Sin creador registrado'"></p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-xs text-gris" x-text="expediente.estado"></p>
+                                    <p class="text-[11px] font-medium"
+                                        :class="expediente.recepcionado ? 'text-[#285C3A]' : 'text-amber-600'"
+                                        x-text="expediente.recepcionado ? 'Recepcionado' : 'No recepcionado'"></p>
+                                    <p class="text-[11px] text-gris" x-text="expediente.fecha_ingreso"></p>
+                                </div>
                             </a>
                         </template>
                         <p x-show="datos.expedientes.ultimos.length === 0" class="text-sm text-gris py-3">Sin expedientes registrados.</p>

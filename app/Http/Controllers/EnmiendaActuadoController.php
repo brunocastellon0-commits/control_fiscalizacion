@@ -20,6 +20,9 @@ class EnmiendaActuadoController extends Controller
      * el actuado original (append-only) con la descripción corregida y el
      * motivo. El estado procesal de la causa no cambia.
      *
+     * No admite checklist de requisitos: la enmienda corrige únicamente el
+     * actuado y no reabre la evaluación de admisibilidad.
+     *
      * El actuado se resuelve acotado al expediente de la ruta: un actuado
      * ajeno o inexistente responde 404.
      *

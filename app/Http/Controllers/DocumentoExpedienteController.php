@@ -7,6 +7,7 @@ use App\Services\BoletaAperturaService;
 use App\Services\DocumentoPdfService;
 use App\Services\FichaSorteoService;
 use App\Services\FormatoObservacionService;
+use App\Services\FormatoRechazoService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ class DocumentoExpedienteController extends Controller
         protected FichaSorteoService $fichaSorteoService,
         protected DocumentoPdfService $documentoPdfService,
         protected FormatoObservacionService $formatoObservacionService,
+        protected FormatoRechazoService $formatoRechazoService,
     ) {}
 
     public function boletaApertura(Request $request, Expediente $expediente): View|StreamedResponse
@@ -98,5 +100,32 @@ class DocumentoExpedienteController extends Controller
         }
 
         return $this->formatoObservacionService->descargar($expediente, $actuadoModel);
+    }
+
+    /**
+     * Formato de rechazo de admisibilidad on-demand. Mismas reglas que el
+     * formato de observación: `?impresion=1` devuelve el HTML para imprimir;
+     * sin ese parámetro descarga el PDF. El actuado se resuelve acotado al
+     * expediente de la ruta y al código ACT_RECHAZO (anti-IDOR).
+     *
+     * @param  mixed  $actuado  ID del actuado (parámetro sin model binding).
+     */
+    public function formatoRechazo(Request $request, Expediente $expediente, $actuado): View|Response
+    {
+        $this->authorize('verFormatoRechazo', $expediente);
+
+        $actuadoModel = $expediente->actuados()
+            ->whereKey($actuado)
+            ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', FormatoRechazoService::CODIGO_ACT_RECHAZO))
+            ->with(['tipoActuado', 'usuario.rol'])
+            ->first();
+
+        abort_unless($actuadoModel !== null, 404, 'El formato de rechazo no está disponible.');
+
+        if ($request->boolean('impresion')) {
+            return $this->formatoRechazoService->vistaImpresion($expediente, $actuadoModel);
+        }
+
+        return $this->formatoRechazoService->descargar($expediente, $actuadoModel);
     }
 }

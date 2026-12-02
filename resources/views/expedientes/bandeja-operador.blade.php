@@ -115,6 +115,10 @@
                                 <span x-show="exp.sem_plazo" class="px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wide font-bold text-white"
                                     :class="claseSemaforoBadge(exp.sem_plazo)"
                                     x-text="semTexto(exp.sem_plazo)"></span>
+                                <span x-show="exp.recepcionado !== undefined && exp.recepcionado !== null"
+                                    class="px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wide font-medium"
+                                    :class="exp.recepcionado ? 'bg-[#285C3A]/15 text-[#285C3A]' : 'bg-amber-100 text-amber-800'"
+                                    x-text="exp.recepcionado ? 'Recepcionado' : 'No recepcionado'"></span>
                             </div>
 
                             <h2 class="text-sm text-grafito line-clamp-2" x-text="exp.resumen_hechos || 'Sin resumen de hechos'"></h2>

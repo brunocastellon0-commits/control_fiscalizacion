@@ -66,6 +66,10 @@
                             <a :href="`/expedientes/${item.expediente_id || item.id}`" class="font-semibold text-grafito hover:underline" x-text="item.nurej_code || item.nurej || 'Expediente'"></a>
                             <span x-show="item.accion_pendiente || item.categoria" class="px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wide font-medium bg-amber-100 text-amber-800" x-text="etiquetaAccion(item)"></span>
                             <span x-show="item.semaforo?.codigo_color || item.urgencia" class="px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wide font-bold text-white" :class="claseSemaforo(item)" x-text="textoSemaforo(item)"></span>
+                            <span x-show="item.recepcionado !== undefined && item.recepcionado !== null"
+                                class="px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wide font-medium"
+                                :class="item.recepcionado ? 'bg-[#285C3A]/15 text-[#285C3A]' : 'bg-amber-100 text-amber-800'"
+                                x-text="item.recepcionado ? 'Recepcionado' : 'No recepcionado'"></span>
                         </div>
                         <p class="text-sm text-grafito" x-text="item.descripcion || item.resumen_hechos || item.partes || 'Sin descripción disponible.'"></p>
                         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gris">

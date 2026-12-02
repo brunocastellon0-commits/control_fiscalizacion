@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Http\Resources\Concerns\IncluyeDocumentosExpediente;
 use App\Models\Expediente;
 use App\Services\PasosExpedienteService;
+use App\Services\RecepcionBandejaService;
 use App\Services\SemaforoPlazoService;
 use App\Services\TransparenciaService;
 use Illuminate\Http\Request;
@@ -68,6 +69,10 @@ class ExpedienteResource extends JsonResource
                     'nombre' => $expediente->asignacionActiva->rol->nombre,
                 ] : null,
             ] : null),
+            'recepcionado' => $this->when(
+                $expediente->relationLoaded('asignacionActiva'),
+                fn () => app(RecepcionBandejaService::class)->fueRecibido($expediente)
+            ),
             'partes_vigentes' => ParteResource::collection($this->whenLoaded('partesVigentes')),
             'plazos' => PlazoResource::collection($this->whenLoaded('plazos')),
             'actuados' => ActuadoResource::collection($this->whenLoaded('actuados')),

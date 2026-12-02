@@ -26,8 +26,9 @@ class EnmiendaActuadoService
      * @param  string  $motivo  Motivo de la enmienda (obligatorio, min 10).
      * @return Actuado El actuado de enmienda emitido (cadena de custodia por trigger).
      *
-     * @throws ValidationException El actuado ya fue enmendado (doble enmienda)
-     *                             o el destino es él mismo una enmienda.
+     * @throws ValidationException El actuado ya fue enmendado (doble enmienda),
+     *                             el destino es él mismo una enmienda, o se
+     *                             intentó enviar un checklist de requisitos.
      */
     public function registrar(
         Expediente $expediente,
@@ -36,6 +37,7 @@ class EnmiendaActuadoService
         string $descripcion,
         string $motivo,
         ?string $ipOrigen = null,
+        ?array $requisitos = null,
     ): Actuado {
         return DB::transaction(function () use (
             $expediente,
@@ -44,6 +46,7 @@ class EnmiendaActuadoService
             $descripcion,
             $motivo,
             $ipOrigen,
+            $requisitos,
         ): Actuado {
             // Lock del expediente (patrón EnmiendaService): serializa las
             // enmiendas concurrentes del mismo caso para que la verificación
@@ -65,6 +68,28 @@ class EnmiendaActuadoService
             if ($actuado->actuado_referencia_id !== null) {
                 throw ValidationException::withMessages([
                     'actuado' => 'No se puede enmendar un actuado que ya es una enmienda.',
+                ]);
+            }
+
+            // El sorteo es la carátula de asignación: jamás se enmienda
+            // (solo se consulta).
+            if ($actuado->tipoActuado?->codigo === 'ACT_SORTEO_INICIAL') {
+                throw ValidationException::withMessages([
+                    'actuado' => 'El actuado de sorteo no admite enmienda.',
+                ]);
+            }
+
+            // Solo el autor del actuado puede enmendarlo; los demás roles
+            // lo leen pero no lo modifican.
+            if ((int) $actuado->usuario_id !== (int) $emisor->id) {
+                throw ValidationException::withMessages([
+                    'actuado' => 'Solo el autor del actuado puede enmendarlo.',
+                ]);
+            }
+
+            if ($requisitos !== null) {
+                throw ValidationException::withMessages([
+                    'requisitos' => 'La enmienda solo corrige la descripción del actuado; no admite un checklist de requisitos.',
                 ]);
             }
 

@@ -139,13 +139,15 @@ it('la admision abre el plazo de PLANIFICACION, no el de EJECUCION', function ()
     $expediente = relojProcesualCrearExpediente($evaluacion->id, $auditor->id, $reglamento->id);
     relojProcesualAsignarActivamente($expediente, $auditor, $evaluacion->id, $catalogoAdmision->id);
 
-    Sanctum::actingAs($auditor, ['*']);
-
-    $this->postJson('/api/expedientes/'.$expediente->id.'/actuados', [
-        'catalogo_actuado_id' => $catalogoAdmision->id,
-        'descripcion' => 'Admision del expediente tras revisar requisitos.',
-    ])->assertStatus(201)
-        ->assertJsonPath('data.estado_nuevo.codigo', 'ADMITIDO');
+    // El endpoint genérico bloquea ACT_ADMISION (flujo especializado);
+    // se emite vía servicio para abrir el plazo de PLANIFICACION.
+    app(ActuadoService::class)->registerActuado(
+        expediente: $expediente,
+        catalogoActuado: $catalogoAdmision,
+        emisor: $auditor,
+        descripcion: 'Admision del expediente tras revisar requisitos.',
+        metadatos: ['tipo' => 'EVALUACION_ADMISIBILIDAD'],
+    );
 
     // D-6b: ADMITIDO es transitorio; el paso automático deja el expediente
     // en EN_PLANIFICACION con el actuado del sistema encadenado.

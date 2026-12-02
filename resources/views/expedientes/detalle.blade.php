@@ -92,7 +92,10 @@
                         <template x-if="seccionActiva === 'resumen'">
                             <div class="flex flex-col gap-6">
                                 <template x-if="pasoActivo === 'admisibilidad'">
-                                    <div>@include('expedientes.detalle.evaluacion')</div>
+                                    <div class="flex flex-col gap-6">
+                                        <div>@include('expedientes.detalle.evaluacion')</div>
+                                        <div>@include('expedientes.detalle.gestion-rechazo')</div>
+                                    </div>
                                 </template>
 
                                 <template x-if="pasoActivo === 'planificacion'">
@@ -205,10 +208,22 @@
                 submittingEvaluacion: false,
                 resultadoEvaluacion: null,
                 detalleObservacion: '',
+                archivoActuado: null,
+                forzarRechazo: false,
+                motivoRechazo: '',
 
-                // Subsanación (procedimiento de observación, RN-03)
-                formSubsanacion: { descripcion: 'Subsanación presentada por el interesado y verificada por el operador.' },
-                archivoSubsanacion: null,
+                // Impugnación (RN-08)
+                formImpugnacion: { descripcion: 'Impugnación presentada por el ciudadano dentro del plazo de 1 día hábil.' },
+                archivoImpugnacion: null,
+                formResolucion: { justificacion: '' },
+
+                // Subsanación en tres tiempos (RN-03): presentar | aceptar | rechazar
+                formSubsanacion: {
+                    descripcion: '',
+                    aceptarDescripcion: 'Subsanación presentada por el interesado y verificada por el operador.',
+                },
+                archivosSubsanacion: {},
+                motivoRechazoSubsanacion: '',
                 submittingSubsanacion: false,
                 errorSubsanacion: null,
 
@@ -478,29 +493,34 @@
                     return this.colorEvaluacion();
                 },
 
-                finalidadRequisito(req) {
-                    return req.es_critico ? 'IMPUGNACION' : 'SUBSANACION';
+                esEvaluacionEditable() {
+                    return this.pasoEditable()
+                        && this.estadoCodigo() === 'EN_EVALUACION'
+                        && !this.resultadoEvaluacionGuardado();
                 },
 
-                requisitoRequiereSubsanacion(req) {
-                    return !!req
-                        && (req._requiereSubsanacion === true
-                            || (this.esSubsanacionPendiente() && req._cumplido === false));
+                requisitosFaltantes() {
+                    return (this.requisitos || []).filter(r => !r._cumplido);
                 },
 
-                seleccionarDocumentoEvaluacion(req, event) {
-                    if (!this.documentosEvaluacion) {
-                        this.documentosEvaluacion = {};
+                requisitosFaltantesCriticos() {
+                    return this.requisitosFaltantes().filter(r => r.es_critico);
+                },
+
+                actuadoPrevisto() {
+                    if (this.forzarRechazo) {
+                        return 'ACT_RECHAZO';
                     }
+                    const resultado = this.resultadoEvaluacionVista()?.resultado;
+                    return resultado === 'ACT_ADMISION' ? null : resultado;
+                },
 
+                seleccionarActuadoPdf(event) {
                     const input = event?.target;
                     const archivo = input?.files?.[0] ?? null;
 
                     if (!archivo) {
-                        delete this.documentosEvaluacion[req.id];
-                        if (this.requisitoRequiereSubsanacion(req)) {
-                            req._cumplido = false;
-                        }
+                        this.archivoActuado = null;
                         return;
                     }
 
@@ -508,10 +528,7 @@
                         || archivo.name.toLowerCase().endsWith('.pdf');
 
                     if (!esPdf) {
-                        delete this.documentosEvaluacion[req.id];
-                        if (this.requisitoRequiereSubsanacion(req)) {
-                            req._cumplido = false;
-                        }
+                        this.archivoActuado = null;
                         if (input) {
                             input.value = '';
                         }
@@ -519,57 +536,94 @@
                         return;
                     }
 
-                    this.documentosEvaluacion[req.id] = archivo;
-                    if (this.requisitoRequiereSubsanacion(req)) {
-                        req._cumplido = true;
-                    }
-                },
-
-                quitarDocumentoEvaluacion(req) {
-                    if (!this.documentosEvaluacion) {
+                    if (archivo.size > 10 * 1024 * 1024) {
+                        this.archivoActuado = null;
+                        if (input) {
+                            input.value = '';
+                        }
+                        window.apiToast('error', 'El PDF no puede superar los 10 MB.');
                         return;
                     }
-                    delete this.documentosEvaluacion[req.id];
-                    if (this.requisitoRequiereSubsanacion(req)) {
-                        req._cumplido = false;
-                    }
 
-                    const input = document.getElementById('doc-eval-' + req.id);
+                    this.archivoActuado = archivo;
+                },
+
+                quitarActuadoPdf() {
+                    this.archivoActuado = null;
+                    const input = document.getElementById('doc-actuado-evaluacion');
                     if (input) {
                         input.value = '';
                     }
                 },
 
-                tamanoDocumentoEvaluacion(req) {
-                    const archivo = this.documentosEvaluacion?.[req.id];
-                    if (!archivo) {
+                tamanoActuadoPdf() {
+                    if (!this.archivoActuado) {
                         return '';
                     }
 
-                    const kb = archivo.size / 1024;
+                    const kb = this.archivoActuado.size / 1024;
                     return kb >= 1024
                         ? (kb / 1024).toFixed(1) + ' MB'
                         : Math.max(1, Math.round(kb)) + ' KB';
                 },
 
-                requisitosQueNecesitanPdf() {
-                    const requisitos = this.requisitos || [];
-                    if (this.esSubsanacionPendiente()) {
-                        return requisitos.filter(r => this.requisitoRequiereSubsanacion(r));
+                puedeGuardarEvaluacion() {
+                    if (!this.esEvaluacionEditable() || this.submittingEvaluacion) {
+                        return false;
                     }
 
-                    return requisitos.filter(r => !r._cumplido);
+                    if (this.forzarRechazo) {
+                        if ((this.motivoRechazo || '').trim().length < 10) {
+                            return false;
+                        }
+                        return !!this.archivoActuado;
+                    }
+
+                    const resultado = this.resultadoEvaluacionVista()?.resultado;
+                    if (!resultado || resultado === 'ACT_ADMISION') {
+                        return true;
+                    }
+
+                    if (!this.archivoActuado) {
+                        return false;
+                    }
+
+                    if (resultado === 'ACT_OBSERVACION'
+                        && (this.detalleObservacion || '').trim().length < 10) {
+                        return false;
+                    }
+
+                    return true;
                 },
 
-                documentosFaltantes() {
-                    const documentos = this.documentosEvaluacion || {};
-                    return this.requisitosQueNecesitanPdf().filter(r => !documentos[r.id]);
-                },
+                motivoGuardadoEvaluacion() {
+                    if (this.puedeGuardarEvaluacion()) {
+                        return '';
+                    }
 
-                puedeGuardarEvaluacion() {
-                    return this.pasoEditable()
-                        && !this.submittingEvaluacion
-                        && this.documentosFaltantes().length === 0;
+                    if (!this.esEvaluacionEditable()) {
+                        return 'La evaluación solo puede guardarse desde el estado En evaluación.';
+                    }
+
+                    if (this.forzarRechazo) {
+                        if ((this.motivoRechazo || '').trim().length < 10) {
+                            return 'Complete el motivo del rechazo (mínimo 10 caracteres) y adjunte el PDF del actuado.';
+                        }
+                        return 'Adjunte el PDF del actuado de rechazo para habilitar el guardado.';
+                    }
+
+                    const resultado = this.resultadoEvaluacionVista()?.resultado;
+                    if (resultado === 'ACT_OBSERVACION') {
+                        return (this.detalleObservacion || '').trim().length < 10
+                            ? 'Complete el detalle de la observación (mínimo 10 caracteres) y adjunte el PDF del actuado.'
+                            : 'Adjunte el PDF del actuado de observación para habilitar el guardado.';
+                    }
+
+                    if (resultado === 'ACT_RECHAZO') {
+                        return 'Adjunte el PDF del actuado de rechazo para habilitar el guardado.';
+                    }
+
+                    return 'Marque todos los requisitos o adjunte el documento del actuado.';
                 },
 
                 esSubsanacionPendiente() {
@@ -900,7 +954,6 @@
                                 return {
                                     ...r,
                                     _cumplido: cumplido,
-                                    _requiereSubsanacion: this.esSubsanacionPendiente() && !cumplido,
                                 };
                             });
                         } else if (status === 403 || status === 404) {
@@ -926,13 +979,24 @@
                     this.resultadoEvaluacion = null;
 
                     try {
-                        const payload = {
-                            requisitos: this.requisitos.map(r => ({
-                                requisito_id: r.id,
-                                cumple: !!r._cumplido,
-                            })),
-                            detalle_observacion: this.detalleObservacion || '',
-                        };
+                        const formData = new FormData();
+
+                        this.requisitos.forEach((r, index) => {
+                            formData.append(`requisitos[${index}][requisito_id]`, r.id);
+                            formData.append(`requisitos[${index}][cumple]`, r._cumplido ? '1' : '0');
+                        });
+
+                        formData.append('detalle_observacion', this.detalleObservacion || '');
+
+                        if (this.forzarRechazo) {
+                            formData.append('forzar_rechazo', '1');
+                            formData.append('motivo_rechazo', (this.motivoRechazo || '').trim());
+                        }
+
+                        if (this.archivoActuado) {
+                            formData.append('documento_actuado', this.archivoActuado);
+                        }
+
                         const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/evaluacion`, {
                             method: 'POST',
                             body: formData,
@@ -941,6 +1005,9 @@
                         if (ok || status === 201) {
                             this.resultadoEvaluacion = data?.resumen || data?.data || data || { resultado: 'Registrado' };
                             this.detalleObservacion = '';
+                            this.forzarRechazo = false;
+                            this.motivoRechazo = '';
+                            this.quitarActuadoPdf();
                             window.apiToast('exito', 'Evaluación de admisibilidad registrada.');
                             await this.recargarTrasAccion();
                             if (this.resultadoEvaluacion?.resultado === 'ACT_OBSERVACION') {
@@ -951,6 +1018,16 @@
                                     window.imprimirPdf({
                                         url: `/api/expedientes/${this.expedienteId}/actuados/${observacion.id}/formato-observacion`,
                                         titulo: 'Formato de observación',
+                                    });
+                                }
+                            } else if (this.resultadoEvaluacion?.resultado === 'ACT_RECHAZO') {
+                                const rechazo = [...(this.expediente?.actuados || [])]
+                                    .reverse()
+                                    .find(a => a.tipo_actuado?.codigo === 'ACT_RECHAZO');
+                                if (rechazo) {
+                                    window.imprimirPdf({
+                                        url: `/api/expedientes/${this.expedienteId}/actuados/${rechazo.id}/formato-rechazo`,
+                                        titulo: 'Formato de rechazo',
                                     });
                                 }
                             }
@@ -969,17 +1046,17 @@
                         return;
                     }
 
+                    const justificacion = (this.formResolucion.justificacion || '').trim();
+                    if (justificacion.length < 10) {
+                        window.apiToast('error', 'La justificación debe tener al menos 10 caracteres.');
+                        return;
+                    }
+
                     this.submittingEvaluacion = true;
                     try {
                         const formData = new FormData();
                         formData.append('ratifica', '1');
-                        formData.append('justificacion', 'Se ratifica el rechazo por no haberse subsanado el requisito crítico dentro del plazo.');
-
-                        const faltante = (this.requisitos || []).find(r => !r._cumplido && this.documentosEvaluacion[r.id]);
-                        if (faltante) {
-                            formData.append('archivo', this.documentosEvaluacion[faltante.id]);
-                            formData.append('requisito_id', faltante.id);
-                        }
+                        formData.append('justificacion', justificacion);
 
                         const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/impugnacion/resolver`, {
                             method: 'POST',
@@ -987,8 +1064,8 @@
                         });
 
                         if (ok || status === 200) {
-                            this.documentosEvaluacion = {};
                             window.apiToast('exito', 'Rechazo ratificado. El expediente quedó archivado.');
+                            this.formResolucion = { justificacion: '' };
                             await this.recargarTrasAccion();
                         } else {
                             window.apiToast('error', data?.message || 'No se pudo ratificar el rechazo.', data?.errors);
@@ -1000,22 +1077,112 @@
                     }
                 },
 
-                async remitirImpugnacion() {
-                    if (this.estadoCodigo() !== 'RECHAZADO' || this.submittingEvaluacion) {
+                async revocarRechazo() {
+                    if (!this.esImpugnacionPendiente() || this.submittingEvaluacion) {
+                        return;
+                    }
+
+                    const justificacion = (this.formResolucion.justificacion || '').trim();
+                    if (justificacion.length < 10) {
+                        window.apiToast('error', 'La justificación debe tener al menos 10 caracteres.');
                         return;
                     }
 
                     this.submittingEvaluacion = true;
                     try {
+                        const formData = new FormData();
+                        formData.append('ratifica', '0');
+                        formData.append('justificacion', justificacion);
+
+                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/impugnacion/resolver`, {
+                            method: 'POST',
+                            body: formData,
+                        });
+
+                        if (ok || status === 200) {
+                            window.apiToast('exito', 'Rechazo revocado. El expediente pasó a planificación.');
+                            this.formResolucion = { justificacion: '' };
+                            await this.recargarTrasAccion();
+                        } else {
+                            window.apiToast('error', data?.message || 'No se pudo revocar el rechazo.', data?.errors);
+                        }
+                    } catch (e) {
+                        window.apiToast('error', e.message || 'Error al revocar el rechazo.');
+                    } finally {
+                        this.submittingEvaluacion = false;
+                    }
+                },
+
+                seleccionarImpugnacionPdf(event) {
+                    const input = event?.target;
+                    const archivo = input?.files?.[0] ?? null;
+
+                    if (!archivo) {
+                        this.archivoImpugnacion = null;
+                        return;
+                    }
+
+                    const esPdf = archivo.type === 'application/pdf'
+                        || archivo.name.toLowerCase().endsWith('.pdf');
+
+                    if (!esPdf) {
+                        this.archivoImpugnacion = null;
+                        if (input) {
+                            input.value = '';
+                        }
+                        window.apiToast('error', 'Solo se aceptan archivos PDF.');
+                        return;
+                    }
+
+                    if (archivo.size > 10 * 1024 * 1024) {
+                        this.archivoImpugnacion = null;
+                        if (input) {
+                            input.value = '';
+                        }
+                        window.apiToast('error', 'El PDF no puede superar los 10 MB.');
+                        return;
+                    }
+
+                    this.archivoImpugnacion = archivo;
+                },
+
+                quitarImpugnacionPdf() {
+                    this.archivoImpugnacion = null;
+                    const input = document.getElementById('impug-archivo');
+                    if (input) {
+                        input.value = '';
+                    }
+                },
+
+                async remitirImpugnacion() {
+                    if (this.estadoCodigo() !== 'RECHAZADO' || this.submittingEvaluacion) {
+                        return;
+                    }
+
+                    const descripcion = (this.formImpugnacion.descripcion || '').trim();
+                    if (descripcion.length < 10) {
+                        window.apiToast('error', 'La descripción debe tener al menos 10 caracteres.');
+                        return;
+                    }
+                    if (!this.archivoImpugnacion) {
+                        window.apiToast('error', 'Debe adjuntar el PDF de la impugnación presentada por el ciudadano.');
+                        return;
+                    }
+
+                    this.submittingEvaluacion = true;
+                    try {
+                        const formData = new FormData();
+                        formData.append('descripcion', descripcion);
+                        formData.append('archivo', this.archivoImpugnacion);
+
                         const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/impugnacion/remitir`, {
                             method: 'POST',
-                            body: {
-                                descripcion: 'Impugnación presentada por el ciudadano dentro del plazo de 1 día hábil.',
-                            },
+                            body: formData,
                         });
 
                         if (ok || status === 201) {
-                            window.apiToast('exito', 'Impugnación remitida. Ahora puede resolverla.');
+                            window.apiToast('exito', 'Impugnación remitida con el PDF. Ahora puede resolverla.');
+                            this.quitarImpugnacionPdf();
                             await this.recargarTrasAccion();
                         } else {
                             window.apiToast('error', data?.message || 'No se pudo remitir la impugnación.', data?.errors);
@@ -1238,17 +1405,23 @@
                 },
 
                 puedeEnmendarActuado(actuado) {
-                    if (!actuado || this.esEncargada()) {
+                    if (!actuado) {
+                        return false;
+                    }
+                    // El sorteo jamás se enmienda (solo se consulta).
+                    if (actuado.tipo_actuado?.codigo === 'ACT_SORTEO_INICIAL') {
                         return false;
                     }
                     // No se enmienda una enmienda ni un actuado ya enmendado.
                     if ((actuado.actuado_referencia_id ?? null) !== null || this.esActuadoEnmendado(actuado)) {
                         return false;
                     }
-                    return (this.expediente?.asignacion_activa?.usuario?.id ?? null) === (this.usuarioId ?? null);
+                    // Solo el autor del actuado puede enmendarlo; los demás
+                    // lo leen pero no lo modifican.
+                    return (actuado.usuario?.id ?? null) === (this.usuarioId ?? null);
                 },
 
-                abrirModalEnmiendaActuado(actuado) {
+                async abrirModalEnmiendaActuado(actuado) {
                     this.enmiendaActuadoObjetivo = actuado;
                     this.formEnmiendaActuado = { descripcion: actuado?.descripcion || '', motivo: '' };
                     this.errorEnmiendaActuado = null;
@@ -1267,34 +1440,115 @@
                         .find(a => a.tipo_actuado?.codigo === 'ACT_OBSERVACION') || null;
                 },
 
-                async aceptarSubsanacion() {
-                    if (this.submittingSubsanacion) return;
-                    this.errorSubsanacion = null;
-                    const catalogo = this.catalogoActuados.find(c => c.codigo === 'ACT_SUBSANACION_ACEPTADA');
-                    if (!catalogo) {
-                        this.errorSubsanacion = 'No tiene habilitada la aceptación de subsanación.';
+                requisitosObservados() {
+                    return this.requisitos.filter(r => r.cumple === false);
+                },
+
+                setArchivoSubsanacion(requisitoId, event) {
+                    const archivo = event?.target?.files?.[0] ?? null;
+                    if (!archivo) {
+                        const copia = { ...this.archivosSubsanacion };
+                        delete copia[requisitoId];
+                        this.archivosSubsanacion = copia;
                         return;
                     }
-                    if (!this.archivoSubsanacion) {
-                        this.errorSubsanacion = 'Debe adjuntar el documento de subsanación en PDF.';
+                    const esPdf = archivo.type === 'application/pdf' || archivo.name.toLowerCase().endsWith('.pdf');
+                    if (!esPdf) {
+                        window.apiToast('error', 'Solo se aceptan archivos PDF.');
+                        event.target.value = '';
+                        return;
+                    }
+                    if (archivo.size > 10 * 1024 * 1024) {
+                        window.apiToast('error', 'El PDF no puede superar los 10 MB.');
+                        event.target.value = '';
+                        return;
+                    }
+                    this.archivosSubsanacion = { ...this.archivosSubsanacion, [requisitoId]: archivo };
+                },
+
+                quitarArchivoSubsanacion(requisitoId) {
+                    const copia = { ...this.archivosSubsanacion };
+                    delete copia[requisitoId];
+                    this.archivosSubsanacion = copia;
+                    const input = document.getElementById(`subs-archivo-${requisitoId}`);
+                    if (input) input.value = '';
+                },
+
+                hayArchivosSubsanacion() {
+                    return Object.keys(this.archivosSubsanacion || {}).length > 0;
+                },
+
+                buildFormDataSubsanacion(campos = {}) {
+                    const formData = new FormData();
+                    let i = 0;
+                    for (const [requisitoId, archivo] of Object.entries(this.archivosSubsanacion || {})) {
+                        formData.append(`documentos[${i}][requisito_id]`, String(requisitoId));
+                        formData.append(`documentos[${i}][archivo]`, archivo);
+                        i++;
+                    }
+                    for (const [clave, valor] of Object.entries(campos)) {
+                        if (valor !== null && valor !== undefined && valor !== '') {
+                            formData.append(clave, valor);
+                        }
+                    }
+                    return formData;
+                },
+
+                limpiarArchivosSubsanacion() {
+                    this.archivosSubsanacion = {};
+                    document.querySelectorAll('input[id^="subs-archivo-"]').forEach(input => { input.value = ''; });
+                },
+
+                async presentarSubsanacion() {
+                    if (this.submittingSubsanacion) return;
+                    this.errorSubsanacion = null;
+                    if (!this.hayArchivosSubsanacion()) {
+                        this.errorSubsanacion = 'Debe adjuntar al menos un PDF de subsanación.';
                         return;
                     }
                     this.submittingSubsanacion = true;
                     try {
-                        const formData = new FormData();
-                        formData.append('catalogo_actuado_id', catalogo.id);
-                        formData.append('descripcion', this.formSubsanacion.descripcion || '');
-                        formData.append('adjunto', this.archivoSubsanacion);
-                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/actuados`, {
+                        const formData = this.buildFormDataSubsanacion({
+                            descripcion: (this.formSubsanacion.descripcion || '').trim(),
+                        });
+                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/subsanacion/presentar`, {
+                            method: 'POST',
+                            body: formData,
+                        });
+                        if (ok || status === 201) {
+                            window.apiToast('exito', data?.message || 'Presentación de subsanación registrada.');
+                            this.formSubsanacion.descripcion = '';
+                            await this.recargarTrasAccion();
+                        } else {
+                            this.errorSubsanacion = data?.message || 'No se pudo registrar la presentación.';
+                            if (data?.errors) window.apiToast('error', this.errorSubsanacion, data.errors);
+                        }
+                    } catch (e) {
+                        this.errorSubsanacion = e.message || 'Error al registrar la presentación.';
+                    } finally {
+                        this.submittingSubsanacion = false;
+                    }
+                },
+
+                async aceptarSubsanacion() {
+                    if (this.submittingSubsanacion) return;
+                    this.errorSubsanacion = null;
+                    if (!this.hayArchivosSubsanacion()) {
+                        this.errorSubsanacion = 'Debe adjuntar al menos un PDF de subsanación.';
+                        return;
+                    }
+                    this.submittingSubsanacion = true;
+                    try {
+                        const formData = this.buildFormDataSubsanacion({
+                            descripcion: (this.formSubsanacion.aceptarDescripcion || '').trim(),
+                        });
+                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/subsanacion/aceptar`, {
                             method: 'POST',
                             body: formData,
                         });
                         if (ok || status === 201) {
                             window.apiToast('exito', data?.message || 'Subsanación aceptada correctamente.');
-                            this.formSubsanacion = { descripcion: 'Subsanación presentada por el interesado y verificada por el operador.' };
-                            this.archivoSubsanacion = null;
-                            const input = document.getElementById('subs-adjunto');
-                            if (input) input.value = '';
+                            this.limpiarArchivosSubsanacion();
                             await this.recargarTrasAccion();
                         } else {
                             this.errorSubsanacion = data?.message || 'No se pudo aceptar la subsanación.';
@@ -1302,6 +1556,41 @@
                         }
                     } catch (e) {
                         this.errorSubsanacion = e.message || 'Error al aceptar la subsanación.';
+                    } finally {
+                        this.submittingSubsanacion = false;
+                    }
+                },
+
+                async rechazarSubsanacion() {
+                    if (this.submittingSubsanacion) return;
+                    this.errorSubsanacion = null;
+                    const motivo = (this.motivoRechazoSubsanacion || '').trim();
+                    if (motivo.length < 10) {
+                        this.errorSubsanacion = 'El motivo del rechazo debe tener al menos 10 caracteres.';
+                        return;
+                    }
+                    if (!this.hayArchivosSubsanacion()) {
+                        this.errorSubsanacion = 'Debe adjuntar al menos un PDF de subsanación.';
+                        return;
+                    }
+                    this.submittingSubsanacion = true;
+                    try {
+                        const formData = this.buildFormDataSubsanacion({ motivo });
+                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/subsanacion/rechazar`, {
+                            method: 'POST',
+                            body: formData,
+                        });
+                        if (ok || status === 201) {
+                            window.apiToast('exito', data?.message || 'Subsanación rechazada.');
+                            this.motivoRechazoSubsanacion = '';
+                            this.limpiarArchivosSubsanacion();
+                            await this.recargarTrasAccion();
+                        } else {
+                            this.errorSubsanacion = data?.message || 'No se pudo rechazar la subsanación.';
+                            if (data?.errors) window.apiToast('error', this.errorSubsanacion, data.errors);
+                        }
+                    } catch (e) {
+                        this.errorSubsanacion = e.message || 'Error al rechazar la subsanación.';
                     } finally {
                         this.submittingSubsanacion = false;
                     }
@@ -1314,9 +1603,10 @@
                     this.submittingEnmiendaActuado = true;
                     this.errorEnmiendaActuado = null;
                     try {
+                        const body = { ...this.formEnmiendaActuado };
                         const { ok, status, data } = await window.apiFetch(
                             `/api/expedientes/${this.expedienteId}/actuados/${this.enmiendaActuadoObjetivo.id}/enmienda`,
-                            { method: 'POST', body: { ...this.formEnmiendaActuado } },
+                            { method: 'POST', body },
                         );
                         if (ok || status === 200 || status === 201) {
                             window.apiToast('exito', 'Enmienda del actuado registrada correctamente.');
@@ -1327,6 +1617,7 @@
                                 || data?.errors?.actuado?.[0]
                                 || data?.errors?.motivo?.[0]
                                 || data?.errors?.descripcion?.[0]
+                                || data?.errors?.requisitos?.[0]
                                 || 'No se pudo registrar la enmienda.';
                         }
                     } catch (e) {

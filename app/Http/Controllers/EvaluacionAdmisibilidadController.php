@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AceptarSubsanacionRequest;
+use App\Http\Requests\PresentarSubsanacionRequest;
+use App\Http\Requests\RechazarSubsanacionRequest;
 use App\Http\Requests\StoreEvaluacionAdmisibilidadRequest;
 use App\Http\Resources\CatalogoRequisitoResource;
 use App\Http\Resources\EvaluacionAdmisibilidadResource;
@@ -28,7 +30,7 @@ class EvaluacionAdmisibilidadController extends Controller
         $this->authorize('view', $expediente);
 
         $evaluaciones = EvaluacionAdmisibilidad::where('expediente_id', $expediente->id)
-            ->orderByDesc('id')
+            ->orderBy('id')
             ->get()
             ->keyBy('requisito_id');
 
@@ -64,7 +66,9 @@ class EvaluacionAdmisibilidadController extends Controller
             requisitos: $request->validated('requisitos'),
             ipOrigen: $request->ip(),
             detalleObservacion: $request->validated('detalle_observacion'),
-            documentos: $request->validated('documentos') ?? [],
+            documentoActuado: $request->file('documento_actuado'),
+            forzarRechazo: (bool) $request->boolean('forzar_rechazo'),
+            motivoRechazo: $request->validated('motivo_rechazo'),
         );
 
         return response()->json([
@@ -72,6 +76,33 @@ class EvaluacionAdmisibilidadController extends Controller
             'evaluaciones' => EvaluacionAdmisibilidadResource::collection(
                 $resultado['evaluaciones'],
             ),
+        ], 201);
+    }
+
+    /**
+     * Subsanación en tres tiempos (RN-03): el técnico asignado registra la
+     * presentación del interesado; el expediente permanece en EN_SUBSANACION.
+     * Autorizado por RF-03.
+     */
+    public function presentarSubsanacion(PresentarSubsanacionRequest $request, Expediente $expediente): JsonResponse
+    {
+        $documentos = collect($request->validated('documentos'))
+            ->map(fn ($item) => [
+                'requisito_id' => (int) $item['requisito_id'],
+                'archivo' => $item['archivo'],
+            ])->all();
+
+        $actuado = $this->evaluacionService->presentarSubsanacion(
+            expediente: $expediente,
+            operador: $request->user(),
+            documentos: $documentos,
+            descripcion: $request->validated('descripcion'),
+            ipOrigen: $request->ip(),
+        );
+
+        return response()->json([
+            'actuado_id' => $actuado->id,
+            'mensaje' => 'Subsanación presentada registrada.',
         ], 201);
     }
 
@@ -99,6 +130,33 @@ class EvaluacionAdmisibilidadController extends Controller
         return response()->json([
             'actuado_id' => $actuado->id,
             'mensaje' => 'Subsanación registrada y aceptada.',
+        ], 201);
+    }
+
+    /**
+     * Subsanación en tres tiempos (RN-03/RN-08): el técnico asignado rechaza
+     * la subsanación; el expediente pasa a RECHAZADO y abre el plazo de
+     * 1 día hábil para remitir la impugnación. Autorizado por RF-03.
+     */
+    public function rechazarSubsanacion(RechazarSubsanacionRequest $request, Expediente $expediente): JsonResponse
+    {
+        $documentos = collect($request->validated('documentos'))
+            ->map(fn ($item) => [
+                'requisito_id' => (int) $item['requisito_id'],
+                'archivo' => $item['archivo'],
+            ])->all();
+
+        $actuado = $this->evaluacionService->rechazarSubsanacion(
+            expediente: $expediente,
+            operador: $request->user(),
+            documentos: $documentos,
+            motivo: $request->validated('motivo'),
+            ipOrigen: $request->ip(),
+        );
+
+        return response()->json([
+            'actuado_id' => $actuado->id,
+            'mensaje' => 'Subsanación rechazada. El expediente pasó a RECHAZADO.',
         ], 201);
     }
 }

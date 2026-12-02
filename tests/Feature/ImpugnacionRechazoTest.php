@@ -7,6 +7,7 @@ use App\Models\CatalogoActuado;
 use App\Models\CatalogoEstado;
 use App\Models\CatalogoRequisito;
 use App\Models\Expediente;
+use App\Models\Impugnacion;
 use App\Models\ParametroPlazo;
 use App\Models\Reglamento;
 use App\Models\Rol;
@@ -66,7 +67,7 @@ function impugnacionSemilla(): array
         'estado_origen_id' => $rechazado->id,
         'estado_destino_id' => $enImpugnacion->id,
         'es_automatico' => false,
-        'requiere_adjunto' => false,
+        'requiere_adjunto' => true,
     ]);
 
     $actRatifica = CatalogoActuado::create([
@@ -172,9 +173,9 @@ function impugnacionAsignar(Expediente $expediente, Usuario $operador): void
     ]);
 }
 
-function impugnacionEmitirRechazo(array $semilla, Expediente $expediente, Usuario $operador): void
+function impugnacionEmitirRechazo(array $semilla, Expediente $expediente, Usuario $operador): Actuado
 {
-    app(ActuadoService::class)->registerActuado(
+    return app(ActuadoService::class)->registerActuado(
         expediente: $expediente,
         catalogoActuado: $semilla['actRechazo'],
         emisor: $operador,
@@ -184,13 +185,15 @@ function impugnacionEmitirRechazo(array $semilla, Expediente $expediente, Usuari
 }
 
 it('devuelve 403 si un operador sin asignación intenta remitir la impugnación', function () {
+    Storage::fake('local');
     $semilla = impugnacionSemilla();
     $expediente = impugnacionCrearExpediente($semilla['rechazado']->id, $semilla['reglamento']->id, $semilla['tecnico']->id);
 
     Sanctum::actingAs($semilla['otroOperador'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
         'descripcion' => 'Intento de remisión por un operador no asignado (test).',
+        'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 8, 'application/pdf'),
     ])->assertForbidden();
 });
 
@@ -207,17 +210,39 @@ it('devuelve 403 si un operador intenta resolver la impugnación', function () {
 });
 
 it('devuelve 403 si la Encargada intenta remitir la impugnación', function () {
+    Storage::fake('local');
     $semilla = impugnacionSemilla();
     $expediente = impugnacionCrearExpediente($semilla['rechazado']->id, $semilla['reglamento']->id, $semilla['tecnico']->id);
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
         'descripcion' => 'Intento de remisión por la Encargada (no operativa) (test).',
+        'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 8, 'application/pdf'),
     ])->assertForbidden();
 });
 
+it('exige el PDF de la impugnación al remitir (422 sin archivo)', function () {
+    Storage::fake('local');
+    $semilla = impugnacionSemilla();
+    $expediente = impugnacionCrearExpediente($semilla['evaluacion']->id, $semilla['reglamento']->id, $semilla['tecnico']->id);
+
+    impugnacionAsignar($expediente, $semilla['tecnico']);
+    impugnacionEmitirRechazo($semilla, $expediente, $semilla['tecnico']);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+        'descripcion' => 'Remisión sin el PDF obligatorio de la impugnación (test).',
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors('archivo');
+
+    expect($expediente->refresh()->estado_actual_id)->toBe($semilla['rechazado']->id)
+        ->and(Impugnacion::where('expediente_id', $expediente->id)->exists())->toBeFalse();
+});
+
 it('remite sin sacar la bandeja del operador y abre el plazo de 3 días hábiles con salto de fin de semana', function () {
+    Storage::fake('local');
     Carbon::setTestNow('2026-09-10 10:00:00');
 
     $semilla = impugnacionSemilla();
@@ -228,8 +253,9 @@ it('remite sin sacar la bandeja del operador y abre el plazo de 3 días hábiles
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
         'descripcion' => 'Remisión para resolución de la impugnación (test).',
+        'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 32, 'application/pdf'),
     ])->assertCreated();
 
     $expediente->refresh();
@@ -264,6 +290,7 @@ it('remite sin sacar la bandeja del operador y abre el plazo de 3 días hábiles
 });
 
 it('ratifica el rechazo dejando el expediente en ARCHIVO_DEFINITIVO con la bandeja cerrada', function () {
+    Storage::fake('local');
     Carbon::setTestNow('2026-09-10 10:00:00');
 
     $semilla = impugnacionSemilla();
@@ -274,8 +301,9 @@ it('ratifica el rechazo dejando el expediente en ARCHIVO_DEFINITIVO con la bande
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
         'descripcion' => 'Remisión para resolución de la impugnación (test).',
+        'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 32, 'application/pdf'),
     ])->assertCreated();
 
     $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/resolver", [
@@ -304,6 +332,7 @@ it('ratifica el rechazo dejando el expediente en ARCHIVO_DEFINITIVO con la bande
 });
 
 it('revoca el rechazo y pasa automáticamente a EN_PLANIFICACION con el operador original y plazo vigente (D-6b)', function () {
+    Storage::fake('local');
     Carbon::setTestNow('2026-09-10 10:00:00');
 
     $semilla = impugnacionSemilla();
@@ -314,8 +343,9 @@ it('revoca el rechazo y pasa automáticamente a EN_PLANIFICACION con el operador
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
         'descripcion' => 'Remisión para resolución de la impugnación (test).',
+        'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 32, 'application/pdf'),
     ])->assertCreated();
 
     $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/resolver", [
@@ -376,6 +406,7 @@ it('lanza error de validación al resolver un expediente que no está en EN_IMPU
 });
 
 it('la Encargada no puede resolver la impugnación', function () {
+    Storage::fake('local');
     $semilla = impugnacionSemilla();
     $expediente = impugnacionCrearExpediente($semilla['evaluacion']->id, $semilla['reglamento']->id, $semilla['tecnico']->id);
 
@@ -384,8 +415,9 @@ it('la Encargada no puede resolver la impugnación', function () {
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
         'descripcion' => 'Remisión para resolución de la impugnación (test).',
+        'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 32, 'application/pdf'),
     ])->assertCreated();
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
@@ -408,14 +440,15 @@ it('adjunta el PDF de la impugnación y avisa a la Encargada solo para su revisa
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
+    $this->post("/api/expedientes/{$expediente->id}/impugnacion/remitir", [
         'descripcion' => 'Remisión para resolución de la impugnación (test).',
+        'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 32, 'application/pdf'),
     ])->assertCreated();
 
     $this->post("/api/expedientes/{$expediente->id}/impugnacion/resolver", [
         'ratifica' => '0',
         'justificacion' => 'Se revoca el rechazo por haberse presentado la documentación que lo motivó (test).',
-        'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 32, 'application/pdf'),
+        'archivo' => UploadedFile::fake()->create('resolucion.pdf', 32, 'application/pdf'),
         'requisito_id' => $semilla['requisito']->id,
     ])->assertOk();
 
@@ -437,4 +470,63 @@ it('adjunta el PDF de la impugnación y avisa a la Encargada solo para su revisa
                 && $datos['requiere_accion'] === false;
         },
     );
+});
+
+it('descarga el formato de rechazo en PDF y devuelve el HTML de impresión', function () {
+    $semilla = impugnacionSemilla();
+    $expediente = impugnacionCrearExpediente($semilla['evaluacion']->id, $semilla['reglamento']->id, $semilla['tecnico']->id);
+    impugnacionAsignar($expediente, $semilla['tecnico']);
+    $actuado = impugnacionEmitirRechazo($semilla, $expediente, $semilla['tecnico']);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $this->get("/api/expedientes/{$expediente->id}/actuados/{$actuado->id}/formato-rechazo")
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+
+    $this->get("/api/expedientes/{$expediente->id}/actuados/{$actuado->id}/formato-rechazo?impresion=1")
+        ->assertOk()
+        ->assertSee($expediente->nurej_code);
+});
+
+it('devuelve 404 si el actuado es ajeno al expediente o no es un rechazo', function () {
+    $semilla = impugnacionSemilla();
+
+    $expedienteA = impugnacionCrearExpediente($semilla['evaluacion']->id, $semilla['reglamento']->id, $semilla['tecnico']->id);
+    impugnacionAsignar($expedienteA, $semilla['tecnico']);
+    $actuadoRechazo = impugnacionEmitirRechazo($semilla, $expedienteA, $semilla['tecnico']);
+
+    $expedienteB = impugnacionCrearExpediente($semilla['evaluacion']->id, $semilla['reglamento']->id, $semilla['tecnico']->id);
+    impugnacionAsignar($expedienteB, $semilla['tecnico']);
+
+    $actuadoOtro = Actuado::create([
+        'expediente_id' => $expedienteB->id,
+        'catalogo_actuado_id' => $semilla['actRemitir']->id,
+        'usuario_id' => $semilla['tecnico']->id,
+        'estado_nuevo_id' => $semilla['rechazado']->id,
+        'contenido' => ['descripcion' => 'Actuado que no es un rechazo (test).'],
+    ]);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $this->get("/api/expedientes/{$expedienteB->id}/actuados/{$actuadoRechazo->id}/formato-rechazo")
+        ->assertNotFound();
+
+    $this->get("/api/expedientes/{$expedienteB->id}/actuados/{$actuadoOtro->id}/formato-rechazo")
+        ->assertNotFound();
+});
+
+it('devuelve 403 a un operador sin asignación y permite el acceso a la Encargada', function () {
+    $semilla = impugnacionSemilla();
+    $expediente = impugnacionCrearExpediente($semilla['evaluacion']->id, $semilla['reglamento']->id, $semilla['tecnico']->id);
+    impugnacionAsignar($expediente, $semilla['tecnico']);
+    $actuado = impugnacionEmitirRechazo($semilla, $expediente, $semilla['tecnico']);
+
+    $url = "/api/expedientes/{$expediente->id}/actuados/{$actuado->id}/formato-rechazo";
+
+    Sanctum::actingAs($semilla['otroOperador'], ['*']);
+    $this->get($url)->assertForbidden();
+
+    Sanctum::actingAs($semilla['encargada'], ['*']);
+    $this->get($url)->assertOk();
 });

@@ -65,10 +65,15 @@ class CatalogoActuadoSeeder extends Seeder
             ['codigo' => 'ACT_ARCHIVO_POR_ABANDONO', 'nombre' => 'Archivo por Abandono', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $admin->id, 'reglamento_id' => null, 'estado_origen_id' => $subsanacion->id, 'estado_destino_id' => $archivoAbandono->id, 'es_automatico' => true, 'requiere_adjunto' => false, 'descripcion' => 'Evento automático del sistema: archiva el expediente por caducidad del plazo de subsanación sin respuesta (RN-03)'],
             // Salida de éxito de subsanación (RN-03 / AUD-0032, B1.4): única
             // alternativa al archivo por abandono; cierra su reloj vía
-            // MAPA_CIERRA_PLAZO y retorna el expediente a evaluación.
-            ['codigo' => 'ACT_SUBSANACION_ACEPTADA', 'nombre' => 'Subsanación Aceptada', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $subsanacion->id, 'estado_destino_id' => $evaluacion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Aceptación de la subsanación presentada por el interesado; retorna el expediente a EN_EVALUACION y cierra el plazo de subsanación (RN-03)'],
+            // MAPA_CIERRA_PLAZO y retorna el expediente a planificación.
+            ['codigo' => 'ACT_SUBSANACION_ACEPTADA', 'nombre' => 'Subsanación Aceptada', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $subsanacion->id, 'estado_destino_id' => $planificacion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Aceptación de la subsanación presentada por el interesado; retorna el expediente a EN_PLANIFICACION y cierra el plazo de subsanación (RN-03)'],
+            // Subsanación en tres tiempos (RN-03): el operador registra la
+            // presentación del interesado sin salir de EN_SUBSANACION (no-op
+            // de estado); luego acepta (arriba) o rechaza (abajo).
+            ['codigo' => 'ACT_SUBSANACION_PRESENTADA', 'nombre' => 'Subsanación Presentada', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $subsanacion->id, 'estado_destino_id' => $subsanacion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Registro de la subsanación presentada por el interesado; conserva EN_SUBSANACION y adjunta el PDF de lo presentado'],
+            ['codigo' => 'ACT_SUBSANACION_RECHAZADA', 'nombre' => 'Subsanación Rechazada', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $subsanacion->id, 'estado_destino_id' => $rechazado->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Rechazo de la subsanación presentada; cierra el reloj de subsanación, pasa a RECHAZADO y abre el plazo de 1 día para remitir la impugnación (RN-03/RN-08)'],
             // Impugnaciones (RN-08)
-            ['codigo' => 'ACT_REMITIR_IMPUGNACION', 'nombre' => 'Remisión de Impugnación', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $rechazado->id, 'estado_destino_id' => $enImpugnacion->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'El operador remite el expediente rechazado para su impugnación, conservando la bandeja para resolver (RN-08)'],
+            ['codigo' => 'ACT_REMITIR_IMPUGNACION', 'nombre' => 'Remisión de Impugnación', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $rechazado->id, 'estado_destino_id' => $enImpugnacion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'El operador remite el expediente rechazado con el PDF de la impugnación presentada por el ciudadano, conservando la bandeja para resolver (RN-08)'],
             ['codigo' => 'ACT_RESOLUCION_RATIFICA_RECHAZO', 'nombre' => 'Ratificación del Rechazo', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $enImpugnacion->id, 'estado_destino_id' => $archivoDefinitivo->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'El operador asignado ratifica el rechazo; el expediente queda en ARCHIVO_DEFINITIVO (RN-08)'],
             ['codigo' => 'ACT_RESOLUCION_REVOCA_RECHAZO', 'nombre' => 'Revocación del Rechazo', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $enImpugnacion->id, 'estado_destino_id' => $admitido->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'El operador asignado revoca el rechazo; el expediente retorna a ADMITIDO y luego a EN_PLANIFICACION (RN-08)'],
             // Paso automático ADMITIDO → EN_PLANIFICACION (AUD-0033, D-6b): cierra el
@@ -115,6 +120,11 @@ class CatalogoActuadoSeeder extends Seeder
             // de relojes las hace TransferenciaUnidadService.
             ['codigo' => 'ACT_REMISION_UNIDAD', 'nombre' => 'Remisión a Unidad Externa', 'fase' => 'INVESTIGACION', 'rol_id' => $encargada->id, 'reglamento_id' => null, 'estado_origen_id' => null, 'estado_destino_id' => $remitidoUnidadExterna->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'La Encargada remite físicamente la causa a una unidad externa (RF-05); congela los relojes vigentes, guarda estado_previo_id y deja la causa en REMITIDO_UNIDAD_EXTERNA'],
             ['codigo' => 'ACT_RECEPCION_UNIDAD', 'nombre' => 'Recepción de Unidad Externa', 'fase' => 'INVESTIGACION', 'rol_id' => $encargada->id, 'reglamento_id' => null, 'estado_origen_id' => $remitidoUnidadExterna->id, 'estado_destino_id' => null, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'La Encargada registra la recepción física desde la unidad externa (RF-05); restaura la fase procesal previa exacta y reanuda los relojes sin pérdida de días hábiles'],
+            // Recepción en bandeja del funcionario asignado (flujo especializado):
+            // no-op de estado (origen/destino null); solo la emite
+            // RecepcionBandejaService al abrir por primera vez el expediente.
+            // Sin entrada en MAPA_TIPO_PLAZO/MAPA_CIERRA_PLAZO: no toca relojes.
+            ['codigo' => 'ACT_RECEPCION_BANDEJA', 'nombre' => 'Recepción en Bandeja', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $admin->id, 'reglamento_id' => null, 'estado_origen_id' => null, 'estado_destino_id' => null, 'es_automatico' => true, 'requiere_adjunto' => false, 'descripcion' => 'Evento automático del sistema: registra la primera apertura del expediente por el funcionario asignado; no cambia estado, plazos ni transiciones'],
         ];
 
         foreach ($actuados as $a) {
@@ -144,6 +154,8 @@ class CatalogoActuadoSeeder extends Seeder
             ],
             'ACT_OBSERVACION' => $this->perfilesEvaluacion($tecnico, $audJuridico, $audFinanciero, $ac022, $ac054, $ac055),
             'ACT_SUBSANACION_ACEPTADA' => $this->perfilesEvaluacion($tecnico, $audJuridico, $audFinanciero, $ac022, $ac054, $ac055),
+            'ACT_SUBSANACION_PRESENTADA' => $this->perfilesEvaluacion($tecnico, $audJuridico, $audFinanciero, $ac022, $ac054, $ac055),
+            'ACT_SUBSANACION_RECHAZADA' => $this->perfilesEvaluacion($tecnico, $audJuridico, $audFinanciero, $ac022, $ac054, $ac055),
             'ACT_ADMISION' => $this->perfilesEvaluacion($tecnico, $audJuridico, $audFinanciero, $ac022, $ac054, $ac055),
             'ACT_RECHAZO' => $this->perfilesEvaluacion($tecnico, $audJuridico, $audFinanciero, $ac022, $ac054, $ac055),
             'ACT_VISTO_BUENO_PLANIFICACION' => [

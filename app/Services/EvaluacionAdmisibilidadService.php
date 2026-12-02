@@ -28,6 +28,10 @@ class EvaluacionAdmisibilidadService
 
     public const CODIGO_ACT_ACEPTACION_SUBSANACION = 'ACT_SUBSANACION_ACEPTADA';
 
+    public const CODIGO_ACT_PRESENTACION_SUBSANACION = 'ACT_SUBSANACION_PRESENTADA';
+
+    public const CODIGO_ACT_RECHAZO_SUBSANACION = 'ACT_SUBSANACION_RECHAZADA';
+
     private const ESTADO_EN_EVALUACION = 'EN_EVALUACION';
 
     private const ESTADO_EN_SUBSANACION = 'EN_SUBSANACION';
@@ -36,27 +40,37 @@ class EvaluacionAdmisibilidadService
         protected ActuadoService $actuadoService,
         protected AdjuntoService $adjuntoService,
         protected DocumentoPdfService $documentoPdfService,
+        protected FormatoObservacionService $formatoObservacion,
+        protected FormatoRechazoService $formatoRechazo,
     ) {}
 
     /**
      * Evalúa el checklist de admisibilidad, persiste los resultados
-     * inmutables, emite el actuado correspondiente, guarda los PDF
-     * presentados y genera el aviso al ciudadano.
+     * inmutables, emite el actuado correspondiente, adjunta el PDF que lo
+     * documenta (observación/rechazo) y genera el aviso al ciudadano.
      *
      * @param  array<int, array{requisito_id: int, cumple: bool}>  $requisitos
      * @param  string|null  $detalleObservacion  Texto libre que detalla la observación; obligatorio cuando el
      *                                           resultado es ACT_OBSERVACION y se guarda en `contenido` del actuado.
+     * @param  UploadedFile|null  $documentoActuado  Único PDF que documenta el actuado de observación o
+     *                                               rechazo; obligatorio cuando el resultado no es
+     *                                               ACT_ADMISION y se guarda como adjunto general del actuado.
+     * @param  bool  $forzarRechazo  Cuando true, el operador fuerza ACT_RECHAZO aunque el motor sugiera
+     *                               admisión u observación (opción "Rechazar con motivo").
+     * @param  string|null  $motivoRechazo  Motivo libre del rechazo forzado; obligatorio con forzarRechazo
+     *                                      y se guarda como descripción del actuado (formato PDF).
      * @return array{actuado: Actuado, evaluaciones: Collection, resumen: array}
      */
-    public function evaluar(Expediente $expediente, Usuario $operador, array $requisitos, ?string $ipOrigen = null, ?string $detalleObservacion = null): array
+    public function evaluar(Expediente $expediente, Usuario $operador, array $requisitos, ?string $ipOrigen = null, ?string $detalleObservacion = null, ?UploadedFile $documentoActuado = null, bool $forzarRechazo = false, ?string $motivoRechazo = null): array
     {
-        return DB::transaction(function () use ($expediente, $operador, $requisitos, $ipOrigen, $detalleObservacion) {
+        return DB::transaction(function () use ($expediente, $operador, $requisitos, $ipOrigen, $detalleObservacion, $documentoActuado, $forzarRechazo, $motivoRechazo) {
             // D-6g (AUD-0033): bloqueo pesimista del expediente antes de
             // validar EN_EVALUACION, para que dos evaluaciones concurrentes
             // no puedan pasar ambas la validación sobre el mismo estado.
             $expediente = Expediente::query()->lockForUpdate()->findOrFail($expediente->id);
 
             $this->verificarEstadoEnEvaluacion($expediente);
+            $this->verificarSinEvaluacionPrevia($expediente);
 
             $enviados = $this->indexarRequisitosEnviados($requisitos);
 
@@ -70,6 +84,17 @@ class EvaluacionAdmisibilidadService
             $faltantes = $requisitosActivos->filter(fn ($req) => ! ($enviados[$req->id] ?? false));
 
             $catalogoCodigo = $this->resolverCatalogo($faltantes);
+
+            if ($forzarRechazo) {
+                $motivo = trim((string) ($motivoRechazo ?? ''));
+                if (mb_strlen($motivo) < 10) {
+                    throw ValidationException::withMessages([
+                        'motivo_rechazo' => 'El motivo del rechazo debe tener al menos 10 caracteres.',
+                    ]);
+                }
+                $catalogoCodigo = static::CODIGO_ACT_RECHAZO;
+            }
+
             $catalogoActuado = CatalogoActuado::where('codigo', $catalogoCodigo)->firstOrFail();
 
             // Procedimiento de observación: la descripción detallada es
@@ -80,21 +105,50 @@ class EvaluacionAdmisibilidadService
                 ]);
             }
 
+            // El actuado de observación o rechazo se documenta con un único
+            // PDF adjunto al actuado (nunca un PDF por requisito faltante);
+            // la admisión no lo requiere.
+            if ($catalogoCodigo !== static::CODIGO_ACT_ADMISION && $documentoActuado === null) {
+                throw ValidationException::withMessages([
+                    'documento_actuado' => 'Debe adjuntar el PDF del actuado de observación o rechazo.',
+                ]);
+            }
+
+            if ($catalogoCodigo === static::CODIGO_ACT_ADMISION && $documentoActuado !== null) {
+                throw ValidationException::withMessages([
+                    'documento_actuado' => 'La admisión no requiere documento de actuado.',
+                ]);
+            }
+
+            // Cerrar primero los relojes heredados: hacerlo después del actuado
+            // cerraría también el plazo de 1 día que ACT_RECHAZO acaba de abrir.
+            $this->desactivarRelojesSiRechazo($catalogoCodigo, $expediente);
+
             $actuado = $this->actuadoService->registerActuado(
                 expediente: $expediente,
                 catalogoActuado: $catalogoActuado,
                 emisor: $operador,
-                descripcion: $this->resolverDescripcion($catalogoCodigo, $faltantes),
+                descripcion: $forzarRechazo
+                    ? trim((string) $motivoRechazo)
+                    : $this->resolverDescripcion($catalogoCodigo, $faltantes),
                 metadatos: array_merge(
                     ['tipo' => 'EVALUACION_ADMISIBILIDAD'],
                     $catalogoCodigo === static::CODIGO_ACT_OBSERVACION
                         ? ['detalle_observacion' => $detalleObservacion]
                         : [],
+                    $forzarRechazo
+                        ? ['motivo_rechazo' => trim((string) $motivoRechazo), 'rechazo_forzado' => true]
+                        : [],
                 ),
                 ipOrigen: $ipOrigen,
             );
 
-            $this->guardarDocumentosEvaluacion($actuado, $operador, $documentos);
+            if ($documentoActuado !== null) {
+                // Adjunto general del actuado: requisito_id y finalidad quedan
+                // en null; el PDF es recuperable desde el actuado (no solo en disco).
+                $this->adjuntoService->guardarParaActuado($actuado, $documentoActuado, $operador);
+            }
+
             $this->generarAvisoAlCiudadano($expediente, $actuado, $operador, $catalogoCodigo, $faltantes);
 
             $evaluaciones = $this->persistirChecklist(
@@ -104,6 +158,8 @@ class EvaluacionAdmisibilidadService
                 requisitosActivos: $requisitosActivos,
                 enviados: $enviados,
             );
+
+            $this->persistirFormatoEmision($expediente, $actuado, $catalogoCodigo);
 
             return [
                 'actuado' => $actuado,
@@ -115,6 +171,136 @@ class EvaluacionAdmisibilidadService
                     'faltantes_criticos' => $faltantes->where('es_critico', true)->pluck('id')->values(),
                 ],
             ];
+        }, 3);
+    }
+
+    /**
+     * Subsanación en tres tiempos (RN-03): el operador asignado registra la
+     * presentación del interesado con el PDF de lo aportado. No-op de estado
+     * (permanece en EN_SUBSANACION); el reloj de subsanación sigue vigente.
+     *
+     * @param  array<int, array{requisito_id: int, archivo: UploadedFile}>  $documentos
+     */
+    public function presentarSubsanacion(
+        Expediente $expediente,
+        Usuario $operador,
+        array $documentos,
+        ?string $descripcion = null,
+        ?string $ipOrigen = null,
+    ): Actuado {
+        return DB::transaction(function () use ($expediente, $operador, $documentos, $descripcion, $ipOrigen) {
+            $expediente = Expediente::query()->lockForUpdate()->findOrFail($expediente->id);
+            $documentos = array_values($documentos);
+
+            $this->verificarEnSubsanacion($expediente);
+
+            $catalogoActuado = CatalogoActuado::where('codigo', static::CODIGO_ACT_PRESENTACION_SUBSANACION)->firstOrFail();
+
+            $primero = $documentos[0];
+
+            $actuado = $this->actuadoService->registerActuado(
+                expediente: $expediente,
+                catalogoActuado: $catalogoActuado,
+                emisor: $operador,
+                descripcion: $descripcion ?: 'Subsanación presentada por el interesado y registrada por el operador asignado.',
+                metadatos: [
+                    'tipo' => 'SUBSANACION_PRESENTADA',
+                    'requisitos' => collect($documentos)->pluck('requisito_id')->map(fn ($id) => (int) $id)->values()->all(),
+                ],
+                ipOrigen: $ipOrigen,
+                adjunto: $primero['archivo'],
+            );
+
+            // El primer PDF ya quedó como adjunto general del actuado: se le
+            // añade la vinculación a su requisito y el resto se persiste con
+            // su propia vinculación (evita duplicar el archivo inicial).
+            $actuado->adjuntos()->latest('id')->first()?->update([
+                'requisito_id' => (int) $primero['requisito_id'],
+                'finalidad' => AdjuntoService::FINALIDAD_SUBSANACION,
+            ]);
+
+            $this->guardarDocumentosEvaluacion(
+                actuado: $actuado,
+                operador: $operador,
+                documentos: collect(array_slice($documentos, 1))
+                    ->map(fn ($item) => [
+                        'requisito_id' => (int) $item['requisito_id'],
+                        'archivo' => $item['archivo'],
+                        'finalidad' => AdjuntoService::FINALIDAD_SUBSANACION,
+                    ])->all(),
+            );
+
+            return $actuado;
+        }, 3);
+    }
+
+    /**
+     * Subsanación en tres tiempos (RN-03/RN-08): el operador rechaza la
+     * subsanación presentada. Cierra el reloj de subsanación, pasa a
+     * RECHAZADO y abre IMPUGNACION_REMITIR (1 día hábil) para que el mismo
+     * operador pueda remitir la impugnación.
+     *
+     * @param  array<int, array{requisito_id: int, archivo: UploadedFile}>  $documentos
+     */
+    public function rechazarSubsanacion(
+        Expediente $expediente,
+        Usuario $operador,
+        array $documentos,
+        string $motivo,
+        ?string $ipOrigen = null,
+    ): Actuado {
+        return DB::transaction(function () use ($expediente, $operador, $documentos, $motivo, $ipOrigen) {
+            $expediente = Expediente::query()->lockForUpdate()->findOrFail($expediente->id);
+            $documentos = array_values($documentos);
+
+            $this->verificarEnSubsanacion($expediente);
+            $this->verificarPlazoSubsanacionResoluble($expediente);
+
+            $motivo = trim($motivo);
+            if (mb_strlen($motivo) < 10) {
+                throw ValidationException::withMessages([
+                    'motivo' => 'El motivo del rechazo debe tener al menos 10 caracteres.',
+                ]);
+            }
+
+            $catalogoActuado = CatalogoActuado::where('codigo', static::CODIGO_ACT_RECHAZO_SUBSANACION)->firstOrFail();
+
+            $primero = $documentos[0];
+
+            $actuado = $this->actuadoService->registerActuado(
+                expediente: $expediente,
+                catalogoActuado: $catalogoActuado,
+                emisor: $operador,
+                descripcion: $motivo,
+                metadatos: [
+                    'tipo' => 'SUBSANACION_RECHAZADA',
+                    'motivo' => $motivo,
+                    'requisitos' => collect($documentos)->pluck('requisito_id')->map(fn ($id) => (int) $id)->values()->all(),
+                ],
+                ipOrigen: $ipOrigen,
+                adjunto: $primero['archivo'],
+            );
+
+            // El primer PDF ya quedó como adjunto general del actuado: se le
+            // añade la vinculación a su requisito y el resto se persiste con
+            // su propia vinculación (evita duplicar el archivo inicial).
+            $actuado->adjuntos()->latest('id')->first()?->update([
+                'requisito_id' => (int) $primero['requisito_id'],
+                'finalidad' => AdjuntoService::FINALIDAD_SUBSANACION,
+            ]);
+
+            $this->guardarDocumentosEvaluacion(
+                actuado: $actuado,
+                operador: $operador,
+                documentos: collect(array_slice($documentos, 1))
+                    ->map(fn ($item) => [
+                        'requisito_id' => (int) $item['requisito_id'],
+                        'archivo' => $item['archivo'],
+                        'finalidad' => AdjuntoService::FINALIDAD_SUBSANACION,
+                    ])->all(),
+            );
+
+            return $actuado;
         }, 3);
     }
 
@@ -134,15 +320,13 @@ class EvaluacionAdmisibilidadService
     ): Actuado {
         return DB::transaction(function () use ($expediente, $operador, $documentos, $descripcion, $ipOrigen) {
             $expediente = Expediente::query()->lockForUpdate()->findOrFail($expediente->id);
+            $documentos = array_values($documentos);
 
-            $estado = CatalogoEstado::where('codigo', static::ESTADO_EN_SUBSANACION)->firstOrFail();
-            if ($expediente->estado_actual_id !== $estado->id) {
-                throw ValidationException::withMessages([
-                    'expediente' => 'El expediente no está en fase de subsanación.',
-                ]);
-            }
+            $this->verificarEnSubsanacion($expediente);
 
             $catalogoActuado = CatalogoActuado::where('codigo', static::CODIGO_ACT_ACEPTACION_SUBSANACION)->firstOrFail();
+
+            $primero = $documentos[0];
 
             $actuado = $this->actuadoService->registerActuado(
                 expediente: $expediente,
@@ -154,12 +338,21 @@ class EvaluacionAdmisibilidadService
                     'requisitos' => collect($documentos)->pluck('requisito_id')->map(fn ($id) => (int) $id)->values()->all(),
                 ],
                 ipOrigen: $ipOrigen,
+                adjunto: $primero['archivo'],
             );
+
+            // El primer PDF ya quedó como adjunto general del actuado: se le
+            // añade la vinculación a su requisito y el resto se persiste con
+            // su propia vinculación (evita duplicar el archivo inicial).
+            $actuado->adjuntos()->latest('id')->first()?->update([
+                'requisito_id' => (int) $primero['requisito_id'],
+                'finalidad' => AdjuntoService::FINALIDAD_SUBSANACION,
+            ]);
 
             $this->guardarDocumentosEvaluacion(
                 actuado: $actuado,
                 operador: $operador,
-                documentos: collect($documentos)
+                documentos: collect(array_slice($documentos, 1))
                     ->map(fn ($item) => [
                         'requisito_id' => (int) $item['requisito_id'],
                         'archivo' => $item['archivo'],
@@ -193,6 +386,72 @@ class EvaluacionAdmisibilidadService
         if ($expediente->estado_actual_id !== $estadoEvaluacion->id) {
             throw ValidationException::withMessages([
                 'expediente' => 'El expediente no está en fase de evaluación de admisibilidad.',
+            ]);
+        }
+    }
+
+    private function verificarEnSubsanacion(Expediente $expediente): void
+    {
+        $estado = CatalogoEstado::where('codigo', static::ESTADO_EN_SUBSANACION)->firstOrFail();
+
+        if ($expediente->estado_actual_id !== $estado->id) {
+            throw ValidationException::withMessages([
+                'expediente' => 'El expediente no está en fase de subsanación.',
+            ]);
+        }
+    }
+
+    /**
+     * Condición de vencimiento para aceptar o rechazar la subsanación: si el
+     * plazo ya venció (marca CRON o fecha límite superada), solo queda el
+     * archivo por abandono; no se puede resolver. Sin plazo parametrizado
+     * no hay vencimiento que validar.
+     *
+     * @throws ValidationException Cuando el plazo de subsanación ya venció.
+     */
+    private function verificarPlazoSubsanacionResoluble(Expediente $expediente): void
+    {
+        $plazo = Plazo::query()
+            ->where('expediente_id', $expediente->id)
+            ->where('tipo_plazo', 'SUBSANACION')
+            ->whereIn('estado', ['VIGENTE', 'VENCIDO'])
+            ->orderByDesc('id')
+            ->first();
+
+        if ($plazo === null) {
+            return;
+        }
+
+        if ($plazo->estado === 'VENCIDO' || $plazo->fecha_limite->lt(today())) {
+            throw ValidationException::withMessages([
+                'plazo' => 'El plazo de subsanación ya venció; no se puede resolver la subsanación.',
+            ]);
+        }
+    }
+
+    /**
+     * La evaluación de admisibilidad es única e inmutable: si el expediente
+     * ya tiene un actuado de evaluación (admisión, observación o rechazo),
+     * no se admite una segunda evaluación aunque el estado siga en
+     * EN_EVALUACION (p. ej. con cambiar_fase=false). Solo se cuentan los
+     * actuados de evaluación real (tipo EVALUACION_ADMISIBILIDAD): los
+     * actuados de asignación que reutilizan el mismo catálogo no cuentan.
+     */
+    private function verificarSinEvaluacionPrevia(Expediente $expediente): void
+    {
+        $yaEvaluado = Actuado::query()
+            ->where('expediente_id', $expediente->id)
+            ->where('contenido->tipo', 'EVALUACION_ADMISIBILIDAD')
+            ->whereHas('tipoActuado', fn ($query) => $query->whereIn('codigo', [
+                static::CODIGO_ACT_ADMISION,
+                static::CODIGO_ACT_OBSERVACION,
+                static::CODIGO_ACT_RECHAZO,
+            ]))
+            ->exists();
+
+        if ($yaEvaluado) {
+            throw ValidationException::withMessages([
+                'expediente' => 'La evaluación de admisibilidad ya fue registrada y no puede modificarse.',
             ]);
         }
     }
@@ -254,6 +513,19 @@ class EvaluacionAdmisibilidadService
         Plazo::where('expediente_id', $expediente->id)
             ->whereIn('estado', ['VIGENTE', 'SUSPENDIDO'])
             ->update(['estado' => 'CERRADO']);
+    }
+
+    /**
+     * Instantánea del formato entregado al interesado (observación o rechazo),
+     * persistida en `formatos/{expediente_id}/` al momento de emitir el actuado.
+     */
+    private function persistirFormatoEmision(Expediente $expediente, Actuado $actuado, string $catalogoCodigo): void
+    {
+        match ($catalogoCodigo) {
+            static::CODIGO_ACT_OBSERVACION => $this->formatoObservacion->persistir($expediente, $actuado),
+            static::CODIGO_ACT_RECHAZO => $this->formatoRechazo->persistir($expediente, $actuado),
+            default => null,
+        };
     }
 
     private function persistirChecklist(

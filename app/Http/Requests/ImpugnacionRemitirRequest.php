@@ -19,7 +19,8 @@ class ImpugnacionRemitirRequest extends FormRequest
     }
 
     /**
-     * Reglas de validación del acto de remisión.
+     * Reglas de validación del acto de remisión: el PDF de la impugnación
+     * presentada por el ciudadano es obligatorio (RN-08).
      *
      * @return array<string, mixed>
      */
@@ -27,6 +28,7 @@ class ImpugnacionRemitirRequest extends FormRequest
     {
         return [
             'descripcion' => 'required|string|min:10|max:5000',
+            'archivo' => 'required|file|mimes:pdf|max:10240',
         ];
     }
 
@@ -35,6 +37,9 @@ class ImpugnacionRemitirRequest extends FormRequest
         return [
             'descripcion.required' => 'La descripción de la remisión es obligatoria.',
             'descripcion.min' => 'La descripción debe tener al menos :min caracteres.',
+            'archivo.required' => 'Debe adjuntar el PDF de la impugnación presentada por el ciudadano.',
+            'archivo.mimes' => 'El documento de la impugnación debe ser un PDF.',
+            'archivo.max' => 'El PDF de la impugnación no puede superar los 10 MB.',
         ];
     }
 

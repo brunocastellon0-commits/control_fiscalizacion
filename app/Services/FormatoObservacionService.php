@@ -39,6 +39,20 @@ class FormatoObservacionService
     }
 
     /**
+     * Persiste el PDF del formato en `formatos/{expediente_id}/` al emitirse
+     * el actuado: instantánea del documento entregado al interesado.
+     */
+    public function persistir(Expediente $expediente, Actuado $actuado): string
+    {
+        $contenido = $this->documentoPdf->renderizar(
+            'expedientes.formato-observacion-pdf',
+            $this->datos($expediente, $actuado),
+        );
+
+        return $this->documentoPdf->guardar($expediente, 'formatos', 'formato-observacion.pdf', $contenido);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function datos(Expediente $expediente, Actuado $actuado): array

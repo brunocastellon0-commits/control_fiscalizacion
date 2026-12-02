@@ -46,17 +46,23 @@ class ImpugnacionService
 
     /**
      * RN-08 (Remisión): el operador que rechazó el expediente lo remite a la
-     * Encargada dentro del plazo de 1 día hábil. Transaccional:
+     * Encargada dentro del plazo de 1 día hábil, con el PDF de la impugnación
+     * presentada por el ciudadano. Transaccional:
      *
      * 1. Valida que el expediente esté en RECHAZADO.
      * 2. Emite ACT_REMITIR_IMPUGNACION vía ActuadoService (transiciona a
      *    EN_IMPUGNACION, mantiene la bandeja en el operador que resuelve y
-     *    abre el plazo IMPUGNACION_RESOLVER de 3 días hábiles).
+     *    abre el plazo IMPUGNACION_RESOLVER de 3 días hábiles) con el adjunto
+     *    obligatorio.
      * 3. Crea el registro de impugnación con resultado PENDIENTE.
      */
-    public function remitirImpugnacion(Expediente $expediente, Usuario $emisor, string $descripcion): Impugnacion
-    {
-        return DB::transaction(function () use ($expediente, $emisor, $descripcion) {
+    public function remitirImpugnacion(
+        Expediente $expediente,
+        Usuario $emisor,
+        string $descripcion,
+        UploadedFile $archivo,
+    ): Impugnacion {
+        return DB::transaction(function () use ($expediente, $emisor, $descripcion, $archivo) {
             $this->validarEstado($expediente, static::ESTADO_RECHAZADO);
 
             $this->cerrarPlazoImpugnacionRemitir($expediente);
@@ -72,7 +78,15 @@ class ImpugnacionService
                     'tipo' => 'IMPUGNACION',
                     'fase' => 'REMITIR',
                 ],
+                adjunto: $archivo,
             );
+
+            $adjuntoRemision = $actuadoRemision->adjuntos()->latest('id')->first();
+            if ($adjuntoRemision !== null) {
+                $adjuntoRemision->update([
+                    'finalidad' => AdjuntoService::FINALIDAD_IMPUGNACION,
+                ]);
+            }
 
             $actuadoRechazo = $this->actuadoRechazoDelExpediente($expediente);
 
@@ -281,12 +295,16 @@ class ImpugnacionService
     }
 
     /**
-     * Actuado de rechazo más reciente del expediente (origen de la impugnación).
+     * Actuado de rechazo más reciente del expediente (origen de la impugnación):
+     * rechazo de evaluación (ACT_RECHAZO) o de subsanación (ACT_SUBSANACION_RECHAZADA).
      */
     protected function actuadoRechazoDelExpediente(Expediente $expediente): Actuado
     {
         return Actuado::where('expediente_id', $expediente->id)
-            ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', static::CODIGO_ACT_RECHAZO))
+            ->whereHas('tipoActuado', fn ($query) => $query->whereIn('codigo', [
+                static::CODIGO_ACT_RECHAZO,
+                'ACT_SUBSANACION_RECHAZADA',
+            ]))
             ->latest('id')
             ->firstOrFail();
     }
