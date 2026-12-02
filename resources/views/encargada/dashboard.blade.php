@@ -4,7 +4,7 @@
 
 @section('contenido')
 <div class="p-6 space-y-6" x-data="encargadaDashboard()" x-init="cargarDashboard()">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <!-- <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
             <h1 class="text-2xl font-bold text-grafito">Dashboard de Encargada</h1>
             <p class="text-gris">Seguimiento operativo de expedientes, asignaciones y plazos.</p>
@@ -12,7 +12,7 @@
         <button @click="cargarDashboard" class="text-sm text-verde-profundo hover:underline flex items-center gap-1.5">
             <i class="fa-solid fa-arrows-rotate" :class="{ 'fa-spin': cargando }"></i> Actualizar
         </button>
-    </div>
+    </div> -->
 
     <template x-if="cargando && !datosListos">
         <div class="bg-white rounded-xl shadow p-6 text-center">
@@ -32,23 +32,6 @@
 
     <template x-if="datosListos">
         <div class="space-y-6">
-            <div x-show="(datos.vencimientos?.fuera_de_plazo || []).length > 0"
-                class="bg-red-50 border border-red-200 rounded-xl p-4">
-                <p class="font-semibold text-red-700 flex items-center gap-2">
-                    <i class="fa-solid fa-triangle-exclamation"></i>
-                    <span x-text="(datos.vencimientos.fuera_de_plazo || []).length + ' vencimiento(s) fuera de plazo'"></span>
-                </p>
-                <div class="flex flex-wrap gap-2 mt-2">
-                    <template x-for="vencimiento in datos.vencimientos.fuera_de_plazo" :key="vencimiento.id || vencimiento.expediente_id">
-                        <a :href="`/expedientes/${vencimiento.expediente_id}`"
-                            class="text-xs bg-white border border-red-200 text-red-700 rounded-full px-3 py-1 hover:bg-red-100">
-                            <span x-text="vencimiento.nurej_code"></span>
-                            <span x-show="vencimiento.asignado_a"> — <span x-text="vencimiento.asignado_a"></span></span>
-                        </a>
-                    </template>
-                </div>
-            </div>
-
             <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div class="bg-white rounded-xl shadow p-5 flex items-center justify-between">
                     <div>

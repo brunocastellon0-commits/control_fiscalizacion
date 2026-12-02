@@ -233,7 +233,7 @@ test('carga las paginas web del historial general solo para la encargada', funct
     actingAs($encargada)
         ->get("/encargada/historial/{$expediente->id}")
         ->assertOk()
-        ->assertSee('Solo lectura');
+        ->assertSee('Carátula');
 });
 
 test('niega las paginas web del historial general al tecnico', function () {

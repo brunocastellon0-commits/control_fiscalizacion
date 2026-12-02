@@ -985,6 +985,7 @@
                             formData.append(`requisitos[${index}][requisito_id]`, r.id);
                             formData.append(`requisitos[${index}][cumple]`, r._cumplido ? '1' : '0');
                         });
+                        formData.append('detalle_observacion', this.detalleObservacion || '');
 
                         formData.append('detalle_observacion', this.detalleObservacion || '');
 

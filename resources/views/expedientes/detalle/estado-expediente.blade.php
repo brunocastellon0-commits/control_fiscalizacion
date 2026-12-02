@@ -5,11 +5,20 @@
     </div>
     <div class="p-4 space-y-4 bg-verde-institucional/[0.06]">
         <div class="flex items-start gap-3 rounded-lg border border-verde-institucional/25 bg-white p-3">
-            <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-verde-institucional/15 text-verde-profundo">
-                <i class="fa-solid fa-circle-check"></i>
+            <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                :class="colorEstadoAdmisibilidad() === 'observacion'
+                    ? 'bg-amber-100 text-amber-800'
+                    : (colorEstadoAdmisibilidad() === 'rechazo'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-verde-institucional/15 text-verde-profundo')">
+                <i class="fa-solid" :class="colorEstadoAdmisibilidad() === 'rechazo' ? 'fa-circle-xmark' : 'fa-circle-check'"></i>
             </span>
             <div class="min-w-0">
-                <p class="text-sm font-bold text-grafito" x-text="estadoPrincipal()"></p>
+                <p class="text-sm font-bold"
+                    :class="colorEstadoAdmisibilidad() === 'observacion'
+                        ? 'text-amber-800'
+                        : (colorEstadoAdmisibilidad() === 'rechazo' ? 'text-red-700' : 'text-grafito')"
+                    x-text="estadoPrincipal()"></p>
                 <p class="text-[11px] text-gris mt-0.5">
                     Sub estado:
                     <span class="font-medium text-grafito" x-text="subestado()"></span>

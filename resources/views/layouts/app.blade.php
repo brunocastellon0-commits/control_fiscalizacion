@@ -202,16 +202,21 @@
 
                 <!-- Barra superior -->
                 <header
-                    class="sticky top-0 z-30 h-[72px] shrink-0 bg-white border-b border-black/5 flex items-center gap-2 sm:gap-3 px-4 sm:px-6">
+                    class="sticky top-0 z-30 min-h-[72px] shrink-0 bg-white border-b border-black/5 flex items-center gap-2 sm:gap-3 px-4 sm:px-6 py-3">
                     <button @click="toggleSidebar" :aria-expanded="sidebarOpen ? 'true' : 'false'"
                         aria-controls="sidebar-principal" aria-label="Mostrar u ocultar menú lateral"
                         class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#E7F0E7] text-verde-profundo hover:bg-[#DCEBDD] transition focus:outline-none focus:ring-2 focus:ring-verde-institucional/40 shrink-0">
                         <i class="fa-solid fa-bars text-base"></i>
                     </button>
 
-                    <h1 class="text-base sm:text-lg font-bold text-verde-profundo truncate min-w-0">
-                        @yield('titulo', 'Panel')
-                    </h1>
+                    <div class="min-w-0">
+                        <h1 class="text-base sm:text-lg font-bold text-verde-profundo truncate">
+                            @yield('titulo', 'Panel')
+                        </h1>
+                        @hasSection('subtitulo')
+                            <p class="text-xs sm:text-sm text-gris truncate">@yield('subtitulo')</p>
+                        @endif
+                    </div>
 
                     <div class="flex-1 min-w-0"></div>
 
