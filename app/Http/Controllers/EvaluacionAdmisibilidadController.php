@@ -64,6 +64,7 @@ class EvaluacionAdmisibilidadController extends Controller
             requisitos: $request->validated('requisitos'),
             ipOrigen: $request->ip(),
             documentos: $request->validated('documentos') ?? [],
+            detalleObservacion: $request->validated('detalle_observacion'),
         );
 
         return response()->json([

@@ -37,6 +37,10 @@ class StoreEvaluacionAdmisibilidadRequest extends FormRequest
                 AdjuntoService::FINALIDAD_IMPUGNACION,
             ])],
             'documentos.*.archivo' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+            // Procedimiento de observación: texto libre que detalla lo observado.
+            // Se exige solo cuando el resultado es ACT_OBSERVACION (validado en
+            // EvaluacionAdmisibilidadService, único dueño de esa regla).
+            'detalle_observacion' => ['nullable', 'string', 'min:10', 'max:5000'],
         ];
     }
 
@@ -77,8 +81,16 @@ class StoreEvaluacionAdmisibilidadRequest extends FormRequest
             ];
         }
 
+        $tieneDocumentos = $this->has('documentos');
+
         return [
-            function ($validator) use ($expediente) {
+            function ($validator) use ($expediente, $tieneDocumentos) {
+                // El flujo de observación con detalle libre carga el PDF después,
+                // durante la subsanación; aquí solo se validan los PDF enviados.
+                if (! $tieneDocumentos) {
+                    return;
+                }
+
                 $cumplidos = collect($this->input('requisitos'))
                     ->mapWithKeys(fn ($item) => [(int) $item['requisito_id'] => (bool) $item['cumple']]);
 

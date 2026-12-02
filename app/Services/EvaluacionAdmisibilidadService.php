@@ -45,6 +45,8 @@ class EvaluacionAdmisibilidadService
      *
      * @param  array<int, array{requisito_id: int, cumple: bool}>  $requisitos
      * @param  array<int, array{requisito_id: int, finalidad: string, archivo: UploadedFile}>  $documentos
+     * @param  string|null  $detalleObservacion  Texto libre que detalla la observación; obligatorio cuando el
+     *                                           resultado es ACT_OBSERVACION y se guarda en `contenido` del actuado.
      * @return array{actuado: Actuado, evaluaciones: Collection, resumen: array}
      */
     public function evaluar(
@@ -53,8 +55,12 @@ class EvaluacionAdmisibilidadService
         array $requisitos,
         ?string $ipOrigen = null,
         array $documentos = [],
+        ?string $detalleObservacion = null,
     ): array {
-        return DB::transaction(function () use ($expediente, $operador, $requisitos, $ipOrigen, $documentos) {
+        return DB::transaction(function () use ($expediente, $operador, $requisitos, $ipOrigen, $documentos, $detalleObservacion) {
+            // D-6g (AUD-0033): bloqueo pesimista del expediente antes de
+            // validar EN_EVALUACION, para que dos evaluaciones concurrentes
+            // no puedan pasar ambas la validación sobre el mismo estado.
             $expediente = Expediente::query()->lockForUpdate()->findOrFail($expediente->id);
 
             $this->verificarEstadoEnEvaluacion($expediente);
@@ -77,12 +83,29 @@ class EvaluacionAdmisibilidadService
             // cerraría también el plazo de 1 día que ACT_RECHAZO acaba de abrir.
             $this->desactivarRelojesSiRechazo($catalogoCodigo, $expediente);
 
+            // Procedimiento de observación: la descripción detallada es
+            // obligatoria solo cuando el resultado es observación (RN-03).
+            if (
+                $catalogoCodigo === static::CODIGO_ACT_OBSERVACION
+                && blank($detalleObservacion)
+                && empty($documentos)
+            ) {
+                throw ValidationException::withMessages([
+                    'detalle_observacion' => 'Debe indicar el detalle de la observación.',
+                ]);
+            }
+
             $actuado = $this->actuadoService->registerActuado(
                 expediente: $expediente,
                 catalogoActuado: $catalogoActuado,
                 emisor: $operador,
                 descripcion: $this->resolverDescripcion($catalogoCodigo, $faltantes),
-                metadatos: ['tipo' => 'EVALUACION_ADMISIBILIDAD'],
+                metadatos: array_merge(
+                    ['tipo' => 'EVALUACION_ADMISIBILIDAD'],
+                    $catalogoCodigo === static::CODIGO_ACT_OBSERVACION
+                        ? ['detalle_observacion' => $detalleObservacion]
+                        : [],
+                ),
                 ipOrigen: $ipOrigen,
             );
 
@@ -136,6 +159,9 @@ class EvaluacionAdmisibilidadService
 
             $catalogoActuado = CatalogoActuado::where('codigo', static::CODIGO_ACT_ACEPTACION_SUBSANACION)->firstOrFail();
 
+            $documentos = array_values($documentos);
+            $primerDocumento = $documentos[0] ?? null;
+
             $actuado = $this->actuadoService->registerActuado(
                 expediente: $expediente,
                 catalogoActuado: $catalogoActuado,
@@ -146,12 +172,22 @@ class EvaluacionAdmisibilidadService
                     'requisitos' => collect($documentos)->pluck('requisito_id')->map(fn ($id) => (int) $id)->values()->all(),
                 ],
                 ipOrigen: $ipOrigen,
+                adjunto: $primerDocumento['archivo'] ?? null,
             );
+
+            // El primer PDF ya quedó registrado por registerActuado; se le añade
+            // la finalidad y el requisito para uniformar la trazabilidad.
+            if ($primerDocumento !== null) {
+                $actuado->adjuntos()->latest('id')->first()?->update([
+                    'requisito_id' => (int) $primerDocumento['requisito_id'],
+                    'finalidad' => AdjuntoService::FINALIDAD_SUBSANACION,
+                ]);
+            }
 
             $this->guardarDocumentosEvaluacion(
                 actuado: $actuado,
                 operador: $operador,
-                documentos: collect($documentos)
+                documentos: collect(array_slice($documentos, 1))
                     ->map(fn ($item) => [
                         'requisito_id' => (int) $item['requisito_id'],
                         'archivo' => $item['archivo'],
