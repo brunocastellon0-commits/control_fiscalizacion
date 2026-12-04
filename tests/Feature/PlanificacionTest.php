@@ -407,9 +407,9 @@ it('el Visto Bueno sobre MPA abre EJECUCION con la fecha límite dinámica exact
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/planificacion/visto-bueno", [
-        'descripcion' => 'Se aprueba el MPA; el reloj corre hasta la fecha límite propuesta.',
-    ])->assertCreated()
+    $this->post("/api/expedientes/{$expediente->id}/planificacion/visto-bueno", [
+        'adjunto' => UploadedFile::fake()->create('visto-bueno.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertCreated()
         ->assertJsonPath('data.estado_nuevo.codigo', 'EN_EJECUCION');
 
     $expediente->refresh();
@@ -518,9 +518,9 @@ it('la Encargada devuelve el MPA de AC054 y la bandeja vuelve al Auditor Jurídi
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/planificacion/devolver", [
-        'justificacion' => 'El MPA no cubre las pruebas de control interno exigidas (test).',
-    ])->assertCreated()
+    $this->post("/api/expedientes/{$expediente->id}/planificacion/devolver", [
+        'adjunto' => UploadedFile::fake()->create('devolucion.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertCreated()
         ->assertJsonPath('data.tipo_actuado.codigo', PlanificacionService::CODIGO_ACT_DEVOLUCION)
         ->assertJsonPath('data.estado_nuevo.codigo', 'EN_PLANIFICACION');
 

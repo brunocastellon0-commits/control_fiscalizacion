@@ -137,7 +137,7 @@ function incmpSolicitar(Expediente $expediente, array $payload = [])
 
 function incmpVistoBueno(Expediente $expediente, array $payload = [])
 {
-    return test()->postJson("/api/expedientes/{$expediente->id}/incompetencia/visto-bueno", array_merge([
+    return test()->postConAdjunto("/api/expedientes/{$expediente->id}/incompetencia/visto-bueno", array_merge([
         'aprobado' => true,
     ], $payload));
 }
@@ -261,7 +261,7 @@ it('CTR-05 tras la incompetencia restaura el estado original pre-solicitud, rean
     $diasRestantes = $calculadora->businessDaysBetween($plazo->fecha_pausa, $plazo->fecha_limite);
     $fechaLimiteEsperada = $calculadora->calculateDueDate(now(), $diasRestantes);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/registrar-recepcion", [
+    $this->postConAdjunto("/api/expedientes/{$expediente->id}/registrar-recepcion", [
         'unidad_origen_id' => $semilla['unidadDestino']->id,
         'motivo' => 'Devolución desde la unidad externa por falta de competencia (CTR-05).',
     ])
@@ -354,7 +354,7 @@ it('CTR-04 responde 422 mientras la solicitud de incompetencia siga abierta y vu
     incmpSolicitar($expediente)->assertOk();
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
-    $this->postJson("/api/expedientes/{$expediente->id}/remitir-unidad", [
+    $this->postConAdjunto("/api/expedientes/{$expediente->id}/remitir-unidad", [
         'unidad_id' => $semilla['unidadDestino']->id,
         'motivo' => 'Remisión directa mientras la solicitud de incompetencia aguarda visto bueno.',
     ])
@@ -368,7 +368,7 @@ it('CTR-04 responde 422 mientras la solicitud de incompetencia siga abierta y vu
 
     incmpVistoBueno($expediente, ['aprobado' => false])->assertOk();
 
-    $this->postJson("/api/expedientes/{$expediente->id}/remitir-unidad", [
+    $this->postConAdjunto("/api/expedientes/{$expediente->id}/remitir-unidad", [
         'unidad_id' => $semilla['unidadDestino']->id,
         'motivo' => 'Remisión directa tras resolverse la solicitud de incompetencia por rechazo.',
     ])->assertCreated();
@@ -409,7 +409,7 @@ it('CTR-10 devuelve 403 según rol y estado: solicitar es del operador asignado 
     expect($expediente->refresh()->estado_actual_id)->toBe($semilla['evaluacion']->id);
 });
 
-it('CTR-10 no admite re-solicitar con una solicitud abierta, el VB exige solicitud y valida unidades/motivo/observaciones (422)', function () {
+it('CTR-10 no admite re-solicitar con una solicitud abierta y el VB exige PDF adjunto (422)', function () {
     $semilla = incmpSemilla($this);
     $expediente = incmpCrearExpediente($semilla['evaluacion']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
     incmpAsignar($expediente, $semilla['tecnico']);
@@ -420,16 +420,22 @@ it('CTR-10 no admite re-solicitar con una solicitud abierta, el VB exige solicit
         ->assertJsonValidationErrors('unidad_destino_id');
     incmpSolicitar($expediente, ['unidad_destino_id' => $semilla['unidadInactiva']->id])->assertUnprocessable()
         ->assertJsonValidationErrors('unidad_destino_id');
-    incmpSolicitar($expediente, ['motivo' => 'corto'])->assertUnprocessable()
-        ->assertJsonValidationErrors('motivo');
+
+    $this->postJson("/api/expedientes/{$expediente->id}/incompetencia/solicitar", [
+        'unidad_destino_id' => $semilla['unidadDestino']->id,
+        'motivo' => 'Solicitud sin documento de respaldo PDF (test).',
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors('adjunto');
 
     incmpSolicitar($expediente)->assertOk();
     incmpSolicitar($expediente)->assertUnprocessable()
         ->assertJsonValidationErrors('expediente');
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
-    incmpVistoBueno($expediente, ['aprobado' => true, 'observaciones' => 'corto'])->assertUnprocessable()
-        ->assertJsonValidationErrors('observaciones');
+    $this->postJson("/api/expedientes/{$expediente->id}/incompetencia/visto-bueno", [
+        'aprobado' => true,
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors('adjunto');
 
     // Visto bueno sin ninguna solicitud abierta: 422 de negocio.
     $expedienteSinSolicitud = incmpCrearExpediente($semilla['evaluacion']->id, $semilla['ac022']->id, $semilla['tecnico']->id);

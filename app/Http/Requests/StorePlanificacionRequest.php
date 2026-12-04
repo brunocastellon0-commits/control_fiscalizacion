@@ -32,7 +32,7 @@ class StorePlanificacionRequest extends FormRequest
         $esMpa = $expediente?->reglamento?->codigo !== PlanificacionService::REGLAMENTO_AC022;
 
         return [
-            'descripcion' => ['required', 'string', 'min:10', 'max:10000'],
+            'descripcion' => ['nullable', 'string', 'max:10000'],
             'fecha_limite_propuesta' => [
                 Rule::requiredIf($esMpa),
                 'nullable',

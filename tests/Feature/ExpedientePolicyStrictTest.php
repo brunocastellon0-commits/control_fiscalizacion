@@ -10,6 +10,7 @@ use App\Models\Rol;
 use App\Models\Usuario;
 use App\Services\EnmiendaService;
 use App\Services\TransferenciaUnidadService;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 function b23SemillaStrict(): array
@@ -139,6 +140,7 @@ it('bloquea la emision de actuados de la Encargada sobre una causa remitida', fu
 });
 
 it('control positivo: el mismo operador emite el actuado cuando la causa no esta remitida', function () {
+    Storage::fake('local');
     [
         'operador' => $operador,
         'evaluacion' => $evaluacion,
@@ -150,7 +152,7 @@ it('control positivo: el mismo operador emite el actuado cuando la causa no esta
 
     Sanctum::actingAs($operador, ['*']);
 
-    $this->postJson('/api/expedientes/'.$expediente->id.'/actuados', [
+    $this->postConAdjunto('/api/expedientes/'.$expediente->id.'/actuados', [
         'catalogo_actuado_id' => $catalogoObservacion->id,
         'descripcion' => 'Observacion valida sobre causa en evaluacion.',
     ])->assertStatus(201);

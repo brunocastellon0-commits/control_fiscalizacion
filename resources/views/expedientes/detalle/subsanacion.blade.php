@@ -69,15 +69,6 @@
                 <p class="text-[11px] text-gris mt-0.5">Deja constancia de los PDF entregados por el interesado. El expediente permanece en EN_SUBSANACION.</p>
             </div>
 
-            <div>
-                <label for="subs-presentar-descripcion" class="block text-xs font-semibold text-grafito uppercase mb-1">
-                    Descripción (opcional)
-                </label>
-                <textarea id="subs-presentar-descripcion" x-model="formSubsanacion.descripcion" rows="2" maxlength="5000"
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 text-grafito focus:border-verde-institucional focus:ring-verde-institucional focus:outline-none"
-                    placeholder="Detalle lo presentado por el interesado."></textarea>
-            </div>
-
             <div class="flex justify-end">
                 <button type="submit"
                     :disabled="submittingSubsanacion || !hayArchivosSubsanacion()"
@@ -96,18 +87,9 @@
                     <p class="text-[11px] text-gris mt-0.5">Cierra el reloj de subsanación y pasa el expediente a EN_PLANIFICACION.</p>
                 </div>
 
-                <div>
-                    <label for="subs-aceptar-descripcion" class="block text-xs font-semibold text-grafito uppercase mb-1">
-                        Descripción de la aceptación
-                    </label>
-                    <textarea id="subs-aceptar-descripcion" x-model="formSubsanacion.aceptarDescripcion" rows="2" maxlength="5000"
-                        class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 text-grafito focus:border-verde-institucional focus:ring-verde-institucional focus:outline-none"
-                        placeholder="Describa la subsanación presentada y su verificación."></textarea>
-                </div>
-
                 <div class="flex justify-end">
                     <button type="submit"
-                        :disabled="submittingSubsanacion || !hayArchivosSubsanacion() || !(formSubsanacion.aceptarDescripcion || '').trim()"
+                        :disabled="submittingSubsanacion || !hayArchivosSubsanacion()"
                         class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:bg-verde-institucional transition disabled:opacity-50 disabled:cursor-not-allowed">
                         <i class="fa-solid" :class="submittingSubsanacion ? 'fa-spinner fa-spin' : 'fa-check'"></i>
                         <span x-text="submittingSubsanacion ? 'Procesando...' : 'Aceptar subsanación'"></span>
@@ -121,18 +103,9 @@
                     <p class="text-[11px] text-gris mt-0.5">Pasa el expediente a RECHAZADO y abre 1 día hábil para remitir la impugnación.</p>
                 </div>
 
-                <div>
-                    <label for="subs-rechazar-motivo" class="block text-xs font-semibold text-grafito uppercase mb-1">
-                        Motivo del rechazo <span class="normal-case font-normal">(mín. 10 caracteres)</span>
-                    </label>
-                    <textarea id="subs-rechazar-motivo" x-model="motivoRechazoSubsanacion" rows="2" maxlength="5000"
-                        class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 text-grafito focus:border-verde-institucional focus:ring-verde-institucional focus:outline-none"
-                        placeholder="Fundamente el rechazo de la subsanación presentada."></textarea>
-                </div>
-
                 <div class="flex justify-end">
                     <button type="submit"
-                        :disabled="submittingSubsanacion || !hayArchivosSubsanacion() || (motivoRechazoSubsanacion || '').trim().length < 10"
+                        :disabled="submittingSubsanacion || !hayArchivosSubsanacion()"
                         class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-red-300 bg-red-50 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed">
                         <i class="fa-solid" :class="submittingSubsanacion ? 'fa-spinner fa-spin' : 'fa-xmark'"></i>
                         <span x-text="submittingSubsanacion ? 'Procesando...' : 'Rechazar subsanación'"></span>

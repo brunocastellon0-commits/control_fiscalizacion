@@ -140,11 +140,11 @@ function unidadAbrirPlazo(Expediente $expediente): Plazo
 
 function unidadRemitir(array $semilla, Expediente $expediente, ?int $unidadId = null, ?string $motivo = null, ?UploadedFile $adjunto = null)
 {
-    return test()->postJson("/api/expedientes/{$expediente->id}/remitir-unidad", [
+    return test()->post("/api/expedientes/{$expediente->id}/remitir-unidad", [
         'unidad_id' => $unidadId ?? $semilla['unidadDestino']->id,
         'motivo' => $motivo ?? 'Remisión física a la unidad externa para trámite competente (RF-05).',
-        'adjunto' => $adjunto,
-    ]);
+        'adjunto' => $adjunto ?? UploadedFile::fake()->create('remision.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json']);
 }
 
 it('CTR-04 remite la causa: guarda estado_previo_id, congela relojes y la saca de la bandeja del operador', function () {
@@ -228,10 +228,10 @@ it('CTR-05 restaura el estado exacto, reanuda los relojes sin pérdida de días 
     $diasRestantes = $calculadora->businessDaysBetween($plazo->fecha_pausa, $plazo->fecha_limite);
     $fechaLimiteEsperada = $calculadora->calculateDueDate(now(), $diasRestantes);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/registrar-recepcion", [
+    $this->post("/api/expedientes/{$expediente->id}/registrar-recepcion", [
         'unidad_origen_id' => $semilla['unidadDestino']->id,
-        'motivo' => 'Recepción física desde la unidad externa con el trámite cumplido (RF-05).',
-    ])
+        'adjunto' => UploadedFile::fake()->create('recepcion.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])
         ->assertOk()
         ->assertJsonPath('estado', 'EN_EVALUACION');
 
@@ -283,10 +283,10 @@ it('la recepción restaura la fase previa exacta de la remisión abierta sin asu
     Sanctum::actingAs($semilla['encargada'], ['*']);
     unidadRemitir($semilla, $expediente)->assertCreated();
 
-    $this->postJson("/api/expedientes/{$expediente->id}/registrar-recepcion", [
+    $this->post("/api/expedientes/{$expediente->id}/registrar-recepcion", [
         'unidad_origen_id' => $semilla['unidadDestino']->id,
-        'motivo' => 'Devolución desde la unidad externa sin observaciones (RF-05).',
-    ])
+        'adjunto' => UploadedFile::fake()->create('recepcion.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])
         ->assertOk()
         ->assertJsonPath('estado', 'EN_PLANIFICACION');
 
@@ -325,10 +325,10 @@ it('no permite remitir una causa ya remitida (política remitirUnidad) ni recibi
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
     // Recibir sin que la causa esté remitida: política registrarRecepcion -> 403.
-    $this->postJson("/api/expedientes/{$expediente->id}/registrar-recepcion", [
+    $this->post("/api/expedientes/{$expediente->id}/registrar-recepcion", [
         'unidad_origen_id' => $semilla['unidadDestino']->id,
-        'motivo' => 'Recepción indebida sin remisión previa (RF-05).',
-    ])->assertForbidden();
+        'adjunto' => UploadedFile::fake()->create('recepcion.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertForbidden();
 
     unidadRemitir($semilla, $expediente)->assertCreated();
 
@@ -352,24 +352,26 @@ it('valida unidad inexistente/inactiva, motivo corto y bloquea la recepción cru
         ->assertJsonValidationErrors('unidad_id');
     unidadRemitir($semilla, $expediente, unidadId: $semilla['unidadInactiva']->id)->assertUnprocessable()
         ->assertJsonValidationErrors('unidad_id');
-    unidadRemitir($semilla, $expediente, motivo: 'motivo corto')->assertUnprocessable()
-        ->assertJsonValidationErrors('motivo');
+    $this->postJson("/api/expedientes/{$expediente->id}/remitir-unidad", [
+        'unidad_id' => $semilla['unidadDestino']->id,
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors('adjunto');
 
     unidadRemitir($semilla, $expediente)->assertCreated();
 
     // Recepción cruzada: otra unidad distinta de la remisión abierta -> 422.
-    $this->postJson("/api/expedientes/{$expediente->id}/registrar-recepcion", [
+    $this->post("/api/expedientes/{$expediente->id}/registrar-recepcion", [
         'unidad_origen_id' => $semilla['unidadOtra']->id,
-        'motivo' => 'Recepción cruzada con una unidad distinta a la remitida (RF-05).',
-    ])->assertUnprocessable()->assertJsonValidationErrors('unidad_origen_id');
+        'adjunto' => UploadedFile::fake()->create('recepcion.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('unidad_origen_id');
 
     expect($expediente->refresh()->estado_actual_id)->toBe($semilla['remitidoUnidad']->id);
 
     // Con la unidad correcta la recepción procede.
-    $this->postJson("/api/expedientes/{$expediente->id}/registrar-recepcion", [
+    $this->post("/api/expedientes/{$expediente->id}/registrar-recepcion", [
         'unidad_origen_id' => $semilla['unidadDestino']->id,
-        'motivo' => 'Recepción conforme con la unidad destino de la remisión (RF-05).',
-    ])->assertOk()->assertJsonPath('estado', 'EN_EVALUACION');
+        'adjunto' => UploadedFile::fake()->create('recepcion.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('estado', 'EN_EVALUACION');
 });
 
 it('el catálogo habilita el par Remisión/Recepción exclusivamente para el rol Encargada', function () {

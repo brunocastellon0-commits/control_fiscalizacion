@@ -3,7 +3,7 @@
 @section('titulo', 'Bandeja de entrada')
 
 @section('contenido')
-    <div class="p-6" x-data="bandejaOperador()" x-init="cargar(1)">
+    <div class="p-6" x-data="bandejaOperador()" x-init="init()">
         <div class="flex flex-col gap-4 mb-5">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
@@ -123,6 +123,10 @@
 
                             <h2 class="text-sm text-grafito line-clamp-2" x-text="exp.resumen_hechos || 'Sin resumen de hechos'"></h2>
 
+                            <p x-show="exp.recepcionado === false" class="mt-1 text-[11px] text-amber-700">
+                                <i class="fa-solid fa-circle-info mr-1"></i> Al abrirlo se marcará como recepcionado.
+                            </p>
+
                             <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-gris">
                                 <div class="flex items-center gap-1.5">
                                     <i class="fa-solid fa-gavel w-3.5 text-center text-verde-institucional"></i>
@@ -190,6 +194,18 @@
                     busqueda: '',
                     estado: '',
                     orden: 'antiguo',
+                },
+
+                init() {
+                    // Al volver con el botón "atrás", el navegador puede restaurar
+                    // la página desde bfcache sin reejecutar x-init; se refresca
+                    // la bandeja para reflejar la recepción recién registrada.
+                    window.addEventListener('pageshow', (event) => {
+                        if (event.persisted) {
+                            this.cargar(this.meta.current_page || 1);
+                        }
+                    });
+                    this.cargar(1);
                 },
 
                 async cargar(pagina = 1) {

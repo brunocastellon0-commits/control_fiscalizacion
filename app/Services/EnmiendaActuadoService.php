@@ -6,6 +6,7 @@ use App\Models\Actuado;
 use App\Models\CatalogoActuado;
 use App\Models\Expediente;
 use App\Models\Usuario;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -21,6 +22,10 @@ use Illuminate\Validation\ValidationException;
  */
 class EnmiendaActuadoService
 {
+    public function __construct(
+        protected AdjuntoService $adjuntoService,
+    ) {}
+
     /**
      * @param  string  $descripcion  Descripción corregida del actuado original.
      * @param  string  $motivo  Motivo de la enmienda (obligatorio, min 10).
@@ -38,6 +43,7 @@ class EnmiendaActuadoService
         string $motivo,
         ?string $ipOrigen = null,
         ?array $requisitos = null,
+        ?UploadedFile $adjunto = null,
     ): Actuado {
         return DB::transaction(function () use (
             $expediente,
@@ -47,6 +53,7 @@ class EnmiendaActuadoService
             $motivo,
             $ipOrigen,
             $requisitos,
+            $adjunto,
         ): Actuado {
             // Lock del expediente (patrón EnmiendaService): serializa las
             // enmiendas concurrentes del mismo caso para que la verificación
@@ -109,6 +116,10 @@ class EnmiendaActuadoService
 
             // El trigger BEFORE INSERT resuelve hash_anterior/hash_actuado.
             $enmienda->refresh();
+
+            if ($adjunto !== null) {
+                $this->adjuntoService->guardarParaActuado($enmienda, $adjunto, $emisor);
+            }
 
             return $enmienda;
         }, 3);

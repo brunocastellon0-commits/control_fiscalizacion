@@ -1,4 +1,4 @@
-<div class="bg-white rounded-xl border border-gris-claro shadow-sm p-4 space-y-3">
+<div class="bg-white rounded-xl border border-gris-claro shadow-sm p-4 space-y-3" x-show="pasoActivo !== 'ejecucion' || esEncargada()" x-cloak>
     <div class="flex flex-wrap items-center gap-2">
         <template x-if="pasoSiguiente()">
             <span class="relative inline-flex group">

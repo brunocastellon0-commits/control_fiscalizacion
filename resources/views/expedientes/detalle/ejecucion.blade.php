@@ -10,22 +10,95 @@
                         : 'bg-gris-claro border-gris-claro text-gris')"
                 x-text="etiquetaPaso('ejecucion')"></span>
         </div>
-        <div class="p-4 space-y-3">
+        <div class="p-4 space-y-4" x-data="{ accionHover: null }">
             <p class="text-xs text-gris">
-                Registre las diligencias de la investigación con «Emitir actuado». El plazo de ejecución corre desde que la Encargada aprueba el cronograma o MPA.
+                Acciones disponibles para el registro de diligencias y gestión de la investigación. El plazo de ejecución corre desde que la Encargada aprueba el cronograma o MPA.
             </p>
             <template x-if="estadoCodigo() === 'PENDIENTE_APROBACION_AMPLIACION'">
                 <p class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                     <i class="fa-solid fa-hourglass-half mr-1"></i> Solicitud de ampliación enviada. En espera de aprobación de la Encargada.
                 </p>
             </template>
-            <template x-if="pasoEditable() && !esEncargada()">
-                <div class="border-t border-gris-claro pt-4">
-                    <button type="button" @click="abrirModalActuado()"
-                        title="Registra una diligencia de la investigación como actuado inmutable"
-                        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:bg-verde-institucional">
-                        <i class="fa-solid fa-file-circle-plus"></i> Registrar diligencia
-                    </button>
+
+            <template x-if="!esEncargada()">
+                <div class="space-y-3 border-t border-gris-claro pt-4">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <template x-if="catalogoCargado && catalogoActuados.length > 0">
+                            <button type="button" @click="abrirModalActuado()"
+                                :disabled="!pasoEditable()"
+                                @mouseenter="accionHover = 'actuado'" @mouseleave="accionHover = null"
+                                @focus="accionHover = 'actuado'" @blur="accionHover = null"
+                                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-verde-profundo text-white text-xs font-semibold hover:bg-verde-institucional transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                                <i class="fa-solid fa-file-circle-plus"></i> Emitir actuado
+                            </button>
+                        </template>
+
+                        <button type="button" @click="abrirModalIncompetencia()"
+                            :disabled="!puedeSolicitarIncompetencia()"
+                            @mouseenter="accionHover = 'incompetencia'" @mouseleave="accionHover = null"
+                            @focus="accionHover = 'incompetencia'" @blur="accionHover = null"
+                            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-gris-claro bg-white text-grafito text-xs font-semibold hover:bg-gris-claro/40 transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i class="fa-solid fa-share-from-square text-azul-petroleo"></i> Derivación a Transparencia
+                        </button>
+
+                        <template x-if="fasePendiente() && !estadoFinal()">
+                            <button type="button" @click="pasarDeFase()"
+                                :disabled="submittingPasarFase"
+                                @mouseenter="accionHover = 'fase'" @mouseleave="accionHover = null"
+                                @focus="accionHover = 'fase'" @blur="accionHover = null"
+                                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                                <i class="fa-solid" :class="submittingPasarFase ? 'fa-spinner fa-spin' : 'fa-forward-step'"></i>
+                                <span x-text="submittingPasarFase ? 'Pasando de fase...' : `Pasar de fase (${fasePendiente().estado_nuevo.nombre})`"></span>
+                            </button>
+                        </template>
+
+                        <template x-if="pasoSiguiente()">
+                            <button type="button" @click="irASiguientePaso()"
+                                :disabled="!puedeAvanzarPaso()"
+                                @mouseenter="accionHover = 'siguiente'" @mouseleave="accionHover = null"
+                                @focus="accionHover = 'siguiente'" @blur="accionHover = null"
+                                class="ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-xs font-semibold hover:bg-verde-institucional transition shadow-sm disabled:cursor-not-allowed disabled:opacity-50">
+                                <span x-text="etiquetaSiguientePaso()"></span>
+                                <i class="fa-solid" :class="puedeAvanzarPaso() ? 'fa-arrow-right' : 'fa-lock'"></i>
+                            </button>
+                        </template>
+                    </div>
+
+                    <div class="rounded-xl border-2 px-4 py-3.5 transition-all duration-200 flex items-start gap-3"
+                        :class="{
+                            'border-gris-claro bg-gris-claro/30 text-gris': !accionHover,
+                            'border-verde-institucional/40 bg-verde-institucional/10 text-grafito': accionHover === 'actuado' || accionHover === 'siguiente',
+                            'border-azul-petroleo/40 bg-azul-petroleo/10 text-grafito': accionHover === 'incompetencia',
+                            'border-amber-400/60 bg-amber-50 text-grafito': accionHover === 'fase'
+                        }">
+                        <i class="fa-solid mt-0.5 text-base"
+                            :class="{
+                                'fa-circle-info text-verde-institucional': !accionHover || accionHover === 'actuado' || accionHover === 'siguiente',
+                                'fa-share-from-square text-azul-petroleo': accionHover === 'incompetencia',
+                                'fa-forward-step text-amber-600': accionHover === 'fase'
+                            }"></i>
+                        <div class="text-sm leading-relaxed">
+                            <template x-if="!accionHover">
+                                <p><span class="font-bold text-grafito">Panel de acciones guiado:</span> Pase el cursor sobre cualquier botón superior para ver una breve explicación de lo que realiza antes de ejecutarlo.</p>
+                            </template>
+                            <template x-if="accionHover === 'actuado'">
+                                <p><span class="font-bold text-verde-profundo">Emitir actuado:</span> Registra una diligencia o actuado formal de la investigación con respaldo PDF inmutable. No edita ni borra el historial.</p>
+                            </template>
+                            <template x-if="accionHover === 'incompetencia'">
+                                <p><span class="font-bold text-azul-petroleo">Derivación a Transparencia:</span> Solicita derivar el expediente a la Unidad de Transparencia (Ley N° 974). Congela los plazos y pide visto bueno de la Encargada.</p>
+                            </template>
+                            <template x-if="accionHover === 'fase'">
+                                <p><span class="font-bold text-amber-800">Pasar de fase:</span> Aplica la transición de fase pendiente registrada en el último actuado del expediente.</p>
+                            </template>
+                            <template x-if="accionHover === 'siguiente'">
+                                <p>
+                                    <span class="font-bold text-verde-profundo" x-text="etiquetaSiguientePaso() + ':'"></span>
+                                    <span x-show="puedeAvanzarPaso()">Avanza al siguiente paso del trámite una vez concluidas las diligencias de esta etapa.</span>
+                                    <span x-show="!puedeAvanzarPaso()">Complete y guarde el trabajo de esta etapa para habilitar el avance.</span>
+                                </p>
+                            </template>
+                        </div>
+                    </div>
                 </div>
             </template>
         </div>
@@ -51,9 +124,6 @@
             <form @submit.prevent="submitDescargos('comunicar')" x-show="!esEncargada() && pasoEditable() && !tieneActuado('ACT_COMUNICACION_HALLAZGOS')"
                 x-cloak class="space-y-3 border-t border-gris-claro pt-3">
                 <p class="text-sm font-semibold text-grafito">Comunicar hallazgos</p>
-                <textarea x-model="formDescargos.comunicar.descripcion" rows="2" minlength="5" required
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 focus:border-verde-institucional focus:ring-verde-institucional"
-                    placeholder="Detalle de los hallazgos comunicados"></textarea>
                 <input type="file" accept=".pdf,application/pdf" @change="archivoComunicacion = $event.target.files[0] || null" required
                     class="w-full text-xs text-gris">
                 <div class="flex justify-end">
@@ -68,9 +138,6 @@
             <form @submit.prevent="submitDescargos('recibir')" x-show="!esEncargada() && pasoEditable() && tieneActuado('ACT_COMUNICACION_HALLAZGOS') && !tieneActuado('ACT_RECEPCION_DESCARGOS')"
                 x-cloak class="space-y-3 border-t border-gris-claro pt-3">
                 <p class="text-sm font-semibold text-grafito">Registrar recepción de descargos</p>
-                <textarea x-model="formDescargos.recibir.descripcion" rows="2" minlength="5" required
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 focus:border-verde-institucional focus:ring-verde-institucional"
-                    placeholder="Detalle de los descargos presentados"></textarea>
                 <input type="file" accept=".pdf,application/pdf" @change="archivoRecepcion = $event.target.files[0] || null" required
                     class="w-full text-xs text-gris">
                 <div class="flex justify-end">

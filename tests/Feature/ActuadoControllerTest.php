@@ -49,6 +49,7 @@ function paso7SemillaActuadoController(): array
 }
 
 it('permite a un operador con asignacion activa emitir un actuado de su rol', function () {
+    Storage::fake('local');
     [
         'operador' => $operador,
         'evaluacion' => $evaluacion,
@@ -60,9 +61,10 @@ it('permite a un operador con asignacion activa emitir un actuado de su rol', fu
 
     Sanctum::actingAs($operador, ['*']);
 
-    $response = $this->postJson('/api/expedientes/'.$expediente->id.'/actuados', [
+    $response = $this->post('/api/expedientes/'.$expediente->id.'/actuados', [
         'catalogo_actuado_id' => $catalogoObservacion->id,
         'descripcion' => 'Observacion de requisitos al expediente.',
+        'adjunto' => adjuntoPdf(),
     ]);
 
     $response->assertStatus(201)

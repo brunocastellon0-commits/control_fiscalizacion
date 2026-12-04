@@ -217,10 +217,10 @@ describe('StoreActuadoRequest (emisión de actuados, ExpedientePolicy)', functio
         paso4AsignarBandeja($expediente->id, $actuado, $this->semilla['tecnico'], $this->semilla['rolTecnico'], $estado->id);
 
         $this->actingAs($this->semilla['tecnico'])
-            ->postJson("/_test/expedientes/{$expediente->id}/actuados", [
+            ->post("/_test/expedientes/{$expediente->id}/actuados", [
                 'catalogo_actuado_id' => $actuado->id,
-                'descripcion' => 'Descripción del actuado válida.',
-            ])
+                'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
+            ], ['Accept' => 'application/json'])
             ->assertOk()
             ->assertJson(['ok' => true]);
     });
@@ -229,10 +229,10 @@ describe('StoreActuadoRequest (emisión de actuados, ExpedientePolicy)', functio
         [$expediente, $actuado, $estado] = paso4SemillaExpedienteYActuado($this->semilla['encargada'], $this->semilla['rolEncargada']);
 
         $this->actingAs($this->semilla['encargada'])
-            ->postJson("/_test/expedientes/{$expediente->id}/actuados", [
+            ->post("/_test/expedientes/{$expediente->id}/actuados", [
                 'catalogo_actuado_id' => $actuado->id,
-                'descripcion' => 'Descripción del actuado válida.',
-            ])
+                'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
+            ], ['Accept' => 'application/json'])
             ->assertOk()
             ->assertJson(['ok' => true]);
     });

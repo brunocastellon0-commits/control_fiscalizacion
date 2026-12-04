@@ -10,6 +10,7 @@ use App\Models\ParametroPlazo;
 use App\Models\Plazo;
 use App\Models\Rol;
 use App\Models\Usuario;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -49,8 +50,9 @@ class AmpliacionService
         Usuario $tecnico,
         string $justificacion,
         ?string $ipOrigen = null,
+        ?UploadedFile $adjunto = null,
     ): Actuado {
-        return DB::transaction(function () use ($expediente, $tecnico, $justificacion, $ipOrigen) {
+        return DB::transaction(function () use ($expediente, $tecnico, $justificacion, $ipOrigen, $adjunto) {
             $this->validarReglamentoAmpliacion($expediente);
             $this->validarEstado($expediente, static::ESTADO_EJECUCION);
             $this->validarSinAmpliacionPrevia($expediente);
@@ -66,6 +68,7 @@ class AmpliacionService
                 usuarioDestinoId: $encargada->id,
                 metadatos: ['tipo' => 'AMPLIACION'],
                 ipOrigen: $ipOrigen,
+                adjunto: $adjunto,
             );
         }, 3);
     }

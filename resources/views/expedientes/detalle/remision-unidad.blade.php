@@ -25,16 +25,9 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Motivo <span class="text-[#F15A24]">*</span></label>
-                <textarea x-model="formRemision.motivo" required rows="3" maxlength="1000"
-                    title="Motivo de la remisión o recepción; quedará registrado en el historial del expediente."
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2.5 focus:border-verde-institucional focus:ring-verde-institucional"></textarea>
-            </div>
-
-            <div>
-                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Adjunto (opcional, PDF)</label>
-                <input type="file" id="adjuntoRemision" accept="application/pdf" @change="manejarArchivoRemision($event)"
-                    title="Adjunto opcional en PDF para respaldar la remisión o recepción."
+                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Adjunto (PDF) <span class="text-[#F15A24]">*</span></label>
+                <input type="file" id="adjuntoRemision" accept="application/pdf" required @change="manejarArchivoRemision($event)"
+                    title="PDF obligatorio para respaldar la remisión o recepción."
                     class="w-full text-sm text-gris file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gris-claro file:text-grafito">
             </div>
 

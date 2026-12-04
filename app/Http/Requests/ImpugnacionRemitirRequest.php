@@ -27,7 +27,7 @@ class ImpugnacionRemitirRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'descripcion' => 'required|string|min:10|max:5000',
+            'descripcion' => 'nullable|string|max:5000',
             'archivo' => 'required|file|mimes:pdf|max:10240',
         ];
     }

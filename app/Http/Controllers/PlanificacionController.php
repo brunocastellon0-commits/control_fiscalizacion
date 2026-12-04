@@ -26,7 +26,7 @@ class PlanificacionController extends Controller
         $actuado = $this->planificacionService->cargarPlanificacion(
             expediente: $expediente,
             emisor: $request->user(),
-            descripcion: $request->input('descripcion'),
+            descripcion: $request->input('descripcion') ?? '',
             fechaLimitePropuesta: $request->input('fecha_limite_propuesta'),
             adjunto: $request->file('adjunto'),
         );
@@ -43,7 +43,8 @@ class PlanificacionController extends Controller
         $actuado = $this->planificacionService->aprobarVistoBueno(
             expediente: $expediente,
             encargada: $request->user(),
-            descripcion: $request->input('descripcion'),
+            descripcion: $request->input('descripcion') ?? '',
+            adjunto: $request->file('adjunto'),
         );
 
         return (new ActuadoResource($this->cargarRelaciones($actuado)))->response()->setStatusCode(201);
@@ -59,7 +60,8 @@ class PlanificacionController extends Controller
         $actuado = $this->planificacionService->devolverPlanificacion(
             expediente: $expediente,
             encargada: $request->user(),
-            justificacion: $request->input('justificacion'),
+            justificacion: $request->input('justificacion') ?? '',
+            adjunto: $request->file('adjunto'),
         );
 
         return (new ActuadoResource($this->cargarRelaciones($actuado)))->response()->setStatusCode(201);

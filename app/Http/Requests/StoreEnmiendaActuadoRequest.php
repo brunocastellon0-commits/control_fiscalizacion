@@ -37,10 +37,11 @@ class StoreEnmiendaActuadoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'descripcion' => ['required', 'string', 'min:5', 'max:10000'],
-            'motivo' => ['required', 'string', 'min:10', 'max:1000'],
+            'descripcion' => ['nullable', 'string', 'max:10000'],
+            'motivo' => ['nullable', 'string', 'max:1000'],
+            'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
             // La enmienda solo corrige texto del actuado: no reabre la
-            // evaluación de admisibilidad ni admite un nuevo checklist.
+            // evaluaci��n de admisibilidad ni admite un nuevo checklist.
             'requisitos' => ['prohibited'],
         ];
     }

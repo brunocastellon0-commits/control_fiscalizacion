@@ -25,20 +25,12 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Descripción / proveído <span class="text-[#F15A24]">*</span></label>
-                <textarea x-model="formActuado.descripcion" required rows="3"
-                    title="Resumen verificable de la actuación; queda registrado en la cadena de custodia."
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2.5 focus:border-verde-institucional focus:ring-verde-institucional text-grafito"
-                    placeholder="Describa brevemente la actuación realizada."></textarea>
-            </div>
-
-            <div x-show="requiereAdjunto">
                 <label class="block text-xs font-semibold text-grafito uppercase mb-1">Documento de respaldo (PDF) <span class="text-[#F15A24]">*</span></label>
                 <input type="file" id="adjuntoActuado" accept="application/pdf" @change="manejarArchivoActuado($event)"
-                    :required="requiereAdjunto"
-                    title="PDF obligatorio para las actuaciones que generan documento de respaldo."
+                    required
+                    title="PDF obligatorio de respaldo del actuado."
                     class="w-full text-sm text-gris file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gris-claro file:text-grafito hover:file:bg-[#F15A24]/10">
-                <p class="text-xs text-gris mt-1">Este tipo de actuado requiere un archivo PDF adjunto.</p>
+                <p class="text-xs text-gris mt-1">Todo actuado requiere un archivo PDF adjunto.</p>
             </div>
 
             <p x-show="errorActuado" class="text-sm text-[#B53F12] bg-[#F15A24]/10 border border-[#F15A24]/20 rounded-lg p-3">

@@ -193,10 +193,12 @@ it('abre el reloj de ejecucion con 15 dias para una causa administrativa (RN-05)
 
     $catalogoVb = CatalogoActuado::where('codigo', 'ACT_VISTO_BUENO_PLANIFICACION')->firstOrFail();
 
-    $this->postJson('/api/expedientes/'.$expediente->id.'/actuados', [
+    Storage::fake('local');
+
+    $this->post('/api/expedientes/'.$expediente->id.'/actuados', [
         'catalogo_actuado_id' => $catalogoVb->id,
-        'descripcion' => 'Visto Bueno al Cronograma de Investigacion presentado.',
-    ])->assertStatus(201);
+        'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertStatus(201);
 
     $plazo = Plazo::where('expediente_id', $expediente->id)
         ->where('tipo_plazo', 'EJECUCION')
@@ -224,10 +226,12 @@ it('abre el reloj de ejecucion con 10 dias para una causa jurisdiccional (regres
 
     $catalogoVb = CatalogoActuado::where('codigo', 'ACT_VISTO_BUENO_PLANIFICACION')->firstOrFail();
 
-    $this->postJson('/api/expedientes/'.$expediente->id.'/actuados', [
+    Storage::fake('local');
+
+    $this->post('/api/expedientes/'.$expediente->id.'/actuados', [
         'catalogo_actuado_id' => $catalogoVb->id,
-        'descripcion' => 'Visto Bueno al Cronograma de Investigacion presentado.',
-    ])->assertStatus(201);
+        'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertStatus(201);
 
     $plazo = Plazo::where('expediente_id', $expediente->id)
         ->where('tipo_plazo', 'EJECUCION')
@@ -252,10 +256,12 @@ it('bloquea con 422 el visto bueno de un expediente sin naturaleza que intenta a
 
     $catalogoVb = CatalogoActuado::where('codigo', 'ACT_VISTO_BUENO_PLANIFICACION')->firstOrFail();
 
-    $this->postJson('/api/expedientes/'.$expediente->id.'/actuados', [
+    Storage::fake('local');
+
+    $this->post('/api/expedientes/'.$expediente->id.'/actuados', [
         'catalogo_actuado_id' => $catalogoVb->id,
-        'descripcion' => 'Visto Bueno sobre un expediente sin naturaleza.',
-    ])->assertStatus(422)
+        'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertStatus(422)
         ->assertJsonValidationErrors('naturaleza');
 
     expect(Plazo::where('expediente_id', $expediente->id)->where('tipo_plazo', 'EJECUCION')->exists())->toBeFalse();

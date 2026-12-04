@@ -11,7 +11,6 @@ use App\Services\RecepcionBandejaService;
 use App\Services\TransferenciaUnidadService;
 use App\Services\TransparenciaService;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreActuadoRequest extends FormRequest
@@ -58,11 +57,11 @@ class StoreActuadoRequest extends FormRequest
 
         return [
             'catalogo_actuado_id' => ['required', 'integer', 'exists:catalogo_actuados,id'],
-            'descripcion' => ['required', 'string', 'min:5', 'max:10000'],
+            'descripcion' => ['nullable', 'string', 'max:10000'],
             'usuario_destino_id' => ['nullable', 'integer', 'exists:usuarios,id'],
             'cambiar_fase' => ['sometimes', 'nullable', 'boolean'],
             'adjunto' => [
-                Rule::requiredIf($catalogoActuado?->requiere_adjunto ?? false),
+                'required',
                 'file',
                 'mimes:pdf',
                 'max:20480',

@@ -10,6 +10,7 @@ use App\Models\Rol;
 use App\Models\Usuario;
 use App\Services\CierreExpedienteService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 function cierreSemilla(): array
@@ -117,14 +118,16 @@ function cierreAsignar(Expediente $expediente, Usuario $usuario): void
 }
 
 it('la Encargada aprueba el Visto Bueno Final: LISTO_PARA_REPARTO y bandeja propia', function () {
+    Storage::fake('local');
     $semilla = cierreSemilla();
     $expediente = cierreCrearExpediente($semilla['pendienteVbFinal']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
     cierreAsignar($expediente, $semilla['tecnico']);
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/cierre/visto-bueno", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/cierre/visto-bueno", [
         'descripcion' => 'Informe final revisado; se otorga el visto bueno jerarquico del cierre (test).',
+        'adjunto' => adjuntoPdf(),
     ])->assertCreated()
         ->assertJsonPath('data.tipo_actuado.codigo', CierreExpedienteService::CODIGO_ACT_VISTO_BUENO_FINAL)
         ->assertJsonPath('data.estado_anterior.codigo', 'PENDIENTE_VISTO_BUENO_FINAL')
@@ -152,15 +155,17 @@ it('la Encargada aprueba el Visto Bueno Final: LISTO_PARA_REPARTO y bandeja prop
 });
 
 it('la Encargada ejecuta el Reparto Institucional: CONCLUIDO_REMITIDO y bandeja vacía', function () {
+    Storage::fake('local');
     $semilla = cierreSemilla();
     $expediente = cierreCrearExpediente($semilla['listoParaReparto']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
     cierreAsignar($expediente, $semilla['encargada']);
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/cierre/reparto", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/cierre/reparto", [
         'destino' => 'Juzgado Disciplinario',
         'justificacion' => 'Remision de la causa por competencia disciplinaria demostrada en el informe (test).',
+        'adjunto' => adjuntoPdf(),
     ])->assertCreated()
         ->assertJsonPath('data.tipo_actuado.codigo', CierreExpedienteService::CODIGO_ACT_REPARTO_INSTITUCIONAL)
         ->assertJsonPath('data.estado_anterior.codigo', 'LISTO_PARA_REPARTO')
@@ -189,22 +194,25 @@ it('la Encargada ejecuta el Reparto Institucional: CONCLUIDO_REMITIDO y bandeja 
 });
 
 it('cierra el ciclo completo: VB Final + Reparto dejan el NUREJ en CONCLUIDO_REMITIDO sin bandejas', function () {
+    Storage::fake('local');
     $semilla = cierreSemilla();
     $expediente = cierreCrearExpediente($semilla['pendienteVbFinal']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
     cierreAsignar($expediente, $semilla['tecnico']);
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/cierre/visto-bueno", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/cierre/visto-bueno", [
         'descripcion' => 'Aprobacion jerarquica del informe final para la salida institucional (test).',
+        'adjunto' => adjuntoPdf(),
     ])->assertCreated();
 
     $expediente->refresh();
     expect($expediente->estado_actual_id)->toBe($semilla['listoParaReparto']->id);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/cierre/reparto", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/cierre/reparto", [
         'destino' => 'Sumariante',
         'justificacion' => 'La causa pasa al sumariante por hallazgos de responsabilidad (test).',
+        'adjunto' => adjuntoPdf(),
     ])->assertCreated();
 
     $expediente->refresh();
@@ -223,20 +231,22 @@ it('cierra el ciclo completo: VB Final + Reparto dejan el NUREJ en CONCLUIDO_REM
 });
 
 it('devuelve 422 si el destino del reparto no está contemplado en la norma', function () {
+    Storage::fake('local');
     $semilla = cierreSemilla();
     $expediente = cierreCrearExpediente($semilla['listoParaReparto']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
     cierreAsignar($expediente, $semilla['encargada']);
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/cierre/reparto", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/cierre/reparto", [
         'destino' => 'Procuraduría General',
         'justificacion' => 'Destino no contemplado en la norma vigente (test).',
+        'adjunto' => adjuntoPdf(),
     ])->assertStatus(422)
         ->assertJsonValidationErrors('destino');
 });
 
-it('devuelve 422 si la nota de remisión es demasiado corta', function () {
+it('devuelve 422 si falta el adjunto del reparto institucional', function () {
     $semilla = cierreSemilla();
     $expediente = cierreCrearExpediente($semilla['listoParaReparto']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
     cierreAsignar($expediente, $semilla['encargada']);
@@ -245,9 +255,9 @@ it('devuelve 422 si la nota de remisión es demasiado corta', function () {
 
     $this->postJson("/api/expedientes/{$expediente->id}/cierre/reparto", [
         'destino' => 'Sumariante',
-        'justificacion' => 'Corta.',
+        'justificacion' => 'Remisión sin documento de respaldo adjunto (test).',
     ])->assertStatus(422)
-        ->assertJsonValidationErrors('justificacion');
+        ->assertJsonValidationErrors('adjunto');
 });
 
 it('devuelve 403 si un Técnico intenta emitir el Visto Bueno Final', function () {

@@ -144,7 +144,7 @@ function fiPayloadInforme(): array
 function fiPayloadVistoBuenoFinal(): array
 {
     return [
-        'descripcion' => 'Visto bueno final del informe de auditoría financiera.',
+        'adjunto' => UploadedFile::fake()->create('visto_bueno_final.pdf', 100, 'application/pdf'),
     ];
 }
 
@@ -155,7 +155,7 @@ function fiPayloadReparto(): array
 {
     return [
         'destino' => 'Juzgado Disciplinario',
-        'justificacion' => 'Remisión institucional del NUREJ concluido al destino previsto por la norma.',
+        'adjunto' => UploadedFile::fake()->create('reparto.pdf', 100, 'application/pdf'),
     ];
 }
 
@@ -264,9 +264,9 @@ function fiLlevarAEjecucion(TestCase $test, array $s): Expediente
 
     Sanctum::actingAs($s['encargada'], ['*']);
 
-    $test->postJson("/api/expedientes/{$expediente->id}/planificacion/visto-bueno", [
-        'descripcion' => 'Visto bueno al MPA cargado por el auditor asignado.',
-    ])->assertCreated();
+    $test->post("/api/expedientes/{$expediente->id}/planificacion/visto-bueno", [
+        'adjunto' => UploadedFile::fake()->create('visto_bueno_mpa.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertCreated();
 
     return $expediente->fresh();
 }
@@ -354,9 +354,9 @@ it('recorre el ciclo completo AC055: sorteo, admisión, MPA, visto bueno, descar
     // ---- 5. Visto bueno a la planificación (Encargada) -------------------
     Sanctum::actingAs($s['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/planificacion/visto-bueno", [
-        'descripcion' => 'Visto bueno al MPA cargado por el auditor asignado.',
-    ])
+    $this->post("/api/expedientes/{$expediente->id}/planificacion/visto-bueno", [
+        'adjunto' => UploadedFile::fake()->create('visto_bueno_mpa.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])
         ->assertCreated()
         ->assertJsonPath('data.tipo_actuado.codigo', 'ACT_VISTO_BUENO_PLANIFICACION')
         ->assertJsonPath('data.estado_nuevo.codigo', 'EN_EJECUCION');

@@ -27,7 +27,7 @@ class RecibirDescargosRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'descripcion' => ['required', 'string', 'min:5', 'max:10000'],
+            'descripcion' => ['nullable', 'string', 'max:10000'],
             'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ];
     }
@@ -35,8 +35,6 @@ class RecibirDescargosRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'descripcion.required' => 'La descripción de la recepción es obligatoria.',
-            'descripcion.min' => 'La descripción debe tener al menos :min caracteres.',
             'adjunto.required' => 'Debe adjuntar el escrito de descargos presentado por los auditados.',
             'adjunto.mimes' => 'El adjunto debe ser un archivo PDF.',
             'adjunto.max' => 'El adjunto no puede superar los 20 MB.',

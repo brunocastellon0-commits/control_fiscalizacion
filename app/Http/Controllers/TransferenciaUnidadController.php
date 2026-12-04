@@ -28,7 +28,7 @@ class TransferenciaUnidadController extends Controller
             expediente: $expediente,
             encargada: $request->user(),
             unidadId: (int) $datos['unidad_id'],
-            motivo: $datos['motivo'],
+            motivo: $datos['motivo'] ?? '',
             adjunto: $request->file('adjunto'),
             ipOrigen: $request->ip(),
         );
@@ -54,7 +54,7 @@ class TransferenciaUnidadController extends Controller
             expediente: $expediente,
             encargada: $request->user(),
             unidadOrigenId: (int) $datos['unidad_origen_id'],
-            motivo: $datos['motivo'],
+            motivo: $datos['motivo'] ?? '',
             adjunto: $request->file('adjunto'),
             ipOrigen: $request->ip(),
         );

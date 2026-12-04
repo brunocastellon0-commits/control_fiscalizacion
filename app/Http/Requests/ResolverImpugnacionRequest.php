@@ -27,8 +27,8 @@ class ResolverImpugnacionRequest extends FormRequest
     {
         return [
             'ratifica' => 'required|boolean',
-            'justificacion' => 'required|string|min:10|max:5000',
-            'archivo' => 'nullable|file|mimes:pdf|max:10240',
+            'justificacion' => 'nullable|string|max:5000',
+            'archivo' => 'required|file|mimes:pdf|max:10240',
             'requisito_id' => 'nullable|integer|exists:catalogo_requisitos,id,activo,1',
         ];
     }

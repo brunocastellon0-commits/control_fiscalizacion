@@ -12,11 +12,21 @@
             <dd class="text-grafito" x-text="expediente.naturaleza || '—'"></dd>
         </div>
     </dl>
-    <div class="px-4 pb-4">
+    <div class="px-4 pb-4 space-y-2">
         <p class="rounded-lg bg-verde-institucional/10 border border-verde-institucional/30 px-3 py-2 text-xs text-verde-profundo">
             <i class="fa-solid fa-circle-check mr-1"></i>
             <span x-show="pasoActivo === 'recepcion'" class="font-semibold uppercase tracking-wider">Solo lectura. </span>
             El expediente llegó a su bandeja mediante el sorteo de la Encargada. Este paso es informativo y no requiere ninguna acción adicional.
+        </p>
+        <p x-show="expediente?.recepcionado === false && pasoActivo === 'recepcion'"
+            class="rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-xs text-amber-800">
+            <i class="fa-solid fa-circle-info mr-1"></i>
+            Al abrirlo se marcará como recepcionado.
+        </p>
+        <p x-show="expediente?.recepcionado === true"
+            class="rounded-lg bg-verde-institucional/10 border border-verde-institucional/30 px-3 py-2 text-xs text-verde-profundo">
+            <i class="fa-solid fa-stamp mr-1"></i>
+            La recepción en su bandeja se registró automáticamente como constancia del sistema.
         </p>
     </div>
 </div>

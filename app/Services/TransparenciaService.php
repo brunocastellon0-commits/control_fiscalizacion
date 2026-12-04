@@ -123,8 +123,9 @@ class TransparenciaService
         bool $aprobado,
         ?string $observaciones,
         ?string $ipOrigen = null,
+        ?UploadedFile $adjunto = null,
     ): void {
-        DB::transaction(function () use ($expediente, $encargada, $aprobado, $observaciones, $ipOrigen) {
+        DB::transaction(function () use ($expediente, $encargada, $aprobado, $observaciones, $ipOrigen, $adjunto) {
             $expediente = Expediente::query()->lockForUpdate()->findOrFail($expediente->id);
 
             $this->validarEstado($expediente, self::ESTADO_ESPERA_VB);
@@ -173,6 +174,7 @@ class TransparenciaService
                         'observaciones' => $observaciones,
                     ],
                     ipOrigen: $ipOrigen,
+                    adjunto: $adjunto,
                     plazosSuspendidosPrevios: $plazos,
                 );
 
@@ -191,6 +193,7 @@ class TransparenciaService
                     'observaciones' => $observaciones,
                 ],
                 ipOrigen: $ipOrigen,
+                adjunto: $adjunto,
                 estadoNuevoIdExplicito: $estadoOriginalId,
             );
 

@@ -10,6 +10,7 @@ use App\Models\Plazo;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\RecepcionBandejaService;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\actingAs;
@@ -190,6 +191,50 @@ test('el detalle del historial general es reducido y no expone adjuntos ni accio
         ->not->toHaveKey('partes')
         ->not->toHaveKey('plazos')
         ->not->toHaveKey('movimientos');
+});
+
+test('el historial general refleja la recepcion registrada por el tecnico asignado', function () {
+    $encargada = historialEncargadaUsuario(Rol::CODIGO_ENCARGADA);
+    $creador = historialEncargadaUsuario(Rol::CODIGO_VENTANILLA);
+    $tecnico = historialEncargadaUsuario(Rol::CODIGO_TECNICO);
+    $reglamento = Reglamento::factory()->create();
+    $estado = CatalogoEstado::factory()->create(['codigo' => 'EN_EVALUACION']);
+
+    $expediente = historialEncargadaExpediente($creador, $reglamento, $estado, 1);
+    $actuadoOrigen = historialEncargadaActuado($expediente, $tecnico, $estado);
+
+    Asignacion::create([
+        'expediente_id' => $expediente->id,
+        'usuario_id' => $tecnico->id,
+        'rol_id' => $tecnico->rol_id,
+        'actuado_origen_id' => $actuadoOrigen->id,
+        'fecha_asignacion' => now(),
+        'activa' => true,
+    ]);
+
+    CatalogoActuado::create([
+        'codigo' => RecepcionBandejaService::CODIGO_ACT_RECEPCION,
+        'nombre' => 'Recepción en Bandeja',
+        'fase' => 'ADMISIBILIDAD',
+        'rol_id' => $tecnico->rol_id,
+        'estado_origen_id' => null,
+        'estado_destino_id' => null,
+        'es_automatico' => true,
+        'requiere_adjunto' => false,
+    ]);
+
+    Sanctum::actingAs($encargada, ['*']);
+    $this->getJson('/api/encargada/historial')
+        ->assertOk()
+        ->assertJsonPath('data.0.recepcionado', false);
+
+    Sanctum::actingAs($tecnico, ['*']);
+    $this->getJson('/api/expedientes/'.$expediente->id)->assertOk();
+
+    Sanctum::actingAs($encargada, ['*']);
+    $this->getJson('/api/encargada/historial')
+        ->assertOk()
+        ->assertJsonPath('data.0.recepcionado', true);
 });
 
 test('niega el historial general a otros roles activos', function (string $codigoRol) {

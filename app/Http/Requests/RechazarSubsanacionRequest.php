@@ -20,7 +20,7 @@ class RechazarSubsanacionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'motivo' => ['required', 'string', 'min:10', 'max:5000'],
+            'motivo' => ['nullable', 'string', 'max:5000'],
             'documentos' => ['required', 'array', 'min:1'],
             'documentos.*.requisito_id' => ['required', 'integer', 'distinct', 'exists:catalogo_requisitos,id,activo,1'],
             'documentos.*.archivo' => ['required', 'file', 'mimes:pdf', 'max:10240'],

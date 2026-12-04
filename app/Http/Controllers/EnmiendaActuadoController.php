@@ -44,9 +44,10 @@ class EnmiendaActuadoController extends Controller
             expediente: $expediente,
             actuado: $actuadoModel,
             emisor: $request->user(),
-            descripcion: $datos['descripcion'],
-            motivo: $datos['motivo'],
+            descripcion: $datos['descripcion'] ?? '',
+            motivo: $datos['motivo'] ?? '',
             ipOrigen: $request->ip(),
+            adjunto: $request->file('adjunto'),
         );
 
         return response()->json([

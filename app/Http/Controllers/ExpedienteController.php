@@ -128,9 +128,10 @@ class ExpedienteController extends Controller
     {
         $this->authorize('view', $expediente);
 
-        $this->recepcionBandejaService->registrarSiCorresponde($expediente, $request->user());
+        $recienRecepcionado = $this->recepcionBandejaService->registrarSiCorresponde($expediente, $request->user()) !== null;
 
-        return new ExpedienteResource($expediente->load($this->relacionesDetalle()));
+        return (new ExpedienteResource($expediente->load($this->relacionesDetalle())))
+            ->additional(['meta' => ['recepcion_registrada' => $recienRecepcionado]]);
     }
 
     /**
@@ -207,9 +208,10 @@ class ExpedienteController extends Controller
         $hijo = $this->nurejHijoService->crearHijo(
             padre: $expediente,
             encargada: $request->user(),
-            motivo: $request->input('motivo'),
+            motivo: $request->input('motivo') ?? '',
             viaDestino: $request->input('via_destino'),
             ipOrigen: $request->ip(),
+            adjunto: $request->file('adjunto'),
         );
 
         return (new ExpedienteResource($hijo->load([

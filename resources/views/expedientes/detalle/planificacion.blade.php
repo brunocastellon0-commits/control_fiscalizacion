@@ -36,12 +36,6 @@
         <form @submit.prevent="submitPlanificacion()" x-show="pasoEditable() && !esEncargada()"
             x-cloak class="space-y-3 border-t border-gris-claro pt-4">
             <p class="text-sm font-semibold text-grafito" x-text="esAc022() ? 'Cargar Cronograma de Trabajo' : 'Registrar MPA'"></p>
-            <div>
-                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Descripción <span class="text-[#F15A24]">*</span></label>
-                <textarea x-model="formPlanificacion.descripcion" rows="3" minlength="10" required
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 focus:border-verde-institucional focus:ring-verde-institucional"
-                    placeholder="Alcance y actividades previstas"></textarea>
-            </div>
             <div x-show="!esAc022()">
                 <label class="block text-xs font-semibold text-grafito uppercase mb-1">Fecha límite propuesta <span class="text-[#F15A24]">*</span></label>
                 <input type="date" x-model="formPlanificacion.fecha_limite_propuesta" :required="!esAc022()"

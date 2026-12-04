@@ -30,7 +30,8 @@ class VistoBuenoIncompetenciaRequest extends FormRequest
     {
         return [
             'aprobado' => ['required', 'boolean'],
-            'observaciones' => ['nullable', 'string', 'min:20', 'max:5000'],
+            'observaciones' => ['nullable', 'string', 'max:5000'],
+            'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ];
     }
 

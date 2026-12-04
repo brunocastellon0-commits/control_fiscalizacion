@@ -214,8 +214,9 @@ class TransferenciaUnidadService
         array $metadatos = [],
         ?string $ipOrigen = null,
         array $plazosSuspendidosPrevios = [],
+        ?UploadedFile $adjunto = null,
     ): TransferenciaUnidad {
-        return DB::transaction(function () use ($expediente, $encargada, $catalogoActuado, $unidadId, $estadoPrevioId, $motivo, $metadatos, $ipOrigen, $plazosSuspendidosPrevios) {
+        return DB::transaction(function () use ($expediente, $encargada, $catalogoActuado, $unidadId, $estadoPrevioId, $motivo, $metadatos, $ipOrigen, $plazosSuspendidosPrevios, $adjunto) {
             $expediente = Expediente::query()->lockForUpdate()->findOrFail($expediente->id);
 
             $this->validarRemisible($expediente);
@@ -248,6 +249,7 @@ class TransferenciaUnidadService
                     'plazos_suspendidos' => $plazosSuspendidos,
                 ]),
                 ipOrigen: $ipOrigen,
+                adjunto: $adjunto,
                 estadoNuevoIdExplicito: (int) $estadoRemitido->id,
             );
 

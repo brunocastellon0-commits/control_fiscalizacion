@@ -131,9 +131,9 @@ class PlanificacionService
      * 3. Reasigna la bandeja de la Encargada al operador original (buscando
      *    su asignación previa inactiva).
      */
-    public function aprobarVistoBueno(Expediente $expediente, Usuario $encargada, string $descripcion): Actuado
+    public function aprobarVistoBueno(Expediente $expediente, Usuario $encargada, string $descripcion, ?UploadedFile $adjunto = null): Actuado
     {
-        return DB::transaction(function () use ($expediente, $encargada, $descripcion) {
+        return DB::transaction(function () use ($expediente, $encargada, $descripcion, $adjunto) {
             $this->validarEstado($expediente, static::ESTADO_PENDIENTE_VISTO_BUENO);
 
             $planificacion = $this->planificacionMasReciente($expediente);
@@ -149,6 +149,7 @@ class PlanificacionService
                 descripcion: $descripcion,
                 usuarioDestinoId: $operadorOriginal->id,
                 metadatos: ['tipo' => 'VISTO_BUENO'],
+                adjunto: $adjunto,
                 fechaLimiteExplicita: $fechaLimite,
             );
         }, 3);
@@ -166,9 +167,9 @@ class PlanificacionService
      *    el expediente a EN_PLANIFICACION y reabre el plazo de PLANIFICACION
      *    (2 días hábiles). El plazo anterior permanece CERRADO como evidencia.
      */
-    public function devolverPlanificacion(Expediente $expediente, Usuario $encargada, string $justificacion): Actuado
+    public function devolverPlanificacion(Expediente $expediente, Usuario $encargada, string $justificacion, ?UploadedFile $adjunto = null): Actuado
     {
-        return DB::transaction(function () use ($expediente, $encargada, $justificacion) {
+        return DB::transaction(function () use ($expediente, $encargada, $justificacion, $adjunto) {
             $this->validarEstado($expediente, static::ESTADO_PENDIENTE_VISTO_BUENO);
 
             $operadorOriginal = $this->operadorOriginalDelExpediente($expediente);
@@ -180,6 +181,7 @@ class PlanificacionService
                 descripcion: $justificacion,
                 usuarioDestinoId: $operadorOriginal->id,
                 metadatos: ['tipo' => 'DEVOLUCION'],
+                adjunto: $adjunto,
             );
         }, 3);
     }

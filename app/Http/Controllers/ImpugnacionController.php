@@ -25,7 +25,7 @@ class ImpugnacionController extends Controller
         $impugnacion = $this->impugnacionService->remitirImpugnacion(
             expediente: $expediente,
             emisor: $request->user(),
-            descripcion: $request->input('descripcion'),
+            descripcion: $request->input('descripcion') ?? '',
             archivo: $request->file('archivo'),
         );
 
@@ -49,7 +49,7 @@ class ImpugnacionController extends Controller
         $this->impugnacionService->resolverImpugnacion(
             expediente: $expediente,
             ratifica: (bool) $request->input('ratifica'),
-            justificacion: $request->input('justificacion'),
+            justificacion: $request->input('justificacion') ?? '',
             operador: $request->user(),
             archivo: $request->file('archivo'),
             requisitoId: $request->validated('requisito_id') !== null

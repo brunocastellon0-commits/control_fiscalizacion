@@ -25,7 +25,7 @@ class DescargoFinancieroController extends Controller
         $actuado = $this->descargoFinancieroService->comunicarHallazgos(
             expediente: $expediente,
             auditor: $request->user(),
-            descripcion: $request->input('descripcion'),
+            descripcion: $request->input('descripcion') ?? '',
             adjunto: $request->file('adjunto'),
             ipOrigen: $request->ip(),
         );
@@ -42,7 +42,7 @@ class DescargoFinancieroController extends Controller
         $actuado = $this->descargoFinancieroService->recibirDescargos(
             expediente: $expediente,
             auditor: $request->user(),
-            descripcion: $request->input('descripcion'),
+            descripcion: $request->input('descripcion') ?? '',
             adjunto: $request->file('adjunto'),
             ipOrigen: $request->ip(),
         );

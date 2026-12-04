@@ -4,53 +4,38 @@
         <h3 class="text-sm font-bold text-verde-profundo uppercase"><i class="fa-solid fa-circle-check text-verde-institucional mr-2"></i> Estado del expediente</h3>
     </div>
     <div class="p-4 space-y-4 bg-verde-institucional/[0.06]">
-        <div class="flex items-start gap-3 rounded-lg border border-verde-institucional/25 bg-white p-3">
-            <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                :class="colorEstadoAdmisibilidad() === 'observacion'
-                    ? 'bg-amber-100 text-amber-800'
-                    : (colorEstadoAdmisibilidad() === 'rechazo'
-                        ? 'bg-red-100 text-red-700'
-                        : 'bg-verde-institucional/15 text-verde-profundo')">
-                <i class="fa-solid" :class="colorEstadoAdmisibilidad() === 'rechazo' ? 'fa-circle-xmark' : 'fa-circle-check'"></i>
-            </span>
-            <div class="min-w-0">
-                <p class="text-sm font-bold"
-                    :class="colorEstadoAdmisibilidad() === 'observacion'
-                        ? 'text-amber-800'
-                        : (colorEstadoAdmisibilidad() === 'rechazo' ? 'text-red-700' : 'text-grafito')"
-                    x-text="estadoPrincipal()"></p>
-                <p class="text-[11px] text-gris mt-0.5">
-                    Sub estado:
-                    <span class="font-medium text-grafito" x-text="subestado()"></span>
-                </p>
+        <div class="flex items-center justify-between gap-3 rounded-lg border p-3"
+            :class="semaforoAdmisibilidadExpediente().caja">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                    :class="semaforoAdmisibilidadExpediente().circulo">
+                    <i class="fa-solid" :class="semaforoAdmisibilidadExpediente().icono"></i>
+                </span>
+                <p class="text-sm font-bold truncate"
+                    :class="semaforoAdmisibilidadExpediente().texto"
+                    x-text="semaforoAdmisibilidadExpediente().etiqueta"></p>
             </div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 text-[10px] font-bold uppercase tracking-wide border border-black/5 shrink-0"
+                :class="semaforoAdmisibilidadExpediente().texto">
+                <span class="h-2.5 w-2.5 rounded-full shrink-0" :class="semaforoAdmisibilidadExpediente().punto"></span>
+                <span x-text="semaforoAdmisibilidadExpediente().etiqueta"></span>
+            </span>
         </div>
 
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-verde-institucional/20 pt-3">
-            <div class="min-w-0">
-                <dt class="text-[10px] font-bold uppercase tracking-wider text-verde-profundo/80">Fecha ingreso</dt>
-                <dd class="text-sm text-grafito" x-text="formatDate(expediente.fecha_ingreso) || '—'"></dd>
-            </div>
-            <div class="min-w-0">
-                <dt class="text-[10px] font-bold uppercase tracking-wider text-verde-profundo/80">Reglamento</dt>
-                <dd class="text-sm text-grafito" x-text="expediente.reglamento?.codigo || '—'"></dd>
-            </div>
-        </dl>
-
         <div class="border-t border-verde-institucional/20 pt-3 space-y-2">
-            <p class="text-[10px] font-bold uppercase tracking-wider text-verde-profundo/80">Plazo de la fase actual</p>
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-verde-profundo/80">Plazo de la fase actual</p>
+                <template x-if="expediente.sem_plazo">
+                    <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded text-[10px] font-bold border shrink-0"
+                        :class="getSemaforoClass(expediente.sem_plazo.codigo_color)">
+                        <span class="rounded-full h-2 w-2 shrink-0" :class="getSemaforoDotClass(expediente.sem_plazo.codigo_color)"></span>
+                        <span x-text="semEtiqueta(expediente.sem_plazo.codigo_color)"></span>
+                    </span>
+                </template>
+            </div>
 
             <template x-if="expediente.sem_plazo">
                 <div class="space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold text-grafito uppercase" x-text="plazoVigenteFase()?.tipo_plazo || 'Plazo'"></span>
-                        <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded text-[10px] font-bold border shrink-0"
-                            :class="getSemaforoClass(expediente.sem_plazo.codigo_color)">
-                            <span class="rounded-full h-2 w-2 shrink-0" :class="getSemaforoDotClass(expediente.sem_plazo.codigo_color)"></span>
-                            <span x-text="semEtiqueta(expediente.sem_plazo.codigo_color)"></span>
-                        </span>
-                    </div>
-
                     <template x-if="!expediente.sem_plazo.es_fuera_de_plazo">
                         <div>
                             <p class="text-sm text-grafito">
@@ -101,32 +86,6 @@
                 <p class="text-xs text-gris">Sin plazo vigente para este expediente.</p>
             </template>
         </div>
-
-        <div class="border-t border-gris-claro pt-3 space-y-2" x-show="esAc022()" x-cloak>
-            <p class="text-[10px] font-bold uppercase tracking-wider text-gris">Ampliación de plazo</p>
-            <template x-if="tieneActuado('ACT_APROBAR_AMPLIACION')">
-                <p class="text-xs font-semibold text-green-800"><i class="fa-solid fa-circle-check mr-1"></i> Ampliación de 5 días hábiles aprobada.</p>
-            </template>
-            <template x-if="!tieneActuado('ACT_APROBAR_AMPLIACION') && !tieneActuado('ACT_SOLICITAR_AMPLIACION')">
-                <p class="text-xs text-gris">La ampliación excepcional de 5 días hábiles debe ser aprobada por la Encargada.</p>
-            </template>
-            <template x-if="tieneActuado('ACT_SOLICITAR_AMPLIACION') && !tieneActuado('ACT_APROBAR_AMPLIACION')">
-                <p class="text-xs text-amber-800"><i class="fa-solid fa-hourglass-half mr-1"></i> Ampliación solicitada, en espera de la Encargada.</p>
-            </template>
-            <form @submit.prevent="submitAmpliacion()"
-                x-show="!esEncargada() && pasoEditable() && estadoCodigo() === 'EN_EJECUCION' && !tieneActuado('ACT_SOLICITAR_AMPLIACION')"
-                x-cloak class="space-y-2">
-                <textarea x-model="formAmpliacion.justificacion" rows="2" minlength="10" required
-                    title="Justificación de la solicitud de ampliación (obligatoria)"
-                    placeholder="Fundamente la solicitud de ampliación"
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 focus:border-verde-institucional focus:ring-verde-institucional"></textarea>
-                <button type="submit" :disabled="submittingAmpliacion"
-                    title="Solicita 5 días hábiles adicionales sujetos a aprobación de la Encargada"
-                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-verde-institucional text-verde-profundo text-sm font-semibold hover:bg-verde-institucional/10 disabled:opacity-50">
-                    <i class="fa-solid fa-paper-plane"></i> Solicitar ampliación
-                </button>
-            </form>
-        </div>
     </div>
 </div>
 
@@ -165,12 +124,6 @@
                 <p x-show="cargandoUnidadesTransparencia" class="text-[11px] text-gris mt-1">
                     <i class="fa-solid fa-spinner fa-spin mr-1"></i>Cargando unidades...
                 </p>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Motivo / justificación <span class="text-[#F15A24]">*</span></label>
-                <textarea x-model="formIncompetencia.motivo" rows="3" minlength="20" required
-                    placeholder="Explique los indicios que fundamentan la derivación a Transparencia (mín. 20 caracteres)"
-                    class="w-full border border-[#F15A24]/30 rounded-lg text-sm px-3 py-2 bg-white focus:border-[#F15A24] focus:ring-[#F15A24]/30"></textarea>
             </div>
             <div>
                 <label class="block text-xs font-semibold text-grafito uppercase mb-1">Documento de respaldo (PDF) <span class="text-[#F15A24]">*</span></label>
@@ -263,20 +216,20 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Observaciones (opcional si rechaza)</label>
-                <textarea x-model="observacionesRechazoIncompetencia" rows="2"
-                    placeholder="Indique el motivo en caso de observar la derivación..."
-                    class="w-full border border-[#F15A24]/30 rounded-lg text-sm px-3 py-2 bg-white focus:border-[#F15A24] focus:ring-[#F15A24]/30"></textarea>
+                <label class="block text-xs font-semibold text-grafito uppercase mb-1">PDF de respaldo del visto bueno <span class="text-[#F15A24]">*</span></label>
+                <input type="file" accept="application/pdf,.pdf"
+                    @change="archivoVbIncompetencia = $event.target.files[0] || null"
+                    class="w-full text-xs text-gris">
             </div>
 
             <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-[#F15A24]/15">
-                <button type="button" @click="resolverIncompetencia(false, observacionesRechazoIncompetencia || null)"
-                    :disabled="submittingVbIncompetencia"
+                <button type="button" @click="resolverIncompetencia(false)"
+                    :disabled="submittingVbIncompetencia || !archivoVbIncompetencia"
                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#F15A24]/40 bg-[#F15A24]/10 text-[#B53F12] text-xs font-semibold hover:bg-[#F15A24]/20 disabled:opacity-50">
                     <i class="fa-solid fa-xmark"></i> Rechazar derivación
                 </button>
                 <button type="button" @click="resolverIncompetencia(true)"
-                    :disabled="submittingVbIncompetencia"
+                    :disabled="submittingVbIncompetencia || !archivoVbIncompetencia"
                     class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-verde-profundo text-white text-xs font-semibold hover:bg-verde-institucional disabled:opacity-50">
                     <i class="fa-solid" :class="submittingVbIncompetencia ? 'fa-spinner fa-spin' : 'fa-check'"></i>
                     <span x-text="submittingVbIncompetencia ? 'Procesando...' : 'Aprobar derivación'"></span>

@@ -27,7 +27,7 @@ class ActuadoController extends Controller
             expediente: $expediente,
             catalogoActuado: CatalogoActuado::findOrFail($catalogoActuadoId),
             emisor: $request->user(),
-            descripcion: $request->input('descripcion'),
+            descripcion: $request->input('descripcion') ?? '',
             usuarioDestinoId: $request->input('usuario_destino_id') !== null
                 ? (int) $request->input('usuario_destino_id')
                 : null,

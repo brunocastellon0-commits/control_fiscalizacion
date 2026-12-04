@@ -16,6 +16,7 @@ use Database\Seeders\CatalogoRequisitoSeeder;
 use Database\Seeders\ReglamentoSeeder;
 use Database\Seeders\RolSeeder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -35,6 +36,8 @@ use Tests\TestCase;
  */
 function actuadoEnmiendaSemilla(TestCase $test): array
 {
+    Storage::fake('local');
+
     foreach ([
         RolSeeder::class,
         CatalogoEstadoSeeder::class,
@@ -142,7 +145,7 @@ it('enmienda un actuado: 200, actuado de referencia append-only y estado sin cam
     $s = actuadoEnmiendaSemilla($this);
     Sanctum::actingAs($s['tecnico'], ['*']);
 
-    $response = $this->postJson(
+    $response = $this->postConAdjunto(
         "/api/expedientes/{$s['expediente']->id}/actuados/{$s['actuadoBase']->id}/enmienda",
         [
             'descripcion' => 'Descripcion original corregida.',
@@ -194,7 +197,7 @@ it('responde 404 al enmiendar un actuado de otro expediente', function () {
         'contenido' => ['descripcion' => 'Actuado de otro expediente.'],
     ]);
 
-    $this->postJson(
+    $this->postConAdjunto(
         "/api/expedientes/{$s['expediente']->id}/actuados/{$actuadoAjeno->id}/enmienda",
         ['descripcion' => 'Descripcion valida.', 'motivo' => 'Motivo valido para el 404.'],
     )->assertStatus(404);
@@ -207,9 +210,9 @@ it('rechaza con 422 una segunda enmienda sobre el mismo actuado', function () {
     $ruta = "/api/expedientes/{$s['expediente']->id}/actuados/{$s['actuadoBase']->id}/enmienda";
     $datos = ['descripcion' => 'Primera descripcion corregida.', 'motivo' => 'Motivo de la primera enmienda.'];
 
-    $this->postJson($ruta, $datos)->assertStatus(200);
+    $this->postConAdjunto($ruta, $datos)->assertStatus(200);
 
-    $this->postJson($ruta, [
+    $this->postConAdjunto($ruta, [
         'descripcion' => 'Segunda descripcion corregida.',
         'motivo' => 'Motivo de la segunda enmienda.',
     ])->assertStatus(422)->assertJsonValidationErrors(['actuado']);
@@ -219,32 +222,32 @@ it('rechaza con 422 enmiendar un actuado que ya es una enmienda', function () {
     $s = actuadoEnmiendaSemilla($this);
     Sanctum::actingAs($s['tecnico'], ['*']);
 
-    $primera = $this->postJson(
+    $primera = $this->postConAdjunto(
         "/api/expedientes/{$s['expediente']->id}/actuados/{$s['actuadoBase']->id}/enmienda",
         ['descripcion' => 'Descripcion corregida unica.', 'motivo' => 'Motivo valido de la enmienda.'],
     )->assertStatus(200);
 
-    $this->postJson(
+    $this->postConAdjunto(
         "/api/expedientes/{$s['expediente']->id}/actuados/{$primera->json('actuado_enmienda_id')}/enmienda",
         ['descripcion' => 'Descripcion de la enmienda.', 'motivo' => 'Motivo sobre una enmienda.'],
     )->assertStatus(422)->assertJsonValidationErrors(['actuado']);
 });
 
-it('valida motivo obligatorio de al menos 10 caracteres', function () {
+it('exige el adjunto PDF al enmendar un actuado', function () {
     $s = actuadoEnmiendaSemilla($this);
     Sanctum::actingAs($s['tecnico'], ['*']);
 
     $this->postJson(
         "/api/expedientes/{$s['expediente']->id}/actuados/{$s['actuadoBase']->id}/enmienda",
-        ['descripcion' => 'Descripcion corregida.', 'motivo' => 'corto'],
-    )->assertStatus(422)->assertJsonValidationErrors(['motivo']);
+        ['descripcion' => 'Descripcion corregida.', 'motivo' => 'Motivo de la enmienda.'],
+    )->assertStatus(422)->assertJsonValidationErrors(['adjunto']);
 });
 
 it('prohíbe la enmienda al operador sin asignación activa del expediente', function () {
     $s = actuadoEnmiendaSemilla($this);
     Sanctum::actingAs($s['tecnicoAjeno'], ['*']);
 
-    $this->postJson(
+    $this->postConAdjunto(
         "/api/expedientes/{$s['expediente']->id}/actuados/{$s['actuadoBase']->id}/enmienda",
         ['descripcion' => 'Descripcion corregida.', 'motivo' => 'Motivo sin autorizacion.'],
     )->assertStatus(403);
@@ -262,7 +265,7 @@ it('rechaza con 422 enmendar un actuado de sorteo', function () {
         'contenido' => ['descripcion' => 'Sorteo inicial de la causa.'],
     ])->refresh();
 
-    $this->postJson(
+    $this->postConAdjunto(
         "/api/expedientes/{$s['expediente']->id}/actuados/{$sorteo->id}/enmienda",
         ['descripcion' => 'Sorteo corregido.', 'motivo' => 'Intento de enmienda sobre sorteo.'],
     )->assertStatus(422)->assertJsonValidationErrors(['actuado']);
@@ -287,7 +290,7 @@ it('rechaza con 422 enmendar un actuado ajeno (no autor)', function () {
 
     Sanctum::actingAs($s['tecnicoAjeno'], ['*']);
 
-    $this->postJson(
+    $this->postConAdjunto(
         "/api/expedientes/{$s['expediente']->id}/actuados/{$s['actuadoBase']->id}/enmienda",
         ['descripcion' => 'Descripcion corregida.', 'motivo' => 'Motivo sin ser el autor.'],
     )->assertStatus(422)->assertJsonValidationErrors(['actuado']);
@@ -314,7 +317,7 @@ it('enmienda con requisitos: rechaza el checklist y no crea una nueva evaluació
         ->values()
         ->all();
 
-    $this->postJson(
+    $this->postConAdjunto(
         "/api/expedientes/{$s['expediente']->id}/actuados/{$s['actuadoObservacion']->id}/enmienda",
         [
             'descripcion' => 'Observacion corregida tras verificar los requisitos.',
@@ -359,7 +362,7 @@ it('rechaza con 422 cualquier envío de requisitos en la enmienda', function () 
     ];
 
     // Checklist incompleto.
-    $this->postJson($ruta, [
+    $this->postConAdjunto($ruta, [
         ...$base,
         'requisitos' => [
             ['requisito_id' => $s['requisitos']->first()->id, 'cumple' => true],
@@ -367,7 +370,7 @@ it('rechaza con 422 cualquier envío de requisitos en la enmienda', function () 
     ])->assertStatus(422)->assertJsonValidationErrors(['requisitos']);
 
     // Checklist completo (antes admitido como snapshot).
-    $this->postJson($ruta, [
+    $this->postConAdjunto($ruta, [
         ...$base,
         'requisitos' => $s['requisitos']
             ->map(fn (CatalogoRequisito $req) => ['requisito_id' => $req->id, 'cumple' => true])
@@ -383,7 +386,7 @@ it('rechaza con 422 registrar requisitos al enmendar un actuado que no es observ
     $s = enmiendaRequisitosSemilla($this);
     Sanctum::actingAs($s['tecnico'], ['*']);
 
-    $this->postJson(
+    $this->postConAdjunto(
         "/api/expedientes/{$s['expediente']->id}/actuados/{$s['actuadoBase']->id}/enmienda",
         [
             'descripcion' => 'Descripcion corregida con validez.',
@@ -404,7 +407,7 @@ it('bloquea la segunda enmienda sin insertar un snapshot adicional', function ()
 
     $ruta = "/api/expedientes/{$s['expediente']->id}/actuados/{$s['actuadoObservacion']->id}/enmienda";
 
-    $primera = $this->postJson($ruta, [
+    $primera = $this->postConAdjunto($ruta, [
         'descripcion' => 'Observacion corregida en la primera enmienda.',
         'motivo' => 'Motivo valido de la primera enmienda.',
     ])->assertStatus(200);
@@ -412,7 +415,7 @@ it('bloquea la segunda enmienda sin insertar un snapshot adicional', function ()
     $enmienda1 = Actuado::findOrFail($primera->json('actuado_enmienda_id'));
     $filasEnmienda1 = EvaluacionAdmisibilidad::where('actuado_id', $enmienda1->id)->count();
 
-    $this->postJson($ruta, [
+    $this->postConAdjunto($ruta, [
         'descripcion' => 'Observacion corregida en la segunda enmienda.',
         'motivo' => 'Motivo valido de la segunda enmienda.',
     ])->assertStatus(422)->assertJsonValidationErrors(['actuado']);
@@ -435,7 +438,7 @@ it('enmienda sin requisitos solo corrige el texto y no toca la evaluación origi
             'actuado_id' => $e->actuado_id,
         ])->all();
 
-    $response = $this->postJson(
+    $response = $this->postConAdjunto(
         "/api/expedientes/{$s['expediente']->id}/actuados/{$s['actuadoObservacion']->id}/enmienda",
         [
             'descripcion' => 'Observacion corregida solo en texto.',

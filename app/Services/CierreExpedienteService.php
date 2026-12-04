@@ -7,6 +7,7 @@ use App\Models\Asignacion;
 use App\Models\CatalogoActuado;
 use App\Models\Expediente;
 use App\Models\Usuario;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -51,8 +52,9 @@ class CierreExpedienteService
         Usuario $encargada,
         string $descripcion,
         ?string $ipOrigen = null,
+        ?UploadedFile $adjunto = null,
     ): Actuado {
-        return DB::transaction(function () use ($expediente, $encargada, $descripcion, $ipOrigen) {
+        return DB::transaction(function () use ($expediente, $encargada, $descripcion, $ipOrigen, $adjunto) {
             $this->validarEstado($expediente, static::ESTADO_PENDIENTE_VISTO_BUENO_FINAL);
 
             return $this->actuadoService->registerActuado(
@@ -63,6 +65,7 @@ class CierreExpedienteService
                 usuarioDestinoId: $encargada->id,
                 metadatos: ['tipo' => 'VISTO_BUENO_FINAL'],
                 ipOrigen: $ipOrigen,
+                adjunto: $adjunto,
             );
         }, 3);
     }
@@ -84,8 +87,9 @@ class CierreExpedienteService
         string $destino,
         string $justificacion,
         ?string $ipOrigen = null,
+        ?UploadedFile $adjunto = null,
     ): Actuado {
-        return DB::transaction(function () use ($expediente, $encargada, $destino, $justificacion, $ipOrigen) {
+        return DB::transaction(function () use ($expediente, $encargada, $destino, $justificacion, $ipOrigen, $adjunto) {
             $this->validarEstado($expediente, static::ESTADO_LISTO_PARA_REPARTO);
             $this->validarDestinoReparto($destino);
 
@@ -97,6 +101,7 @@ class CierreExpedienteService
                 usuarioDestinoId: null,
                 metadatos: ['tipo' => 'REPARTO', 'destino_reparto' => $destino],
                 ipOrigen: $ipOrigen,
+                adjunto: $adjunto,
             );
 
             $this->cerrarBandejaActiva($expediente);

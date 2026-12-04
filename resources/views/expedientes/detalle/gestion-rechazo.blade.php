@@ -21,15 +21,6 @@
         <form x-show="estadoCodigo() === 'RECHAZADO' && pasoEditable()"
             @submit.prevent="remitirImpugnacion()" class="space-y-3 rounded-lg border border-gris-claro bg-gris-claro/30 p-3">
             <div>
-                <label for="impug-descripcion" class="block text-xs font-semibold text-grafito uppercase mb-1">
-                    Descripción de la remisión
-                </label>
-                <textarea id="impug-descripcion" x-model="formImpugnacion.descripcion" rows="2" maxlength="5000" required
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 text-grafito focus:border-verde-institucional focus:ring-verde-institucional focus:outline-none"
-                    placeholder="Detalle la remisión de la impugnación presentada por el ciudadano."></textarea>
-            </div>
-
-            <div>
                 <label for="impug-archivo" class="block text-xs font-semibold text-grafito uppercase mb-1">
                     PDF de la impugnación <span class="normal-case font-normal">(obligatorio, máx. 10 MB)</span>
                 </label>
@@ -51,7 +42,7 @@
             </div>
 
             <div class="flex justify-end">
-                <button type="submit" :disabled="submittingEvaluacion || !formImpugnacion.descripcion || !archivoImpugnacion"
+                <button type="submit" :disabled="submittingEvaluacion || !archivoImpugnacion"
                     class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-gris-claro bg-white text-xs font-medium text-grafito hover:bg-gris-claro/40 disabled:opacity-50 disabled:cursor-not-allowed">
                     <i class="fa-solid fa-paper-plane"></i> Remitir impugnación
                 </button>
@@ -60,21 +51,21 @@
 
         <div class="space-y-3" x-show="esImpugnacionPendiente() && pasoEditable()">
             <div>
-                <label for="resolucion-justificacion" class="block text-xs font-semibold text-grafito uppercase mb-1">
-                    Justificación de la resolución
+                <label for="resolucion-archivo" class="block text-xs font-semibold text-grafito uppercase mb-1">
+                    PDF de la resolución <span class="normal-case font-normal">(obligatorio, máx. 10 MB)</span>
                 </label>
-                <textarea id="resolucion-justificacion" x-model="formResolucion.justificacion" rows="2" maxlength="5000"
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 text-grafito focus:border-verde-institucional focus:ring-verde-institucional focus:outline-none"
-                    placeholder="Fundamente la ratificación o la revocación del rechazo (mínimo 10 caracteres)."></textarea>
+                <input id="resolucion-archivo" type="file" accept="application/pdf,.pdf"
+                    @change="archivoResolucion = $event.target.files[0] || null"
+                    class="block w-full text-xs text-grafito file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-verde-profundo file:text-white file:text-xs file:font-semibold hover:file:bg-verde-institucional">
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button"
-                    @click="ratificarRechazo()" :disabled="submittingEvaluacion || (formResolucion.justificacion || '').trim().length < 10"
+                    @click="ratificarRechazo()" :disabled="submittingEvaluacion || !archivoResolucion"
                     class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-red-300 bg-red-50 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">
                     <i class="fa-solid fa-gavel"></i> Ratificar rechazo
                 </button>
                 <button type="button"
-                    @click="revocarRechazo()" :disabled="submittingEvaluacion || (formResolucion.justificacion || '').trim().length < 10"
+                    @click="revocarRechazo()" :disabled="submittingEvaluacion || !archivoResolucion"
                     class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-green-300 bg-green-50 text-xs font-semibold text-green-700 hover:bg-green-100 disabled:opacity-50">
                     <i class="fa-solid fa-rotate-left"></i> Revocar rechazo
                 </button>

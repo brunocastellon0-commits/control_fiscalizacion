@@ -170,7 +170,7 @@ it('ciclo completo: comunicar pausa EJECUCION y abre el sub-reloj de 5 días há
 
     Sanctum::actingAs($semilla['auditor'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/comunicar", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/comunicar", [
         'descripcion' => 'Se comunican los hallazgos detectados en la auditoría financiera conforme al AC055 (test).',
         'adjunto' => UploadedFile::fake()->create('oficio_hallazgos.pdf', 100, 'application/pdf'),
     ])->assertCreated()
@@ -192,7 +192,7 @@ it('ciclo completo: comunicar pausa EJECUCION y abre el sub-reloj de 5 días há
         ->and($subReloj->dias_habiles_otorgados)->toBe(5)
         ->and($subReloj->fecha_limite->format('Y-m-d'))->toBe('2026-09-23');
 
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/recibir", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/recibir", [
         'descripcion' => 'Se reciben los descargos presentados por los auditados dentro del término normativo (test).',
         'adjunto' => UploadedFile::fake()->create('escrito_descargos.pdf', 100, 'application/pdf'),
     ])->assertCreated()
@@ -232,21 +232,21 @@ it('el informe final financiero exige la fase de descargos previa y se emite tra
         'adjunto' => UploadedFile::fake()->create('informe_final.pdf', 100, 'application/pdf'),
     ];
 
-    $this->postJson("/api/expedientes/{$expediente->id}/actuados", $payload)
+    $this->postMultipart("/api/expedientes/{$expediente->id}/actuados", $payload)
         ->assertStatus(422)
         ->assertJsonValidationErrors('catalogo_actuado_id');
 
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/comunicar", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/comunicar", [
         'descripcion' => 'Comunicación previa de hallazgos antes de la emisión del informe final (test).',
         'adjunto' => UploadedFile::fake()->create('oficio_hallazgos.pdf', 100, 'application/pdf'),
     ])->assertCreated();
 
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/recibir", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/recibir", [
         'descripcion' => 'Descargos recibidos y valorados por el auditor responsable (test).',
         'adjunto' => UploadedFile::fake()->create('escrito_descargos.pdf', 100, 'application/pdf'),
     ])->assertCreated();
 
-    $this->postJson("/api/expedientes/{$expediente->id}/actuados", $payload)
+    $this->postMultipart("/api/expedientes/{$expediente->id}/actuados", $payload)
         ->assertCreated()
         ->assertJsonPath('data.tipo_actuado.codigo', DescargoFinancieroService::CODIGO_INFORME_FINANCIERO_CON_RESPONSABILIDAD)
         ->assertJsonPath('data.estado_anterior.codigo', 'EN_EJECUCION')
@@ -266,7 +266,7 @@ it('devuelve 403 al operador sin rol financiero, sin bandeja o fuera del AC055',
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$sinRolFinanciero->id}/descargos/comunicar", [
+    $this->postMultipart("/api/expedientes/{$sinRolFinanciero->id}/descargos/comunicar", [
         'descripcion' => 'Intento de comunicación de hallazgos por un operador sin competencia financiera (test).',
         'adjunto' => UploadedFile::fake()->create('oficio_hallazgos.pdf', 100, 'application/pdf'),
     ])->assertForbidden();
@@ -276,7 +276,7 @@ it('devuelve 403 al operador sin rol financiero, sin bandeja o fuera del AC055',
 
     Sanctum::actingAs($semilla['otroAuditor'], ['*']);
 
-    $this->postJson("/api/expedientes/{$sinBandeja->id}/descargos/comunicar", [
+    $this->postMultipart("/api/expedientes/{$sinBandeja->id}/descargos/comunicar", [
         'descripcion' => 'Intento de comunicación sobre un expediente de la bandeja de otro auditor (test).',
         'adjunto' => UploadedFile::fake()->create('oficio_hallazgos.pdf', 100, 'application/pdf'),
     ])->assertForbidden();
@@ -286,13 +286,13 @@ it('devuelve 403 al operador sin rol financiero, sin bandeja o fuera del AC055',
 
     Sanctum::actingAs($semilla['auditor'], ['*']);
 
-    $this->postJson("/api/expedientes/{$fueraDeAc055->id}/descargos/comunicar", [
+    $this->postMultipart("/api/expedientes/{$fueraDeAc055->id}/descargos/comunicar", [
         'descripcion' => 'Intento de fase de descargos fuera del acuerdo AC055 que la establece (test).',
         'adjunto' => UploadedFile::fake()->create('oficio_hallazgos.pdf', 100, 'application/pdf'),
     ])->assertForbidden();
 });
 
-it('devuelve 422 sin adjunto, sin description valida, al recibir sin comunicar y al duplicar la fase', function () {
+it('devuelve 422 sin adjunto, al recibir sin comunicar y al duplicar la fase', function () {
     Storage::fake('local');
 
     $semilla = descargoSemilla();
@@ -302,13 +302,7 @@ it('devuelve 422 sin adjunto, sin description valida, al recibir sin comunicar y
 
     Sanctum::actingAs($semilla['auditor'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/comunicar", [
-        'descripcion' => 'Cort',
-        'adjunto' => UploadedFile::fake()->create('oficio_hallazgos.pdf', 100, 'application/pdf'),
-    ])->assertStatus(422)
-        ->assertJsonValidationErrors('descripcion');
-
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/comunicar", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/comunicar", [
         'descripcion' => 'La comunicación de hallazgos sin oficio adjunto no puede tramitarse (test).',
     ])->assertStatus(422)
         ->assertJsonValidationErrors('adjunto');
@@ -316,29 +310,29 @@ it('devuelve 422 sin adjunto, sin description valida, al recibir sin comunicar y
     $sinComunicar = descargoCrearExpediente($semilla['ejecucion']->id, $semilla['ac055']->id, $semilla['tecnico']->id);
     descargoAsignar($sinComunicar, $semilla['auditor']);
 
-    $this->postJson("/api/expedientes/{$sinComunicar->id}/descargos/recibir", [
+    $this->postMultipart("/api/expedientes/{$sinComunicar->id}/descargos/recibir", [
         'descripcion' => 'Se intenta recibir descargos sin haberlos comunicado previamente (test).',
         'adjunto' => UploadedFile::fake()->create('escrito_descargos.pdf', 100, 'application/pdf'),
     ])->assertStatus(422)
         ->assertJsonValidationErrors('expediente');
 
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/comunicar", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/comunicar", [
         'descripcion' => 'Comunicación válida en la primera ronda de hallazgos (test).',
         'adjunto' => UploadedFile::fake()->create('oficio_hallazgos.pdf', 100, 'application/pdf'),
     ])->assertCreated();
 
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/comunicar", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/comunicar", [
         'descripcion' => 'Segunda comunicación de hallazgos para duplicar la fase (test).',
         'adjunto' => UploadedFile::fake()->create('oficio_hallazgos.pdf', 100, 'application/pdf'),
     ])->assertStatus(422)
         ->assertJsonValidationErrors('expediente');
 
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/recibir", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/recibir", [
         'descripcion' => 'Recepción válida de la primera ronda de descargos (test).',
         'adjunto' => UploadedFile::fake()->create('escrito_descargos.pdf', 100, 'application/pdf'),
     ])->assertCreated();
 
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/recibir", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/recibir", [
         'descripcion' => 'Segunda recepción de descargos sin sub-reloj abierto (test).',
         'adjunto' => UploadedFile::fake()->create('escrito_descargos.pdf', 100, 'application/pdf'),
     ])->assertStatus(422)
@@ -356,12 +350,12 @@ it('cancela la deuda de plazo: al reanudar sin días hábiles restantes el lími
 
     Sanctum::actingAs($semilla['auditor'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/comunicar", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/comunicar", [
         'descripcion' => 'Comunicación de hallazgos cuando el reloj ya estaba por vencer hoy mismo (test).',
         'adjunto' => UploadedFile::fake()->create('oficio_hallazgos.pdf', 100, 'application/pdf'),
     ])->assertCreated();
 
-    $this->postJson("/api/expedientes/{$expediente->id}/descargos/recibir", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/recibir", [
         'descripcion' => 'Recepción de descargos con el reloj principal sin días hábiles sobrantes (test).',
         'adjunto' => UploadedFile::fake()->create('escrito_descargos.pdf', 100, 'application/pdf'),
     ])->assertCreated();

@@ -24,7 +24,8 @@ class AprobarVistoBuenoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'descripcion' => ['required', 'string', 'min:10', 'max:5000'],
+            'descripcion' => ['nullable', 'string', 'max:5000'],
+            'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ];
     }
 

@@ -40,8 +40,8 @@ class RemitirUnidadRequest extends FormRequest
                     ->where('activa', true)
                     ->where('codigo', '!=', Unidad::CODIGO_CONTROL)),
             ],
-            'motivo' => ['required', 'string', 'min:20', 'max:5000'],
-            'adjunto' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
+            'motivo' => ['nullable', 'string', 'max:5000'],
+            'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ];
     }
 

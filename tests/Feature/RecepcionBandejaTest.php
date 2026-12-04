@@ -219,6 +219,20 @@ it('expone recepcionado en la bandeja del operador', function () {
     expect($despues->json('data.0.recepcionado'))->toBeTrue();
 });
 
+it('exponde en meta si la recepcion se registro en esta apertura', function () {
+    $s = recepcionBandejaSemilla();
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $this->getJson('/api/expedientes/'.$s['expediente']->id)
+        ->assertOk()
+        ->assertJsonPath('meta.recepcion_registrada', true);
+
+    $this->getJson('/api/expedientes/'.$s['expediente']->id)
+        ->assertOk()
+        ->assertJsonPath('meta.recepcion_registrada', false);
+});
+
 it('no cambia estado ni plazos al registrar la recepcion', function () {
     $s = recepcionBandejaSemilla();
 

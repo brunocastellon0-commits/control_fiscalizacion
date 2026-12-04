@@ -306,7 +306,7 @@ it('ratifica el rechazo dejando el expediente en ARCHIVO_DEFINITIVO con la bande
         'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 32, 'application/pdf'),
     ])->assertCreated();
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/resolver", [
+    $this->postConArchivo("/api/expedientes/{$expediente->id}/impugnacion/resolver", [
         'ratifica' => true,
         'justificacion' => 'Se ratifica el rechazo de la denuncia original por los fundamentos citados (test).',
     ])->assertOk();
@@ -348,7 +348,7 @@ it('revoca el rechazo y pasa automáticamente a EN_PLANIFICACION con el operador
         'archivo' => UploadedFile::fake()->create('impugnacion.pdf', 32, 'application/pdf'),
     ])->assertCreated();
 
-    $this->postJson("/api/expedientes/{$expediente->id}/impugnacion/resolver", [
+    $this->postConArchivo("/api/expedientes/{$expediente->id}/impugnacion/resolver", [
         'ratifica' => false,
         'justificacion' => 'Se revoca el rechazo por haberse subsanado los fundamentos que lo motivaron (test).',
     ])->assertOk();
