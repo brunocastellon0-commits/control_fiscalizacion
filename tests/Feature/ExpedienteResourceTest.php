@@ -25,7 +25,7 @@ function paso6ExpedienteCompleto(bool $conPlazoVigente = true): Expediente
     $estado = CatalogoEstado::factory()->create();
 
     $expediente = Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,
@@ -103,7 +103,7 @@ it('transforma el expediente con sus datos, asignacion y semaforo', function () 
 
         expect($salida)
             ->toHaveKey('id', $expediente->id)
-            ->toHaveKey('nurej_code', $expediente->nurej_code)
+            ->toHaveKey('nured_code', $expediente->nured_code)
             ->toHaveKey('via', 'INGRESO_VERBAL')
             ->toHaveKey('resumen_hechos', $expediente->resumen_hechos)
             ->and($salida['reglamento']['id'])->toBe($expediente->reglamento->id)

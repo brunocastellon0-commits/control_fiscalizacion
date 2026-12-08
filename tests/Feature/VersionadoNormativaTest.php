@@ -55,7 +55,7 @@ function versionadoSemillaNormativa(): array
     ]);
 
     $expediente = Expediente::create([
-        'nurej_code' => 'RN06-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'RN06-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamentoOrigen->id,
         'estado_actual_id' => $estado->id,
@@ -120,10 +120,10 @@ it('la creación de expedientes e hijos sigue funcionando con reglamento_id', fu
 
     expect($apertura->reglamento_id)->toBe($semilla['reglamentoOrigen']->id);
 
-    // Mismo mecanismo de creación de hijos (NurejHijoService usa create()).
+    // Mismo mecanismo de creación de hijos (NuredHijoService usa create()).
     $hijo = Expediente::create([
-        'nurej_code' => '2026-'.fake()->unique()->numberBetween(10000, 99999).'-1',
-        'nurej_padre_id' => $apertura->id,
+        'nured_code' => '2026-'.fake()->unique()->numberBetween(10000, 99999).'-1',
+        'expediente_padre_id' => $apertura->id,
         'via' => $apertura->via,
         'reglamento_id' => $apertura->reglamento_id,
         'estado_actual_id' => $semilla['estado']->id,

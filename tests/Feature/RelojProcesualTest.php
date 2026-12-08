@@ -98,7 +98,7 @@ function relojProcesualSemilla(): array
 function relojProcesualCrearExpediente(int $estadoId, int $creadorId, int $reglamentoId): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $reglamentoId,

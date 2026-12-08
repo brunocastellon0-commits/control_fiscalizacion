@@ -361,7 +361,7 @@ class EvaluacionAdmisibilidadService
                 titulo: 'Subsanación aceptada',
                 detalle: sprintf(
                     'El expediente %s subsanó los requisitos observados y pasó a planificación. Los PDF quedan disponibles para su revisión; no requiere su aprobación.',
-                    $expediente->nurej_code,
+                    $expediente->nured_code,
                 ),
                 categoria: 'subsanacion',
                 adjunto: $adjunto,
@@ -611,7 +611,7 @@ class EvaluacionAdmisibilidadService
             titulo: $titulo,
             detalle: sprintf(
                 'El expediente %s tiene un aviso generado para el ciudadano. Solo se notifica a la Encargada para su visto de revisado; no requiere su aprobación.',
-                $expediente->nurej_code,
+                $expediente->nured_code,
             ),
             categoria: $esRechazo ? 'rechazo' : 'observacion',
             adjunto: $adjunto,

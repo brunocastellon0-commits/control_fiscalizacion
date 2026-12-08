@@ -75,7 +75,7 @@ function frcExpediente(Usuario $creadoPor): Expediente
     $reglamento = Reglamento::factory()->create();
 
     return Expediente::create([
-        'nurej_code' => 'NUREJ-FRC-'.fake()->unique()->numerify('######'),
+        'nured_code' => 'NURED-FRC-'.fake()->unique()->numerify('######'),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,

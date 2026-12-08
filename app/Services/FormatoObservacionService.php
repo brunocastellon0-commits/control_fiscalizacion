@@ -98,6 +98,6 @@ class FormatoObservacionService
 
     private function nombreFormato(Expediente $expediente): string
     {
-        return 'formato-observacion-'.(string) preg_replace('/[^A-Za-z0-9_-]/', '-', $expediente->nurej_code).'.pdf';
+        return 'formato-observacion-'.(string) preg_replace('/[^A-Za-z0-9_-]/', '-', $expediente->nured_code).'.pdf';
     }
 }

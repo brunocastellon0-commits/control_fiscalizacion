@@ -1,121 +1,88 @@
 @extends('layouts.app')
 
 @section('titulo', 'Requisitos de admisibilidad')
+@section('subtitulo', 'Administre el catálogo de requisitos por reglamento sin modificar el código.')
+@section('acciones')
+    <button type="button" @click="$dispatch('nuevo-requisito')"
+        class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#0F4C3A] text-white text-sm font-semibold hover:bg-[#0B3A2C] transition whitespace-nowrap">
+        <i class="fa-solid fa-plus"></i> Nuevo requisito
+    </button>
+@endsection
 
 @section('contenido')
 
 <div
-    class="p-6"
+    class="p-6 flex flex-col gap-3 lg:h-[calc(100dvh-7.75rem)]"
     x-data="gestionRequisitos()"
     x-init="cargar()"
+    @nuevo-requisito.window="abrirCrear()"
 >
 
-    <!-- ENCABEZADO -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
-
-        <div>
-            <h1 class="text-xl font-bold text-grafito">
-                Requisitos de admisibilidad
-            </h1>
-
-            <p class="text-sm text-gris">
-                Administre el catálogo de requisitos por reglamento sin modificar el código.
-            </p>
-        </div>
-
-        <button
-            @click="abrirCrear()"
-            class="bg-verde-profundo text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-verde-institucional transition"
-        >
-            <i class="fa-solid fa-plus mr-1.5"></i>
-            Nuevo requisito
-        </button>
-
-    </div>
-
     <!-- FILTROS -->
-    <div class="bg-white rounded-xl border border-gris-claro shadow p-4 mb-5">
-
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-
-            <div class="md:col-span-2">
-                <label class="block text-xs font-medium text-grafito mb-1">
-                    Buscar
-                </label>
-
-                <input
-                    type="text"
-                    x-model="filtros.buscar"
-                    @input.debounce.400ms="cargar()"
-                    placeholder="Descripción del requisito"
-                    class="w-full border border-gris-claro rounded-lg px-3 py-2 text-sm"
-                >
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-3 shrink-0">
+        <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+            <div class="flex items-center gap-2 shrink-0">
+                <h2 class="text-base font-bold text-slate-800 whitespace-nowrap">Filtros de búsqueda</h2>
             </div>
 
-            <div>
-                <label class="block text-xs font-medium text-grafito mb-1">
-                    Reglamento
-                </label>
+            <div class="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2 w-full lg:w-auto lg:ml-auto">
+                <div class="relative sm:w-64 lg:w-72">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                    <input type="text" x-model="filtros.buscar" @input.debounce.400ms="cargar()" aria-label="Buscar"
+                        placeholder="Buscar por descripción..."
+                        class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm text-slate-800 focus:border-slate-500 focus:ring-slate-500">
+                </div>
 
-                <select
-                    x-model="filtros.reglamento_id"
-                    @change="cargar()"
-                    class="w-full border border-gris-claro rounded-lg px-3 py-2 text-sm"
-                >
-                    <option value="">Todos</option>
-
+                <select x-model="filtros.reglamento_id" @change="cargar()" aria-label="Reglamento"
+                    class="sm:w-56 border border-gray-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:border-slate-500 focus:ring-slate-500">
+                    <option value="">Todos los reglamentos</option>
                     <template x-for="reglamento in reglamentos" :key="reglamento.id">
-                        <option
-                            :value="reglamento.id"
-                            x-text="`${reglamento.codigo} — ${reglamento.nombre}`"
-                        ></option>
+                        <option :value="reglamento.id" x-text="`${reglamento.codigo} — ${reglamento.nombre}`"></option>
                     </template>
                 </select>
-            </div>
 
-            <div>
-                <label class="block text-xs font-medium text-grafito mb-1">
-                    Estado
-                </label>
-
-                <select
-                    x-model="filtros.activo"
-                    @change="cargar()"
-                    class="w-full border border-gris-claro rounded-lg px-3 py-2 text-sm"
-                >
-                    <option value="">Todos</option>
+                <select x-model="filtros.activo" @change="cargar()" aria-label="Estado"
+                    class="sm:w-40 border border-gray-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:border-slate-500 focus:ring-slate-500">
+                    <option value="">Todos los estados</option>
                     <option value="1">Activos</option>
                     <option value="0">Inactivos</option>
                 </select>
+
+                <button type="button" @click="limpiarFiltros()"
+                    class="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-gray-100 transition whitespace-nowrap">
+                    <i class="fa-solid fa-filter-circle-xmark"></i> Limpiar
+                </button>
+                <button type="button" @click="cargar()" :disabled="cargando"
+                    class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-gray-50 transition whitespace-nowrap disabled:opacity-50">
+                    <i class="fa-solid fa-arrows-rotate" :class="{ 'fa-spin': cargando }"></i> Actualizar
+                </button>
             </div>
-
         </div>
-
     </div>
 
     <!-- ERROR / AVISO -->
     <template x-if="error">
-        <div class="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 mb-5 text-sm">
+        <div class="shrink-0 bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm">
             <i class="fa-solid fa-circle-exclamation mr-2"></i>
             <span x-text="error"></span>
         </div>
     </template>
 
     <!-- TABLA -->
-    <div class="bg-white rounded-xl border border-gris-claro shadow overflow-hidden">
+    <div class="flex-1 min-h-0 flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
 
-        <div class="overflow-x-auto">
+        <div class="flex-1 min-h-0 overflow-auto">
 
-            <table class="w-full text-sm">
+            <table class="min-w-full text-sm border-separate border-spacing-0">
 
-                <thead class="bg-fondo border-b border-gris-claro">
+                <thead class="sticky top-0 z-10 bg-[#0F4C3A] text-white">
                     <tr>
-                        <th class="text-left px-4 py-3 font-semibold text-grafito">Orden</th>
-                        <th class="text-left px-4 py-3 font-semibold text-grafito">Requisito</th>
-                        <th class="text-left px-4 py-3 font-semibold text-grafito">Reglamento</th>
-                        <th class="text-center px-4 py-3 font-semibold text-grafito">Crítico</th>
-                        <th class="text-center px-4 py-3 font-semibold text-grafito">Estado</th>
-                        <th class="text-right px-4 py-3 font-semibold text-grafito">Acciones</th>
+                        <th class="text-left px-3 py-3 font-semibold text-white">Orden</th>
+                        <th class="text-left px-3 py-3 font-semibold text-white">Requisito</th>
+                        <th class="text-left px-3 py-3 font-semibold text-white">Reglamento</th>
+                        <th class="text-center px-3 py-3 font-semibold text-white">Crítico</th>
+                        <th class="text-center px-3 py-3 font-semibold text-white">Estado</th>
+                        <th class="text-right px-3 py-3 font-semibold text-white">Acciones</th>
                     </tr>
                 </thead>
 
@@ -124,7 +91,7 @@
                     <!-- CARGANDO -->
                     <template x-if="cargando">
                         <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-gris">
+                            <td colspan="6" class="px-3 py-8 text-center text-gris">
                                 <i class="fa-solid fa-spinner fa-spin mr-2"></i>
                                 Cargando requisitos...
                             </td>
@@ -134,20 +101,20 @@
                     <!-- VACÍO -->
                     <template x-if="!cargando && requisitos.length === 0">
                         <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-gris">
+                            <td colspan="6" class="px-3 py-8 text-center text-gris">
                                 No hay requisitos registrados con los filtros seleccionados.
                             </td>
                         </tr>
                     </template>
 
                     <!-- FILAS -->
-                    <template x-for="requisito in requisitos" :key="requisito.id">
-                        <tr class="border-b border-gris-claro last:border-0 hover:bg-fondo/60">
-                            <td class="px-4 py-3 text-gris" x-text="requisito.orden"></td>
+                    <template x-for="requisito in requisitosPaginados()" :key="requisito.id">
+                        <tr class="border-b border-gray-300 hover:bg-gray-50/70 transition-colors">
+                            <td class="px-3 py-3 border-b border-gray-300 text-gris" x-text="requisito.orden"></td>
 
-                            <td class="px-4 py-3 text-grafito" x-text="requisito.descripcion"></td>
+                            <td class="px-3 py-3 border-b border-gray-300 text-grafito" x-text="requisito.descripcion"></td>
 
-                            <td class="px-4 py-3 text-gris">
+                            <td class="px-3 py-3 border-b border-gray-300 text-gris">
                                 <span
                                     x-text="requisito.reglamento
                                         ? `${requisito.reglamento.codigo} — ${requisito.reglamento.nombre}`
@@ -155,7 +122,7 @@
                                 ></span>
                             </td>
 
-                            <td class="px-4 py-3 text-center">
+                            <td class="px-3 py-3 border-b border-gray-300 text-center">
                                 <span
                                     class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
                                     :class="requisito.es_critico
@@ -165,7 +132,7 @@
                                 ></span>
                             </td>
 
-                            <td class="px-4 py-3 text-center">
+                            <td class="px-3 py-3 border-b border-gray-300 text-center">
                                 <span
                                     class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
                                     :class="requisito.activo
@@ -175,7 +142,7 @@
                                 ></span>
                             </td>
 
-                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <td class="px-3 py-3 border-b border-gray-300 text-right whitespace-nowrap">
                                 <button
                                     @click="abrirEditar(requisito)"
                                     class="text-verde-profundo hover:text-verde-institucional px-2 py-1"
@@ -211,6 +178,32 @@
 
         </div>
 
+    </div>
+
+    <!-- PAGINACIÓN -->
+    <div x-show="!error && requisitos.length > 0"
+        class="shrink-0 bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <p class="text-sm text-slate-700">
+            Mostrando <span class="font-medium text-slate-800" x-text="rangoDesde()"></span>
+            - <span class="font-medium text-slate-800" x-text="rangoHasta()"></span>
+            de <span class="font-medium text-slate-800" x-text="requisitos.length"></span> registros
+        </p>
+        <div class="flex items-center gap-1.5">
+            <button type="button" @click="cambiarPagina(pagina - 1)" :disabled="pagina <= 1"
+                class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Página anterior">
+                <i class="fa-solid fa-chevron-left text-xs"></i>
+            </button>
+            <template x-for="n in totalPaginas()" :key="`p-${n}`">
+                <button type="button" @click="cambiarPagina(n)"
+                    class="w-9 h-9 rounded-lg text-sm font-semibold transition"
+                    :class="n === pagina ? 'bg-slate-800 text-white' : 'bg-gray-100 text-slate-700 hover:bg-gray-200'"
+                    x-text="n"></button>
+            </template>
+            <button type="button" @click="cambiarPagina(pagina + 1)" :disabled="pagina >= totalPaginas()"
+                class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Página siguiente">
+                <i class="fa-solid fa-chevron-right text-xs"></i>
+            </button>
+        </div>
     </div>
 
     <!-- MODAL CREAR / EDITAR -->
@@ -362,6 +355,8 @@ function gestionRequisitos() {
             reglamento_id: '',
             activo: '',
         },
+        pagina: 1,
+        porPagina: 15,
         formulario: {
             reglamento_id: '',
             descripcion: '',
@@ -373,6 +368,7 @@ function gestionRequisitos() {
         async cargar() {
             this.cargando = true;
             this.error = null;
+            this.pagina = 1;
 
             try {
                 const parametros = new URLSearchParams();
@@ -404,6 +400,43 @@ function gestionRequisitos() {
             } finally {
                 this.cargando = false;
             }
+        },
+
+        requisitosPaginados() {
+            const inicio = (this.pagina - 1) * this.porPagina;
+            return this.requisitos.slice(inicio, inicio + this.porPagina);
+        },
+
+        totalPaginas() {
+            return Math.max(1, Math.ceil(this.requisitos.length / this.porPagina));
+        },
+
+        rangoDesde() {
+            if (this.requisitos.length === 0) {
+                return 0;
+            }
+            return (this.pagina - 1) * this.porPagina + 1;
+        },
+
+        rangoHasta() {
+            return Math.min(this.pagina * this.porPagina, this.requisitos.length);
+        },
+
+        cambiarPagina(pagina) {
+            if (pagina < 1 || pagina > this.totalPaginas()) {
+                return;
+            }
+            this.pagina = pagina;
+        },
+
+        limpiarFiltros() {
+            this.filtros = {
+                buscar: '',
+                reglamento_id: '',
+                activo: '',
+            };
+            this.pagina = 1;
+            this.cargar();
         },
 
         abrirCrear() {

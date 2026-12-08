@@ -50,14 +50,14 @@ function raSemilla(): array
 
 function raExpediente(
     array $s,
-    string $nurej,
+    string $nured,
     string $via,
     int $estadoId,
     ?Reglamento $reglamento = null,
     ?string $numeroHojaRuta = null,
 ): Expediente {
     return Expediente::create([
-        'nurej_code' => $nurej,
+        'nured_code' => $nured,
         'via' => $via,
         'numero_hoja_ruta' => $numeroHojaRuta,
         'reglamento_id' => ($reglamento ?? $s['ac022'])->id,
@@ -93,12 +93,12 @@ function raPoblar(): array
     $s = raSemilla();
 
     // Pendiente de sorteo, sin asignar, ingreso verbal y reglamento AC-022.
-    raExpediente($s, '2026-00001', Expediente::VIA_INGRESO_VERBAL, $s['pendienteSorteo']->id);
+    raExpediente($s, '30101260001', Expediente::VIA_INGRESO_VERBAL, $s['pendienteSorteo']->id);
 
     // En evaluación, asignado al Técnico, con plazo vencido (fuera de plazo).
     $conPlazo = raExpediente(
         $s,
-        '2026-00002',
+        '30101260002',
         Expediente::VIA_INGRESO_DISTRITAL,
         $s['evaluacion']->id,
         $s['ac054'],
@@ -118,7 +118,7 @@ function raPoblar(): array
     // En evaluación, sin asignar, ingreso verbal y reglamento AC-055.
     raExpediente(
         $s,
-        '2026-00003',
+        '30101260003',
         Expediente::VIA_INGRESO_VERBAL,
         $s['evaluacion']->id,
         $s['ac055'],
@@ -181,7 +181,7 @@ it('el dashboard del ADMIN refleja totales verificables: usuarios, expedientes, 
         ->and($porOrigen->firstWhere('via', Expediente::VIA_INGRESO_DISTRITAL)['origen'])->toBe('Ingreso desde distrital');
 
     expect($respuesta->json('semaforo.total_fuera_de_plazo'))->toBe(1)
-        ->and($respuesta->json('expedientes_fuera_de_plazo.0.nurej_code'))->toBe('2026-00002')
+        ->and($respuesta->json('expedientes_fuera_de_plazo.0.nured_code'))->toBe('30101260002')
         ->and($respuesta->json('feriados_proximos.0.fecha'))->toBe(now()->addDays(15)->toDateString())
         ->and($respuesta->json('seguridad.intentos_fallidos_24h'))->toBe(0);
 });
@@ -203,16 +203,16 @@ it('el monitoreo del ADMIN devuelve resumen coherente y filtra por estado, respo
 
     $porEstado = $this->getJson('/api/admin/monitoreo?estado=FUERA_DE_PLAZO')->assertOk();
     expect($porEstado->json('data'))->toHaveCount(1)
-        ->and($porEstado->json('data.0.nurej'))->toBe('2026-00002')
+        ->and($porEstado->json('data.0.nurej'))->toBe('30101260002')
         ->and($porEstado->json('resumen.total'))->toBe(1);
 
     $porResponsable = $this->getJson('/api/admin/monitoreo?responsable=TECNICO')->assertOk();
     expect($porResponsable->json('data'))->toHaveCount(1)
         ->and($porResponsable->json('data.0.responsable.id'))->toBe($s['tecnico']->id);
 
-    $porBuscar = $this->getJson('/api/admin/monitoreo?buscar=2026-00001')->assertOk();
+    $porBuscar = $this->getJson('/api/admin/monitoreo?buscar=30101260001')->assertOk();
     expect($porBuscar->json('data'))->toHaveCount(1)
-        ->and($porBuscar->json('data.0.nurej'))->toBe('2026-00001');
+        ->and($porBuscar->json('data.0.nurej'))->toBe('30101260001');
 });
 
 it('prohíbe el dashboard y el monitoreo a un ADMIN inactivo (coherencia con EnsureAdmin y UsuarioPolicy)', function () {

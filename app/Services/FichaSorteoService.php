@@ -32,7 +32,9 @@ class FichaSorteoService
         Expediente $expediente,
         Usuario $ganador,
         Usuario $encargada,
+        ?string $descripcion,
         Actuado $actuado,
+        ?string $rutaDestino = null,
     ): string {
         $expediente->loadMissing([
             'reglamento',
@@ -49,17 +51,24 @@ class FichaSorteoService
             $actuado->hash_actuado,
         ]);
 
-        $contenido = $this->documentoPdf->renderizar('expedientes.ficha-sorteo-pdf', [
-            'expediente' => $expediente,
-            'ganador' => $ganador,
-            'encargada' => $encargada,
-            'actuado' => $actuado,
-            'sello' => $sello,
-            'logo' => $this->documentoPdf->logoBase64(),
-            'generadoEn' => now(),
-        ]);
+        $contenido = $this->documentoPdf->renderizar('expedientes.ficha-sorteo-pdf', array_merge(
+            $this->documentoPdf->datosDocumento(
+                $expediente,
+                DocumentoPdfService::TIPO_FICHA_SORTEO,
+                $actuado->fecha_hora ?? now(),
+            ),
+            [
+                'expediente' => $expediente,
+                'ganador' => $ganador,
+                'encargada' => $encargada,
+                'descripcion' => $descripcion,
+                'actuado' => $actuado,
+                'sello' => $sello,
+                'generadoEn' => now(),
+            ],
+        ));
 
-        $ruta = $this->documentoPdf->rutaFichaSorteo($expediente);
+        $ruta = $rutaDestino ?? $this->documentoPdf->rutaFichaSorteo($expediente);
 
         Storage::disk(DocumentoPdfService::DISCO)->put($ruta, $contenido);
 
@@ -78,7 +87,7 @@ class FichaSorteoService
      * Reconstruye la ficha cuando el PDF no está disponible, usando el último
      * sorteo y la asignación registrada.
      */
-    public function regenerar(Expediente $expediente, Usuario $encargada): string
+    public function regenerar(Expediente $expediente, ?Usuario $encargada = null): string
     {
         $actuado = $expediente->actuados()
             ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_SORTEO_INICIAL'))
@@ -96,11 +105,24 @@ class FichaSorteoService
             ]);
         }
 
+        $actuado->loadMissing('usuario');
+        $encargada ??= $actuado->usuario ?? $asignacion->usuario;
+
+        if ($encargada === null) {
+            throw ValidationException::withMessages([
+                'ficha_sorteo' => 'No se encontró la encargada que ejecutó el sorteo.',
+            ]);
+        }
+
+        $descripcion = $actuado->contenido['descripcion'] ?? null;
+
         return $this->generar(
             expediente: $expediente,
             ganador: $asignacion->usuario,
             encargada: $encargada,
+            descripcion: is_string($descripcion) ? $descripcion : null,
             actuado: $actuado,
+            rutaDestino: filled($expediente->ficha_sorteo_path) ? $expediente->ficha_sorteo_path : null,
         );
     }
 
@@ -154,15 +176,24 @@ class FichaSorteoService
         $ganador = $asignacion->usuario;
         $ganador->loadMissing('rol');
 
-        return view('expedientes.ficha-sorteo-pdf', [
-            'expediente' => $expediente,
-            'ganador' => $ganador,
-            'encargada' => $actuado->usuario ?? $ganador,
-            'actuado' => $actuado,
-            'sello' => '',
-            'logo' => null,
-            'generadoEn' => now(),
-        ]);
+        $descripcion = $actuado->contenido['descripcion'] ?? null;
+
+        return view('expedientes.ficha-sorteo-pdf', array_merge(
+            $this->documentoPdf->datosDocumento(
+                $expediente,
+                DocumentoPdfService::TIPO_FICHA_SORTEO,
+                $actuado->fecha_hora ?? now(),
+            ),
+            [
+                'expediente' => $expediente,
+                'ganador' => $ganador,
+                'encargada' => $actuado->usuario ?? $ganador,
+                'descripcion' => is_string($descripcion) ? $descripcion : null,
+                'actuado' => $actuado,
+                'sello' => '',
+                'generadoEn' => now(),
+            ],
+        ));
     }
 
     public function eliminar(?string $ruta): void

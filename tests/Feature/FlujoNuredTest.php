@@ -11,13 +11,10 @@ use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 function fnSemilla(): array
 {
-    Storage::fake('local');
-
     $rolEncargada = Rol::factory()->create(['codigo' => Rol::CODIGO_ENCARGADA]);
     $rolTecnico = Rol::factory()->create(['codigo' => Rol::CODIGO_TECNICO]);
     $encargada = Usuario::factory()->create(['rol_id' => $rolEncargada->id, 'activo' => true]);
@@ -31,7 +28,7 @@ function fnSemilla(): array
 
     $actCreacionHijo = CatalogoActuado::create([
         'codigo' => 'ACT_CREACION_NUREJ_HIJO',
-        'nombre' => 'Creación de NUREJ Hijo',
+        'nombre' => 'Creación de NURED Hijo',
         'fase' => 'INVESTIGACION',
         'rol_id' => $rolEncargada->id,
         'reglamento_id' => null,
@@ -65,7 +62,7 @@ function fnSemilla(): array
 function fnCrearPadre(array $semilla, bool $conHistorial = false): Expediente
 {
     $padre = Expediente::create([
-        'nurej_code' => '2026-00001',
+        'nured_code' => '30101260001',
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $semilla['ac022']->id,
         'estado_actual_id' => $semilla['ejecucion']->id,
@@ -99,7 +96,7 @@ function fnCrearPadre(array $semilla, bool $conHistorial = false): Expediente
     ]);
 
     // B1.5 (D-P1): informe técnico habilitante exigido por la matriz de
-    // derivaciones antes de poder derivar un NUREJ Hijo.
+    // derivaciones antes de poder derivar un NURED Hijo.
     Actuado::create([
         'expediente_id' => $padre->id,
         'catalogo_actuado_id' => $semilla['actInformeConRec']->id,
@@ -147,19 +144,19 @@ it('las líneas de tiempo son independientes: los actuados del hijo jamás apare
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postConAdjunto("/api/expedientes/{$padre->id}/nurej-hijo", [
+    $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Derivación para causa independiente con alcance de auditoría especial.',
         'via_destino' => 'JURIDICO',
     ])->assertCreated();
 
-    $hijo = Expediente::where('nurej_padre_id', $padre->id)->firstOrFail();
+    $hijo = Expediente::where('expediente_padre_id', $padre->id)->firstOrFail();
 
     $actuadoHijo = Actuado::create([
         'expediente_id' => $hijo->id,
         'catalogo_actuado_id' => $semilla['actCreacionHijo']->id,
         'usuario_id' => $semilla['encargada']->id,
         'estado_nuevo_id' => $hijo->estado_actual_id,
-        'contenido' => ['descripcion' => 'Actuado propio del NUREJ Hijo'],
+        'contenido' => ['descripcion' => 'Actuado propio del NURED Hijo'],
     ])->refresh();
 
     $detallePadre = $this->getJson("/api/expedientes/{$padre->id}")
@@ -182,7 +179,7 @@ it('las líneas de tiempo son independientes: los actuados del hijo jamás apare
         ->map(fn ($actuado) => $actuado['descripcion'] ?? null)
         ->all();
 
-    expect($contenidosPadre)->not->toContain('Actuado propio del NUREJ Hijo')
+    expect($contenidosPadre)->not->toContain('Actuado propio del NURED Hijo')
         ->and($contenidosPadre)->toContain('Actuado previo del padre en su línea de tiempo');
 });
 
@@ -192,19 +189,19 @@ it('el hijo no hereda plazos ni asignaciones y su segunda derivación usa correl
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postConAdjunto("/api/expedientes/{$padre->id}/nurej-hijo", [
+    $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Primera derivación con motivo suficientemente largo para el validador.',
         'via_destino' => 'JURIDICO',
     ])->assertCreated()
-        ->assertJsonPath('data.nurej_code', '2026-00001-1');
+        ->assertJsonPath('data.nured_code', '30101260001-01');
 
-    $this->postConAdjunto("/api/expedientes/{$padre->id}/nurej-hijo", [
+    $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Segunda derivación con motivo suficientemente largo para el validador.',
         'via_destino' => 'FINANCIERO',
     ])->assertCreated()
-        ->assertJsonPath('data.nurej_code', '2026-00001-2');
+        ->assertJsonPath('data.nured_code', '30101260001-02');
 
-    $hijos = Expediente::where('nurej_padre_id', $padre->id)->get();
+    $hijos = Expediente::where('expediente_padre_id', $padre->id)->get();
 
     expect($hijos)->toHaveCount(2)
         ->and($hijos->every(fn (Expediente $hijo) => $hijo->plazos()->count() === 0 && $hijo->asignaciones()->count() === 0))->toBeTrue()
@@ -218,12 +215,12 @@ it('las partes copiadas al hijo son copias independientes: modificar las del hij
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postConAdjunto("/api/expedientes/{$padre->id}/nurej-hijo", [
+    $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Derivación para prueba de independencia de partes entre causas.',
         'via_destino' => 'JURIDICO',
     ])->assertCreated();
 
-    $hijo = Expediente::where('nurej_padre_id', $padre->id)->firstOrFail();
+    $hijo = Expediente::where('expediente_padre_id', $padre->id)->firstOrFail();
 
     expect($hijo->partesVigentes()->count())->toBe(2)
         ->and($padre->partesVigentes()->count())->toBe(2);
@@ -238,25 +235,25 @@ it('las partes copiadas al hijo son copias independientes: modificar las del hij
         ->and($parteHijo->nombre_completo)->toBe('Nombre Modificado Solo En El Hijo');
 });
 
-it('devuelve 422 al intentar derivar un NUREJ desde un expediente ya derivado (RN-10)', function () {
+it('devuelve 422 al intentar derivar un NURED desde un expediente ya derivado (RN-10)', function () {
     $semilla = fnSemilla();
     $padre = fnCrearPadre($semilla);
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postConAdjunto("/api/expedientes/{$padre->id}/nurej-hijo", [
+    $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Primera derivación con motivo suficientemente largo para el validador.',
         'via_destino' => 'JURIDICO',
     ])->assertCreated();
 
-    $hijo = Expediente::where('nurej_padre_id', $padre->id)->firstOrFail();
+    $hijo = Expediente::where('expediente_padre_id', $padre->id)->firstOrFail();
 
-    $this->postConAdjunto("/api/expedientes/{$hijo->id}/nurej-hijo", [
+    $this->postJson("/api/expedientes/{$hijo->id}/nured-hijo", [
         'motivo' => 'Intento de sub-derivación rechazado por la regla RN-10 del sistema.',
         'via_destino' => 'JURIDICO',
     ])->assertStatus(422)
         ->assertJsonPath('message', 'No se pueden generar NURED hijos de un expediente ya derivado (RN-10).');
 
-    expect(Expediente::where('nurej_padre_id', $hijo->id)->count())->toBe(0)
-        ->and(Expediente::where('nurej_padre_id', $padre->id)->count())->toBe(1);
+    expect(Expediente::where('expediente_padre_id', $hijo->id)->count())->toBe(0)
+        ->and(Expediente::where('expediente_padre_id', $padre->id)->count())->toBe(1);
 });

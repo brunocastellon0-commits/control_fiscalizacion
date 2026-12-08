@@ -45,8 +45,8 @@ class Expediente extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'nurej_code',
-        'nurej_padre_id',
+        'nured_code',
+        'expediente_padre_id',
         'via',
         'numero_hoja_ruta',
         'naturaleza',
@@ -70,6 +70,9 @@ class Expediente extends Model
      * actualización de `reglamento_id` (update(), forceFill()->save(),
      * asignación directa + save()) sin afectar la creación de expedientes
      * ni la de hijos mediante Expediente::create().
+     *
+     * El NURED también es inmutable una vez asignado: identifica la causa
+     * durante toda su vida administrativa y no puede regenerarse.
      */
     protected static function booted(): void
     {
@@ -79,17 +82,42 @@ class Expediente extends Model
                     'RN-06: el reglamento de una causa no puede modificarse después de su creación (inmutabilidad normativa).'
                 );
             }
+
+            if ($expediente->isDirty('nured_code')) {
+                throw new DomainException(
+                    'El código NURED de una causa no puede modificarse después de su creación.'
+                );
+            }
         });
+    }
+
+    /**
+     * Alias de lectura para las vistas y documentos existentes que aún
+     * usan el nombre anterior. El valor devuelto siempre es el NURED.
+     *
+     * @deprecated Usar `nured_code`.
+     */
+    public function getNurejCodeAttribute(): ?string
+    {
+        return $this->nured_code;
+    }
+
+    /**
+     * @deprecated Usar `expediente_padre_id`.
+     */
+    public function getNurejPadreIdAttribute(): ?int
+    {
+        return $this->expediente_padre_id;
     }
 
     public function padre(): BelongsTo
     {
-        return $this->belongsTo(Expediente::class, 'nurej_padre_id');
+        return $this->belongsTo(Expediente::class, 'expediente_padre_id');
     }
 
     public function hijos(): HasMany
     {
-        return $this->hasMany(Expediente::class, 'nurej_padre_id');
+        return $this->hasMany(Expediente::class, 'expediente_padre_id');
     }
 
     public function reglamento(): BelongsTo

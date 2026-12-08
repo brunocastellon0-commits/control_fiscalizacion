@@ -26,7 +26,7 @@ class HistorialEncargadaController extends Controller
         $expedientes = Expediente::query()
             ->when($filtros['busqueda'] ?? null, function ($consulta, string $busqueda): void {
                 $consulta->where(function ($consultaFiltro) use ($busqueda): void {
-                    $consultaFiltro->where('nurej_code', 'like', '%'.$busqueda.'%')
+                    $consultaFiltro->where('nured_code', 'like', '%'.$busqueda.'%')
                         ->orWhere('resumen_hechos', 'like', '%'.$busqueda.'%');
                 });
             })

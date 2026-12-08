@@ -62,23 +62,31 @@
 @endphp
 
 @if (count($items) > 1)
-    <nav aria-label="Ruta de navegación" class="px-6 pt-4">
-        <ol class="flex flex-wrap items-center gap-1.5 text-xs text-gris">
-            @foreach ($items as $item)
-                <li class="flex items-center gap-1.5">
-                    @if ($loop->first)
-                        <i class="fa-solid fa-house text-[11px] text-gris"></i>
-                    @else
-                        <i class="fa-solid fa-chevron-right text-[9px] text-gris/60"></i>
-                    @endif
+    <div class="px-6 pt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <nav aria-label="Ruta de navegación">
+            <ol class="flex flex-wrap items-center gap-1.5 text-xs text-gris">
+                @foreach ($items as $item)
+                    <li class="flex items-center gap-1.5">
+                        @if ($loop->first)
+                            <i class="fa-solid fa-house text-[11px] text-gris"></i>
+                        @else
+                            <i class="fa-solid fa-chevron-right text-[9px] text-gris/60"></i>
+                        @endif
 
-                    @if ($item['url'])
-                        <a href="{{ $item['url'] }}" class="hover:text-verde-profundo hover:underline">{{ $item['etiqueta'] }}</a>
-                    @else
-                        <span class="font-semibold text-grafito" aria-current="page">{{ $item['etiqueta'] }}</span>
-                    @endif
-                </li>
-            @endforeach
-        </ol>
-    </nav>
+                        @if ($item['url'])
+                            <a href="{{ $item['url'] }}" class="hover:text-verde-profundo hover:underline">{{ $item['etiqueta'] }}</a>
+                        @else
+                            <span class="font-semibold text-grafito" aria-current="page">{{ $item['etiqueta'] }}</span>
+                        @endif
+                    </li>
+                @endforeach
+            </ol>
+        </nav>
+
+        @hasSection('acciones')
+            <div class="shrink-0 self-end sm:self-auto sm:ml-auto" x-data="{}">
+                @yield('acciones')
+            </div>
+        @endif
+    </div>
 @endif

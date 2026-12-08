@@ -61,7 +61,7 @@ function mefSemilla(TestCase $test): array
 function mefCrearExpediente(int $estadoId, int $reglamentoId, int $creadorId): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-MEF-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'EXP-MEF-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamentoId,
         'estado_actual_id' => $estadoId,
@@ -274,7 +274,7 @@ function mefSemillaConcurrente(): array
             'requiere_adjunto' => false,
         ]);
         $expediente = App\Models\Expediente::create([
-            'nurej_code' => '2026-'.rand(1000000, 9999999),
+            'nured_code' => '2026-'.rand(1000000, 9999999),
             'via' => 'INGRESO_VERBAL',
             'reglamento_id' => $reglamento->id,
             'estado_actual_id' => $estadoOrigen->id,

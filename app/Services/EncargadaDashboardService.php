@@ -64,7 +64,7 @@ class EncargadaDashboardService
         $ultimosExpedientes = Expediente::query()
             ->select([
                 'id',
-                'nurej_code',
+                'nured_code',
                 'via',
                 'fecha_ingreso',
                 'estado_actual_id',
@@ -89,7 +89,9 @@ class EncargadaDashboardService
             ->get()
             ->map(fn (Expediente $expediente): array => [
                 'id' => $expediente->id,
-                'nurej_code' => $expediente->nurej_code,
+                'nured_code' => $expediente->nured_code,
+                // Alias temporal para las vistas existentes; siempre contiene NURED.
+                'nurej_code' => $expediente->nured_code,
                 'via' => $expediente->via,
                 'origen_ingreso' => Expediente::etiquetaVia($expediente->via),
                 'reglamento' => $expediente->reglamento?->codigo,
@@ -106,7 +108,7 @@ class EncargadaDashboardService
             ->values();
 
         $expedientesConPlazos = Expediente::query()
-            ->select(['id', 'nurej_code', 'estado_actual_id'])
+            ->select(['id', 'nured_code', 'estado_actual_id'])
             ->whereHas('plazos', fn ($query) => $query->where('estado', 'VIGENTE'))
             ->with([
                 'estadoActual:id,codigo,nombre',
@@ -147,7 +149,9 @@ class EncargadaDashboardService
                 return [
                     'id' => $plazo->id,
                     'expediente_id' => $expediente->id,
-                    'nurej_code' => $expediente->nurej_code,
+                    'nured_code' => $expediente->nured_code,
+                    // Alias temporal para las vistas existentes; siempre contiene NURED.
+                    'nurej_code' => $expediente->nured_code,
                     'tipo_plazo' => $plazo->tipo_plazo,
                     'fecha_limite' => $semaforo['fecha_limite'],
                     'codigo_color' => $semaforo['codigo_color'],

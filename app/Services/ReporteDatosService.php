@@ -244,7 +244,7 @@ class ReporteDatosService
             ->limit(5000)
             ->get()
             ->map(fn (Expediente $expediente): array => [
-                'nurej' => $expediente->nurej_code,
+                'nurej' => $expediente->nured_code,
                 'fecha_ingreso' => $this->formatearFecha($expediente->fecha_ingreso, true),
                 'origen_ingreso' => Expediente::etiquetaVia($expediente->via),
                 'numero_hoja_ruta' => $expediente->numero_hoja_ruta ?? '',
@@ -283,7 +283,7 @@ class ReporteDatosService
             ->limit(5000)
             ->get()
             ->map(fn (Transferencia $transferencia): array => [
-                'nurej' => $transferencia->expediente?->nurej_code ?? '',
+                'nurej' => $transferencia->expediente?->nured_code ?? '',
                 'unidad_destino' => $transferencia->unidad_destino,
                 'estado_transferencia' => $transferencia->estado,
                 'fecha_remision' => $this->formatearFecha($transferencia->actuadoRemision?->fecha_hora, true),
@@ -350,7 +350,7 @@ class ReporteDatosService
                 $diasRestantes = (int) now()->startOfDay()->diffInDays($plazo->fecha_limite->copy()->startOfDay(), false);
 
                 return [
-                    'nurej' => $plazo->expediente?->nurej_code ?? '',
+                    'nurej' => $plazo->expediente?->nured_code ?? '',
                     'fecha_inicio' => $this->formatearFecha($plazo->fecha_inicio),
                     'fecha_limite' => $this->formatearFecha($plazo->fecha_limite),
                     'dias_restantes' => $diasRestantes,
@@ -389,7 +389,7 @@ class ReporteDatosService
             ->get()
             ->unique('expediente_id')
             ->map(fn (Actuado $actuado): array => [
-                'nurej' => $actuado->expediente?->nurej_code ?? '',
+                'nurej' => $actuado->expediente?->nured_code ?? '',
                 'origen_ingreso' => Expediente::etiquetaVia($actuado->expediente?->via),
                 'salida' => $actuado->tipoActuado?->nombre ?? '',
                 'estado' => $actuado->expediente?->estadoActual?->nombre ?? '',
@@ -454,12 +454,12 @@ class ReporteDatosService
             ->get()
             ->map(fn (Expediente $expediente): array => [
                 'expediente_id' => $expediente->id,
-                'nurej' => $expediente->nurej_code,
+                'nurej' => $expediente->nured_code,
                 'fecha_ingreso' => $this->formatearFecha($expediente->fecha_ingreso, true),
                 'origen_ingreso' => Expediente::etiquetaVia($expediente->via),
                 'estado' => $expediente->estadoActual?->nombre ?? '',
                 'partes' => $expediente->partes_vigentes_count ?? 0,
-                'nurej_padre' => $expediente->padre?->nurej_code ?? '',
+                'nurej_padre' => $expediente->padre?->nured_code ?? '',
             ])
             ->all();
     }
@@ -471,14 +471,14 @@ class ReporteDatosService
     private function reporteTrazabilidadPadreHijo(array $filtros): array
     {
         return $this->consultaExpedientes($filtros)
-            ->whereNotNull('nurej_padre_id')
+            ->whereNotNull('expediente_padre_id')
             ->with(['padre.estadoActual', 'estadoActual', 'creador'])
             ->orderByDesc('fecha_ingreso')
             ->limit(5000)
             ->get()
             ->map(fn (Expediente $expediente): array => [
-                'nurej_padre' => $expediente->padre?->nurej_code ?? '',
-                'nurej_hijo' => $expediente->nurej_code,
+                'nurej_padre' => $expediente->padre?->nured_code ?? '',
+                'nurej_hijo' => $expediente->nured_code,
                 'fecha_ingreso' => $this->formatearFecha($expediente->fecha_ingreso, true),
                 'estado_padre' => $expediente->padre?->estadoActual?->nombre ?? '',
                 'estado_hijo' => $expediente->estadoActual?->nombre ?? '',

@@ -49,7 +49,7 @@ function pasosSemilla(string $codigoEstado, array $codigosActuados = [], string 
     );
 
     $expediente = Expediente::create([
-        'nurej_code' => 'PASOS-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'PASOS-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,
@@ -249,7 +249,7 @@ it('deniega 403 al operador sin asignación que intenta usar un formulario de pa
     ])->assertForbidden();
 });
 
-it('muestra la ruta de navegación con el NUREJ como último nivel no clicable', function () {
+it('muestra la ruta de navegación con el NURED como último nivel no clicable', function () {
     ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_PLANIFICACION', ['ACT_ADMISION']);
 
     actingAs($usuario)
@@ -257,7 +257,7 @@ it('muestra la ruta de navegación con el NUREJ como último nivel no clicable',
         ->assertOk()
         ->assertSee('Inicio')
         ->assertSee('Expedientes')
-        ->assertSee($expediente->nurej_code)
+        ->assertSee($expediente->nured_code)
         ->assertSee('aria-current="page"', false);
 });
 

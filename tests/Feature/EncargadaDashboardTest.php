@@ -68,7 +68,7 @@ it('devuelve datos operativos sin exponer información administrativa', function
     $pendiente = CatalogoEstado::factory()->create(['codigo' => 'PENDIENTE_SORTEO']);
 
     Expediente::create([
-        'nurej_code' => 'ENC-'.fake()->unique()->numerify('#####'),
+        'nured_code' => 'ENC-'.fake()->unique()->numerify('#####'),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $pendiente->id,
@@ -102,7 +102,7 @@ it('calcula la carga de los operadores activos', function () {
         'estado_destino_id' => $evaluacion->id,
     ]);
     $expediente = Expediente::create([
-        'nurej_code' => 'ENC-'.fake()->unique()->numerify('#####'),
+        'nured_code' => 'ENC-'.fake()->unique()->numerify('#####'),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $evaluacion->id,

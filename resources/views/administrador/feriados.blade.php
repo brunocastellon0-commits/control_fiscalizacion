@@ -1,183 +1,111 @@
 @extends('layouts.app')
 
 @section('titulo', 'Gestión de Feriados')
+@section('subtitulo', 'Administre los días que no deben ser considerados dentro de los plazos.')
+@section('acciones')
+    <button type="button" @click="$dispatch('nuevo-feriado')"
+        class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#0F4C3A] text-white text-sm font-semibold hover:bg-[#0B3A2C] transition whitespace-nowrap">
+        <i class="fa-solid fa-calendar-plus"></i> Registrar feriado
+    </button>
+@endsection
 
 @section('contenido')
 
 <div
-    class="p-6"
+    class="p-6 flex flex-col gap-3 lg:h-[calc(100dvh-7.75rem)]"
     x-data="gestionFeriados()"
     x-init="cargar()"
+    @nuevo-feriado.window="abrirCrear()"
 >
 
-    <!-- ENCABEZADO -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
-
-        <div>
-            <h1 class="text-xl font-bold text-grafito">
-                Gestión de feriados
-            </h1>
-
-            <p class="text-sm text-gris">
-                Administre los días que no deben ser considerados dentro de los plazos.
-            </p>
-        </div>
-
-        <button
-            @click="abrirCrear()"
-            class="bg-verde-profundo text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-verde-institucional transition"
-        >
-            <i class="fa-solid fa-calendar-plus mr-2"></i>
-            Registrar feriado
-        </button>
-
-    </div>
-
-
     <!-- INFORMACIÓN -->
-    <div class="bg-azul-petroleo/10 border border-azul-petroleo/20
-                rounded-xl p-4 mb-5 text-sm text-azul-petroleo">
+    <!-- <div class="shrink-0 bg-azul-petroleo/10 border border-azul-petroleo/20
+                rounded-xl p-4 text-sm text-azul-petroleo">
 
         <i class="fa-solid fa-circle-info mr-2"></i>
 
         Los feriados registrados serán considerados automáticamente
         para el cálculo de los plazos de los expedientes.
 
-    </div>
-
+    </div> -->
 
     <!-- FILTROS -->
-    <div class="bg-white rounded-xl border border-gris-claro shadow-sm p-4 mb-5">
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-3 shrink-0">
+        <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+            <div class="flex items-center gap-2 shrink-0">
+                <h2 class="text-base font-bold text-slate-800 whitespace-nowrap">Filtros de búsqueda</h2>
+            </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-
-            <!-- BUSCAR -->
-            <div>
-                <label class="block text-xs font-medium text-grafito mb-1">
-                    Buscar
-                </label>
-
-                <div class="relative">
-
-                    <i class="fa-solid fa-magnifying-glass
-                              absolute left-3 top-1/2 -translate-y-1/2
-                              text-gris text-xs">
-                    </i>
-
-                    <input
-                        type="text"
-                        x-model="filtros.buscar"
-                        @input="onFiltroTexto()"
-                        placeholder="Descripción o ámbito..."
-                        class="w-full border border-gris-claro rounded-lg
-                               pl-9 pr-3 py-2 text-sm"
-                    >
-
+            <div class="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2 w-full lg:w-auto lg:ml-auto">
+                <div class="relative sm:w-64 lg:w-72">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                    <input type="text" x-model="filtros.buscar" @input="onFiltroTexto()" aria-label="Buscar"
+                        placeholder="Buscar por descripción o ámbito..."
+                        class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm text-slate-800 focus:border-slate-500 focus:ring-slate-500">
                 </div>
-            </div>
 
-
-            <!-- ÁMBITO -->
-            <div>
-
-                <label class="block text-xs font-medium text-grafito mb-1">
-                    Ámbito
-                </label>
-
-                <select
-                    x-model="filtros.ambito"
-                    @change="cargar()"
-                    class="w-full border border-gris-claro rounded-lg px-3 py-2 text-sm"
-                >
-
+                <select x-model="filtros.ambito" @change="cargar()" aria-label="Ámbito"
+                    class="sm:w-44 border border-gray-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:border-slate-500 focus:ring-slate-500">
                     <option value="">Todos los ámbitos</option>
-
                     <template x-for="ambito in ambitos" :key="ambito">
-
-                        <option
-                            :value="ambito"
-                            x-text="formatearAmbito(ambito)"
-                        ></option>
-
+                        <option :value="ambito" x-text="formatearAmbito(ambito)"></option>
                     </template>
-
                 </select>
 
-            </div>
-
-
-            <!-- AÑO -->
-            <div>
-
-                <label class="block text-xs font-medium text-grafito mb-1">
-                    Año
-                </label>
-
-                <select
-                    x-model="filtros.anio"
-                    @change="cargar()"
-                    class="w-full border border-gris-claro rounded-lg px-3 py-2 text-sm"
-                >
-
+                <select x-model="filtros.anio" @change="cargar()" aria-label="Año"
+                    class="sm:w-36 border border-gray-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:border-slate-500 focus:ring-slate-500">
                     <option value="">Todos los años</option>
-
                     <template x-for="anio in anios" :key="anio">
-
-                        <option
-                            :value="anio"
-                            x-text="anio"
-                        ></option>
-
+                        <option :value="anio" x-text="anio"></option>
                     </template>
-
                 </select>
 
+                <button type="button" @click="limpiarFiltros()"
+                    class="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-gray-100 transition whitespace-nowrap">
+                    <i class="fa-solid fa-filter-circle-xmark"></i> Limpiar
+                </button>
+                <button type="button" @click="cargar()" :disabled="cargando"
+                    class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-gray-50 transition whitespace-nowrap disabled:opacity-50">
+                    <i class="fa-solid fa-arrows-rotate" :class="{ 'fa-spin': cargando }"></i> Actualizar
+                </button>
             </div>
-
         </div>
-
     </div>
-
 
     <!-- ERROR -->
     <template x-if="error">
-
-        <div class="bg-red-50 border border-red-200 text-red-700
-                    rounded-xl p-4 mb-5 text-sm">
-
+        <div class="shrink-0 bg-red-50 border border-red-200 text-red-700
+                    rounded-xl p-4 text-sm">
             <i class="fa-solid fa-circle-exclamation mr-2"></i>
-
             <span x-text="error"></span>
-
         </div>
-
     </template>
 
 
     <!-- TABLA -->
-    <div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
+    <div class="flex-1 min-h-0 flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
 
-        <div class="overflow-x-auto">
+        <div class="flex-1 min-h-0 overflow-auto">
 
-            <table class="w-full text-sm">
+            <table class="min-w-full text-sm border-separate border-spacing-0">
 
-                <thead class="bg-gris-claro/60 border-b border-gris-claro">
+                <thead class="sticky top-0 z-10 bg-[#0F4C3A] text-white">
 
                     <tr>
 
-                        <th class="text-left px-5 py-3 text-xs font-semibold">
+                        <th class="text-left px-3 py-3 text-xs font-semibold">
                             Fecha
                         </th>
 
-                        <th class="text-left px-5 py-3 text-xs font-semibold">
+                        <th class="text-left px-3 py-3 text-xs font-semibold">
                             Descripción
                         </th>
 
-                        <th class="text-left px-5 py-3 text-xs font-semibold">
+                        <th class="text-left px-3 py-3 text-xs font-semibold">
                             Ámbito
                         </th>
 
-                        <th class="text-right px-5 py-3 text-xs font-semibold">
+                        <th class="text-right px-3 py-3 text-xs font-semibold">
                             Acciones
                         </th>
 
@@ -186,7 +114,7 @@
                 </thead>
 
 
-                <tbody class="divide-y divide-gris-claro">
+                <tbody>
 
                     <!-- CARGANDO -->
 
@@ -196,7 +124,7 @@
 
                             <td
                                 colspan="4"
-                                class="px-5 py-10 text-center text-gris"
+                                class="px-3 py-10 text-center text-gris"
                             >
 
                                 <i class="fa-solid fa-spinner fa-spin text-lg"></i>
@@ -220,7 +148,7 @@
 
                             <td
                                 colspan="4"
-                                class="px-5 py-10 text-center text-gris"
+                                class="px-3 py-10 text-center text-gris"
                             >
 
                                 <i class="fa-regular fa-calendar-xmark text-2xl"></i>
@@ -239,15 +167,15 @@
                     <!-- DATOS -->
 
                     <template
-                        x-for="feriado in feriados"
+                        x-for="feriado in feriadosPaginados()"
                         :key="feriado.id"
                     >
 
-                        <tr class="hover:bg-gris-claro/30 transition">
+                        <tr class="border-b border-gray-300 hover:bg-gray-50/70 transition-colors">
 
                             <!-- FECHA -->
 
-                            <td class="px-5 py-4">
+                            <td class="px-3 py-4 border-b border-gray-300">
 
                                 <span
                                     class="font-semibold text-grafito"
@@ -259,7 +187,7 @@
 
                             <!-- DESCRIPCIÓN -->
 
-                            <td class="px-5 py-4">
+                            <td class="px-3 py-4 border-b border-gray-300">
 
                                 <p
                                     class="font-medium text-grafito"
@@ -271,7 +199,7 @@
 
                             <!-- ÁMBITO -->
 
-                            <td class="px-5 py-4">
+                            <td class="px-3 py-4 border-b border-gray-300">
 
                                 <span
                                     class="px-2 py-1 rounded-full
@@ -286,7 +214,7 @@
 
                             <!-- ACCIONES -->
 
-                            <td class="px-5 py-4">
+                            <td class="px-3 py-4 border-b border-gray-300">
 
                                 <div class="flex justify-end gap-2">
 
@@ -330,6 +258,32 @@
 
         </div>
 
+    </div>
+
+    <!-- PAGINACIÓN -->
+    <div x-show="!error && feriados.length > 0"
+        class="shrink-0 bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <p class="text-sm text-slate-700">
+            Mostrando <span class="font-medium text-slate-800" x-text="rangoDesde()"></span>
+            - <span class="font-medium text-slate-800" x-text="rangoHasta()"></span>
+            de <span class="font-medium text-slate-800" x-text="feriados.length"></span> registros
+        </p>
+        <div class="flex items-center gap-1.5">
+            <button type="button" @click="cambiarPagina(pagina - 1)" :disabled="pagina <= 1"
+                class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Página anterior">
+                <i class="fa-solid fa-chevron-left text-xs"></i>
+            </button>
+            <template x-for="n in totalPaginas()" :key="`p-${n}`">
+                <button type="button" @click="cambiarPagina(n)"
+                    class="w-9 h-9 rounded-lg text-sm font-semibold transition"
+                    :class="n === pagina ? 'bg-slate-800 text-white' : 'bg-gray-100 text-slate-700 hover:bg-gray-200'"
+                    x-text="n"></button>
+            </template>
+            <button type="button" @click="cambiarPagina(pagina + 1)" :disabled="pagina >= totalPaginas()"
+                class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Página siguiente">
+                <i class="fa-solid fa-chevron-right text-xs"></i>
+            </button>
+        </div>
     </div>
 
 
@@ -557,6 +511,10 @@ function gestionFeriados() {
             anio: ''
         },
 
+        pagina: 1,
+
+        porPagina: 15,
+
         cargando: true,
 
         error: '',
@@ -583,6 +541,7 @@ function gestionFeriados() {
 
             this.cargando = true;
             this.error = '';
+            this.pagina = 1;
 
             try {
 
@@ -656,6 +615,81 @@ function gestionFeriados() {
                 this.cargando = false;
 
             }
+
+        },
+
+
+        feriadosPaginados() {
+
+            const inicio =
+                (this.pagina - 1) * this.porPagina;
+
+            return this.feriados.slice(
+                inicio,
+                inicio + this.porPagina
+            );
+
+        },
+
+
+        totalPaginas() {
+
+            return Math.max(
+                1,
+                Math.ceil(
+                    this.feriados.length / this.porPagina
+                )
+            );
+
+        },
+
+
+        rangoDesde() {
+
+            if (this.feriados.length === 0) {
+                return 0;
+            }
+
+            return (this.pagina - 1) * this.porPagina + 1;
+
+        },
+
+
+        rangoHasta() {
+
+            return Math.min(
+                this.pagina * this.porPagina,
+                this.feriados.length
+            );
+
+        },
+
+
+        cambiarPagina(pagina) {
+
+            if (
+                pagina < 1 ||
+                pagina > this.totalPaginas()
+            ) {
+                return;
+            }
+
+            this.pagina = pagina;
+
+        },
+
+
+        limpiarFiltros() {
+
+            this.filtros = {
+                buscar: '',
+                ambito: '',
+                anio: ''
+            };
+
+            this.pagina = 1;
+
+            this.cargar();
 
         },
 

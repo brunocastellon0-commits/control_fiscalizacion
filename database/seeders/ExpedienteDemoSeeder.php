@@ -137,7 +137,7 @@ class ExpedienteDemoSeeder extends Seeder
                 ventanilla: $ventanilla,
                 adjunto: $adjunto,
             );
-            $this->command->line('  - NUREJ: '.$expediente->nurej_code.' | PENDIENTE_SORTEO');
+            $this->command->line('  - NURED: '.$expediente->nured_code.' | PENDIENTE_SORTEO');
         }
     }
 
@@ -163,7 +163,7 @@ class ExpedienteDemoSeeder extends Seeder
             ventanilla: $ventanilla,
             adjunto: $adjunto,
         );
-        $this->command->line('  - NUREJ: '.$expediente->nurej_code.' | apertura OK');
+        $this->command->line('  - NURED: '.$expediente->nured_code.' | apertura OK');
 
         $catalogoSorteo = CatalogoActuado::where('codigo', 'ACT_SORTEO_INICIAL')->first();
         $actuadoService->registerActuado(
@@ -174,7 +174,7 @@ class ExpedienteDemoSeeder extends Seeder
             usuarioDestinoId: $audJuridico->id,
             metadatos: ['tipo' => 'SORTEO_INICIAL'],
         );
-        $this->command->line('  - NUREJ: '.$expediente->fresh()->nurej_code.' | EN_EVALUACION | asignado a aud_juridico');
+        $this->command->line('  - NURED: '.$expediente->fresh()->nured_code.' | EN_EVALUACION | asignado a aud_juridico');
     }
 
     private function crearConCadena(
@@ -199,7 +199,7 @@ class ExpedienteDemoSeeder extends Seeder
             ventanilla: $ventanilla,
             adjunto: $adjunto,
         );
-        $this->command->line('  - NUREJ: '.$expediente->nurej_code.' | apertura OK');
+        $this->command->line('  - NURED: '.$expediente->nured_code.' | apertura OK');
 
         $catalogoSorteo = CatalogoActuado::where('codigo', 'ACT_SORTEO_INICIAL')->first();
         $actuadoService->registerActuado(
@@ -210,7 +210,7 @@ class ExpedienteDemoSeeder extends Seeder
             usuarioDestinoId: $audJuridico->id,
             metadatos: ['tipo' => 'SORTEO_INICIAL'],
         );
-        $this->command->line('  - NUREJ: '.$expediente->fresh()->nurej_code.' | sorteo OK -> EN_EVALUACION');
+        $this->command->line('  - NURED: '.$expediente->fresh()->nured_code.' | sorteo OK -> EN_EVALUACION');
 
         $catalogoObservacion = CatalogoActuado::where('codigo', 'ACT_OBSERVACION')->first();
         $actuadoService->registerActuado(
@@ -222,7 +222,7 @@ class ExpedienteDemoSeeder extends Seeder
             metadatos: ['tipo' => 'OBSERVACION'],
         );
         $expediente->refresh();
-        $this->command->line('  - NUREJ: '.$expediente->nurej_code.' | OBSERVADO | cadena de custodia completa (3 actuados)');
+        $this->command->line('  - NURED: '.$expediente->nured_code.' | OBSERVADO | cadena de custodia completa (3 actuados)');
     }
 
     private function crearVariantesPlazo(
@@ -247,7 +247,7 @@ class ExpedienteDemoSeeder extends Seeder
             ventanilla: $ventanilla,
             adjunto: $adjunto,
         );
-        $this->command->line('  - NUREJ: '.$expediente->nurej_code.' | apertura OK');
+        $this->command->line('  - NURED: '.$expediente->nured_code.' | apertura OK');
 
         $catalogoSorteo = CatalogoActuado::where('codigo', 'ACT_SORTEO_INICIAL')->first();
         $actuadoSorteo = $actuadoService->registerActuado(
@@ -258,7 +258,7 @@ class ExpedienteDemoSeeder extends Seeder
             usuarioDestinoId: $audJuridico->id,
             metadatos: ['tipo' => 'SORTEO_INICIAL'],
         );
-        $this->command->line('  - NUREJ: '.$expediente->fresh()->nurej_code.' | EN_EVALUACION | asignado a aud_juridico');
+        $this->command->line('  - NURED: '.$expediente->fresh()->nured_code.' | EN_EVALUACION | asignado a aud_juridico');
 
         // El sorteo abre el plazo EVALUACION natural de 2 días hábiles (AMARILLO).
         // Se agregan variantes manuales para cubrir el resto del semáforo.
@@ -295,7 +295,7 @@ class ExpedienteDemoSeeder extends Seeder
             ]);
         }
 
-        $this->command->line('  - NUREJ: '.$expediente->fresh()->nurej_code.' | plazos VERDE/AMARILLO/ROJO/FUERA/CERRADO');
+        $this->command->line('  - NURED: '.$expediente->fresh()->nured_code.' | plazos VERDE/AMARILLO/ROJO/FUERA/CERRADO');
     }
 
     private function crearPdfDummy(): UploadedFile

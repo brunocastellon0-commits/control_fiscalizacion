@@ -150,7 +150,7 @@ class DescargoFinancieroService
 
     /**
      * Bloqueo de Salida (RN-09): un Informe Final de auditoría financiera no
-     * puede emitirse si el NUREJ no registró previamente ACT_RECEPCION_DESCARGOS.
+     * puede emitirse si el NURED no registró previamente ACT_RECEPCION_DESCARGOS.
      * Lanza 422 (ValidationException) — es la defensa en profundidad del
      * endpoint genérico de emisión de actuados.
      */

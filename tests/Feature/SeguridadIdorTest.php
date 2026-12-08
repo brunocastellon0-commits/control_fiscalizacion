@@ -44,7 +44,7 @@ function idorExpedienteConEstado(string $codigoEstado, int $creadorId, int $regl
     $estado = CatalogoEstado::factory()->create(['codigo' => $codigoEstado]);
 
     return Expediente::create([
-        'nurej_code' => 'EXP-IDOR-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'EXP-IDOR-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamentoId,
         'estado_actual_id' => $estado->id,

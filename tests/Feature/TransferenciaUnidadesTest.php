@@ -95,7 +95,7 @@ function unidadExternaSemilla(): array
 function unidadCrearExpediente(int $estadoId, int $reglamentoId, int $creadoPor): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamentoId,
         'estado_actual_id' => $estadoId,

@@ -108,7 +108,7 @@ class ReporteController extends Controller
 
         $sello = strtoupper(substr(hash('sha256', implode('|', [
             $expediente->id,
-            $expediente->nurej_code,
+            $expediente->nured_code,
             $expediente->fecha_ingreso?->toIso8601String() ?? '',
             $ultimoHash ?? '',
         ])), 0, 32));
@@ -121,7 +121,7 @@ class ReporteController extends Controller
             'generadoEn' => now(),
         ])->setPaper('a4', 'portrait');
 
-        return $pdf->download('caratula-'.$expediente->nurej_code.'.pdf');
+        return $pdf->download('caratula-'.$expediente->nured_code.'.pdf');
     }
 
     /**

@@ -53,7 +53,7 @@
 </head>
 <body>
     <h1>{{ $titulo }}</h1>
-    <div class="nurej">NUREJ: {{ $expediente->nurej_code }}</div>
+    <div class="nurej">NURED: {{ $expediente->nurej_code }}</div>
 
     <table>
         <tr>

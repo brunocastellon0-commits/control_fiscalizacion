@@ -186,7 +186,7 @@ function fiBandejaActiva(int $expedienteId): ?int
 function fiCrearExpedienteAsignado(array $s, Usuario $operador): Expediente
 {
     $expediente = Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $s['ac055']->id,
         'estado_actual_id' => CatalogoEstado::where('codigo', 'EN_EVALUACION')->value('id'),

@@ -16,7 +16,7 @@ function paso6Expediente(): Expediente
     $estado = CatalogoEstado::factory()->create();
 
     return Expediente::create([
-        'nurej_code' => 'PRT-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'PRT-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,

@@ -36,7 +36,7 @@ class CronogramaCargado extends Notification
             'titulo' => 'Cronograma de trabajo cargado',
             'detalle' => sprintf(
                 'El expediente %s tiene un cronograma cargado. Solo se notifica a la Encargada; no requiere su aprobación.',
-                $this->expediente->nurej_code,
+                $this->expediente->nured_code,
             ),
             'tipo' => 'CRONOGRAMA_CARGADO',
             'expediente_id' => $this->expediente->id,

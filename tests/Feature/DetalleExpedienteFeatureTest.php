@@ -41,7 +41,7 @@ it('incluye los actuados con hashes en el detalle del expediente', function () {
     ]);
 
     $expediente = Expediente::create([
-        'nurej_code' => 'DET-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'DET-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,
@@ -95,7 +95,7 @@ it('carga la vista de detalle por sesion web con asignacion activa', function ()
     ]);
 
     $expediente = Expediente::create([
-        'nurej_code' => 'WEBDET-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'WEBDET-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,
@@ -132,7 +132,7 @@ it('el creador sin asignacion no accede al detalle operativo aunque este pendien
     $estado = CatalogoEstado::factory()->create(['codigo' => 'PENDIENTE_SORTEO']);
 
     $expediente = Expediente::create([
-        'nurej_code' => 'CREADOR-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'CREADOR-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,
@@ -162,7 +162,7 @@ it('el creador pierde acceso una vez el expediente ya fue sorteado', function ()
     ]);
 
     $expediente = Expediente::create([
-        'nurej_code' => 'CREADOR-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'CREADOR-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,
@@ -201,7 +201,7 @@ it('deniega 403 por sesion web a un operador sin asignacion', function () {
     $estado = CatalogoEstado::factory()->create();
 
     $expediente = Expediente::create([
-        'nurej_code' => 'WEB403-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'WEB403-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,

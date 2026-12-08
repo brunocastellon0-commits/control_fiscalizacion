@@ -113,7 +113,7 @@ function naturalezaSemillaVistoBueno(): array
 function naturalezaCrearExpediente(int $estadoId, int $creadorId, int $reglamentoId, ?string $naturaleza): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => $naturaleza,
         'reglamento_id' => $reglamentoId,

@@ -8,7 +8,7 @@ use DomainException;
  * Lanzada al intentar derivar un NURED de un expediente que ya es derivado
  * (RN-10): la relación es estrictamente Padre -> Hijo, no existe sub-hijo.
  */
-class CannotDeriveNurejException extends DomainException
+class CannotDeriveNuredException extends DomainException
 {
     public function __construct()
     {

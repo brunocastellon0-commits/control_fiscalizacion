@@ -6,6 +6,7 @@ use App\Models\Expediente;
 use App\Models\Usuario;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -26,7 +27,7 @@ class BoletaAperturaService
      * persistencia de la ruta, el archivo físico se elimina y el caller
      * revierte la creación completa.
      */
-    public function generar(Expediente $expediente, Usuario $ventanilla): string
+    public function generar(Expediente $expediente, Usuario $ventanilla, ?string $rutaDestino = null): string
     {
         $expediente->loadMissing([
             'reglamento',
@@ -40,15 +41,21 @@ class BoletaAperturaService
             $ventanilla->id,
         ]);
 
-        $contenido = $this->documentoPdf->renderizar('expedientes.boleta-apertura-pdf', [
-            'expediente' => $expediente,
-            'sello' => $sello,
-            'logo' => $this->documentoPdf->logoBase64(),
-            'generadoPor' => trim(($ventanilla->nombres ?? '').' '.($ventanilla->apellidos ?? '')),
-            'generadoEn' => now(),
-        ]);
+        $contenido = $this->documentoPdf->renderizar('expedientes.boleta-apertura-pdf', array_merge(
+            $this->documentoPdf->datosDocumento(
+                $expediente,
+                DocumentoPdfService::TIPO_BOLETA_APERTURA,
+                $expediente->fecha_ingreso ?? now(),
+            ),
+            [
+                'expediente' => $expediente,
+                'sello' => $sello,
+                'generadoPor' => trim(($ventanilla->nombres ?? '').' '.($ventanilla->apellidos ?? '')),
+                'generadoEn' => now(),
+            ],
+        ));
 
-        $ruta = $this->documentoPdf->rutaBoletaApertura($expediente);
+        $ruta = $rutaDestino ?? $this->documentoPdf->rutaBoletaApertura($expediente);
 
         Storage::disk(DocumentoPdfService::DISCO)->put($ruta, $contenido);
 
@@ -61,6 +68,28 @@ class BoletaAperturaService
         }
 
         return $ruta;
+    }
+
+    /**
+     * Reconstruye una boleta ya emitida usando el funcionario que registró
+     * la causa cuando no se especifica uno.
+     */
+    public function regenerar(Expediente $expediente, ?Usuario $ventanilla = null): string
+    {
+        $expediente->loadMissing('creador');
+        $ventanilla ??= $expediente->creador;
+
+        if ($ventanilla === null) {
+            throw ValidationException::withMessages([
+                'boleta_apertura' => 'No se encontró el funcionario que registró el expediente.',
+            ]);
+        }
+
+        return $this->generar(
+            $expediente,
+            $ventanilla,
+            filled($expediente->boleta_apertura_path) ? $expediente->boleta_apertura_path : null,
+        );
     }
 
     public function descargar(Expediente $expediente): StreamedResponse
@@ -96,12 +125,18 @@ class BoletaAperturaService
 
         $generadoPor = trim(($expediente->creador?->nombres ?? '').' '.($expediente->creador?->apellidos ?? ''));
 
-        return view('expedientes.boleta-apertura-pdf', [
-            'expediente' => $expediente,
-            'sello' => '',
-            'logo' => null,
-            'generadoPor' => $generadoPor ?: 'Funcionario del sistema',
-            'generadoEn' => now(),
-        ]);
+        return view('expedientes.boleta-apertura-pdf', array_merge(
+            $this->documentoPdf->datosDocumento(
+                $expediente,
+                DocumentoPdfService::TIPO_BOLETA_APERTURA,
+                $expediente->fecha_ingreso ?? now(),
+            ),
+            [
+                'expediente' => $expediente,
+                'sello' => '',
+                'generadoPor' => $generadoPor ?: 'Funcionario del sistema',
+                'generadoEn' => now(),
+            ],
+        ));
     }
 }

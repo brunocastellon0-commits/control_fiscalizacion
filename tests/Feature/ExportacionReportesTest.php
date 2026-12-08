@@ -25,7 +25,7 @@ function expExpediente(): Expediente
     $estado = CatalogoEstado::factory()->create(['codigo' => 'EN_EVALUACION', 'nombre' => 'En evaluación']);
 
     return Expediente::create([
-        'nurej_code' => '2026-'.fake()->unique()->numerify('#####'),
+        'nured_code' => '2026-'.fake()->unique()->numerify('#####'),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,

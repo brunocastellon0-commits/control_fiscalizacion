@@ -53,7 +53,7 @@ function paso4SemillaExpedienteYActuado(Usuario $creadoPor, Rol $rolActuado): ar
     $reglamento = Reglamento::factory()->create();
 
     $expediente = Expediente::create([
-        'nurej_code' => 'NUREJ-'.Str::upper(Str::random(8)),
+        'nured_code' => 'NURED-'.Str::upper(Str::random(8)),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,

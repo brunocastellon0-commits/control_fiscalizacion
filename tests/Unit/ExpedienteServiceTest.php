@@ -5,7 +5,7 @@ use App\Models\Asignacion;
 use App\Models\CatalogoActuado;
 use App\Models\CatalogoEstado;
 use App\Models\Expediente;
-use App\Models\NurejSequence;
+use App\Models\NuredSequence;
 use App\Models\Parte;
 use App\Models\Reglamento;
 use App\Models\Rol;
@@ -14,7 +14,7 @@ use App\Services\ActuadoService;
 use App\Services\BoletaAperturaService;
 use App\Services\ExpedienteService;
 use App\Services\FichaSorteoService;
-use App\Services\NurejGeneratorService;
+use App\Services\NuredGeneratorService;
 use App\Services\SorteoAlgorithmService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -64,7 +64,7 @@ it('abre una causa registrando expediente, actuado y partes sin asignar bandeja'
             ],
         ], $ventanilla, adjunto: $adjunto);
 
-        expect($expediente->nurej_code)->toMatch('/^2026-\d{5}$/')
+        expect($expediente->nured_code)->toMatch('/^30101\d{2}\d{4,}$/')
             ->and($expediente->estado_actual_id)->toBe($estado->id)
             ->and($expediente->via)->toBe('INGRESO_VERBAL')
             ->and($expediente->creado_por)->toBe($ventanilla->id);
@@ -105,7 +105,7 @@ it('revierte toda la apertura si falla el registro del actuado', function () {
         ->andThrow(new RuntimeException('Falla simulada de registro'));
 
     $service = new ExpedienteService(
-        new NurejGeneratorService,
+        new NuredGeneratorService,
         $actuadoService,
         new SorteoAlgorithmService,
         app(BoletaAperturaService::class),
@@ -121,7 +121,7 @@ it('revierte toda la apertura si falla el registro del actuado', function () {
         ],
     ], $ventanilla))->toThrow(RuntimeException::class);
 
-    expect(NurejSequence::count())->toBe(0)
+    expect(NuredSequence::count())->toBe(0)
         ->and(Expediente::count())->toBe(0)
         ->and(Parte::count())->toBe(0)
         ->and(Asignacion::count())->toBe(0)
@@ -139,7 +139,7 @@ it('revierte la apertura completa si falla la generación de la boleta', functio
         ->andThrow(new RuntimeException('Falla simulada de boleta'));
 
     $service = new ExpedienteService(
-        new NurejGeneratorService,
+        new NuredGeneratorService,
         app(ActuadoService::class),
         new SorteoAlgorithmService,
         $boletaService,
@@ -156,7 +156,7 @@ it('revierte la apertura completa si falla la generación de la boleta', functio
     ], $ventanilla, adjunto: UploadedFile::fake()->create('denuncia.pdf', 100, 'application/pdf')))
         ->toThrow(RuntimeException::class);
 
-    expect(NurejSequence::count())->toBe(0)
+    expect(NuredSequence::count())->toBe(0)
         ->and(Expediente::count())->toBe(0)
         ->and(Parte::count())->toBe(0)
         ->and(Actuado::count())->toBe(0);

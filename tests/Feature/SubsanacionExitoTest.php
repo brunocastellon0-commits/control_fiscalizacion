@@ -75,7 +75,7 @@ function subsanacionExitoSemilla(TestCase $test): array
 function subsanacionExitoCrearExpediente(int $estadoId, int $reglamentoId, int $creadorId): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-SUBS-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EXP-SUBS-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamentoId,
         'estado_actual_id' => $estadoId,

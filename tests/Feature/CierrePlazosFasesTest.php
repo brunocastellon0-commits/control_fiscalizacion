@@ -76,7 +76,7 @@ function cierrePlazoSemilla(TestCase $test): array
 function cierrePlazoCrearExpediente(int $estadoId, int $reglamentoId, int $creadorId): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-CIERRE-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'EXP-CIERRE-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $reglamentoId,

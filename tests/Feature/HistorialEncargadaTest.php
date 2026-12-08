@@ -36,7 +36,7 @@ function historialEncargadaExpediente(
     string $resumen = 'Hechos denunciados ante la autoridad municipal.',
 ): Expediente {
     return Expediente::create([
-        'nurej_code' => '2026-ENC-'.str_pad((string) $secuencia, 5, '0', STR_PAD_LEFT),
+        'nured_code' => '2026-ENC-'.str_pad((string) $secuencia, 5, '0', STR_PAD_LEFT),
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $reglamento->id,
@@ -98,20 +98,20 @@ test('la encargada ve todos los expedientes, incluidos finales y remitidos, pagi
         ->assertJsonPath('meta.total', 19)
         ->assertJsonPath('meta.current_page', 1)
         ->assertJsonPath('meta.last_page', 2)
-        ->assertJsonPath('data.0.nurej_code', '2026-ENC-00001');
+        ->assertJsonPath('data.0.nured_code', '2026-ENC-00001');
 
-    expect(collect($primeraPagina->json('data'))->pluck('nurej_code'))
-        ->not->toContain($final->nurej_code)
-        ->not->toContain($remitido->nurej_code);
+    expect(collect($primeraPagina->json('data'))->pluck('nured_code'))
+        ->not->toContain($final->nured_code)
+        ->not->toContain($remitido->nured_code);
 
     $segundaPagina = $this->getJson('/api/encargada/historial?page=2')
         ->assertOk()
         ->assertJsonCount(4, 'data')
         ->assertJsonPath('meta.current_page', 2);
 
-    expect(collect($segundaPagina->json('data'))->pluck('nurej_code'))
-        ->toContain($final->nurej_code)
-        ->toContain($remitido->nurej_code);
+    expect(collect($segundaPagina->json('data'))->pluck('nured_code'))
+        ->toContain($final->nured_code)
+        ->toContain($remitido->nured_code);
 });
 
 test('la encargada filtra el historial general por texto y por estado', function () {
@@ -129,12 +129,12 @@ test('la encargada filtra el historial general por texto y por estado', function
     $this->getJson('/api/encargada/historial?busqueda=bienes')
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.nurej_code', '2026-ENC-00001');
+        ->assertJsonPath('data.0.nured_code', '2026-ENC-00001');
 
     $this->getJson('/api/encargada/historial?estado=EN_EJECUCION')
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.nurej_code', '2026-ENC-00002');
+        ->assertJsonPath('data.0.nured_code', '2026-ENC-00002');
 });
 
 test('el detalle del historial general expone actuados en solo lectura y no expone datos operativos sensibles', function () {

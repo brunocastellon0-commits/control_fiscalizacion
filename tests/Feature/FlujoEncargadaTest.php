@@ -80,7 +80,7 @@ function feSemilla(): array
 function feCrearExpediente(int $estadoId, int $reglamentoId, int $creadoPor): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $reglamentoId,
@@ -147,10 +147,10 @@ it('expone el contexto completo del tablero: semáforo, vencimientos, feriados, 
         ->assertJsonPath('asignaciones.activas', 1)
         ->assertJsonPath('asignaciones.carga_operadores.0.total', 1)
         ->assertJsonPath('semaforo.total_fuera_de_plazo', 1)
-        ->assertJsonPath('vencimientos.fuera_de_plazo.0.nurej_code', $expediente->nurej_code)
+        ->assertJsonPath('vencimientos.fuera_de_plazo.0.nured_code', $expediente->nured_code)
         ->assertJsonPath('vencimientos.fuera_de_plazo.0.asignado_a', trim($semilla['tecnico']->nombres.' '.$semilla['tecnico']->apellidos))
         ->assertJsonPath('feriados_proximos.0.fecha', now()->addDays(10)->toDateString())
-        ->assertJsonPath('expedientes.ultimos.0.nurej_code', $expediente->nurej_code);
+        ->assertJsonPath('expedientes.ultimos.0.nured_code', $expediente->nured_code);
 
     $porEstado = collect($this->getJson('/api/encargada/dashboard')->json('expedientes.por_estado'));
     expect($porEstado->firstWhere('codigo', 'EN_EVALUACION')['total'] ?? null)->toBe(1);

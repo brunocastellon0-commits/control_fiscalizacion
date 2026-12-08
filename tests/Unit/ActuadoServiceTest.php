@@ -43,7 +43,7 @@ function paso7SemillaActuadoService(bool $requiereAdjunto, bool $asignaDestino =
     ]);
 
     $expediente = Expediente::create([
-        'nurej_code' => 'SRV-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'SRV-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estadoOrigen->id,

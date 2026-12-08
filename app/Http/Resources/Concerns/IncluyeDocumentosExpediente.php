@@ -17,7 +17,7 @@ trait IncluyeDocumentosExpediente
 
         return [
             'url' => url('/api/expedientes/'.$expediente->id.'/boleta-apertura'),
-            'nombre' => 'boleta-apertura-'.$expediente->nurej_code.'.pdf',
+            'nombre' => 'boleta-apertura-'.$expediente->nured_code.'.pdf',
         ];
     }
 
@@ -32,7 +32,7 @@ trait IncluyeDocumentosExpediente
 
         return [
             'url' => url('/api/expedientes/'.$expediente->id.'/ficha-sorteo'),
-            'nombre' => 'ficha-sorteo-'.$expediente->nurej_code.'.pdf',
+            'nombre' => 'ficha-sorteo-'.$expediente->nured_code.'.pdf',
         ];
     }
 }

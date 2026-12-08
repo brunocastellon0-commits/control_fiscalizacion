@@ -131,7 +131,7 @@ function planificacionSemilla(): array
 function planificacionCrearExpediente(int $estadoId, int $reglamentoId, string $via, int $creadoPor): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => $via,
         'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $reglamentoId,

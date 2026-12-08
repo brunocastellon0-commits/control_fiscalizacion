@@ -3,7 +3,7 @@
 /**
  * Núcleo del dominio — propiedad de BRUNO (COORDINACION §2.1).
  * Auth me/logout, bandejas, catálogos de soporte, adjuntos, expedientes,
- * actuados, sorteo, NUREJ Hijo, unidades inter (CTR-04/CTR-05) y dashboard
+ * actuados, sorteo, NURED Hijo, unidades inter (CTR-04/CTR-05) y dashboard
  * de la Encargada (CTR-07).
  */
 
@@ -54,7 +54,7 @@ Route::get('/unidades', [UnidadController::class, 'index']);
 // Descarga de adjuntos de respaldo (autorizado por RF-03)
 Route::get('/adjuntos/{adjunto}/descargar', [AdjuntoController::class, 'descargar']);
 
-// Expedientes (apertura, detalle, sorteo, actuados, NUREJ Hijo)
+// Expedientes (apertura, detalle, sorteo, actuados, NURED Hijo)
 Route::post('/expedientes', [ExpedienteController::class, 'store']);
 Route::get('/expedientes/{expediente}', [ExpedienteController::class, 'show']);
 Route::post('/expedientes/{expediente}/sortear', [ExpedienteController::class, 'sortear']);
@@ -70,8 +70,8 @@ Route::get('/expedientes/{expediente}/actuados/{actuado}/formato-observacion', [
 // Admisibilidad: formato on-demand del actuado de rechazo
 Route::get('/expedientes/{expediente}/actuados/{actuado}/formato-rechazo', [DocumentoExpedienteController::class, 'formatoRechazo']);
 
-// Derivación NUREJ Hijo (E9-S1, RN-10)
-Route::post('/expedientes/{expediente}/nurej-hijo', [ExpedienteController::class, 'derivarNurejHijo']);
+// Derivación NURED Hijo (E9-S1, RN-10)
+Route::post('/expedientes/{expediente}/nured-hijo', [ExpedienteController::class, 'derivarNuredHijo']);
 
 // Unidades inter: par Remisión/Recepción (RF-05 / CTR-04 y CTR-05, solo Encargada)
 Route::post('/expedientes/{expediente}/remitir-unidad', [TransferenciaUnidadController::class, 'remitir']);

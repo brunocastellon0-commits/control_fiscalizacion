@@ -443,10 +443,10 @@ class ExpedientePolicy
     }
 
     /**
-     * E9-S1 (RN-10): derivación de NUREJ Hijo. Solo la Encargada activa
+     * E9-S1 (RN-10): derivación de NURED Hijo. Solo la Encargada activa
      * puede crear un expediente derivado a partir de un padre.
      */
-    public function derivarNurejHijo(Usuario $user, Expediente $expediente): bool
+    public function derivarNuredHijo(Usuario $user, Expediente $expediente): bool
     {
         return $user->activo
             && ($user->rol?->codigo ?? null) === Rol::CODIGO_ENCARGADA;

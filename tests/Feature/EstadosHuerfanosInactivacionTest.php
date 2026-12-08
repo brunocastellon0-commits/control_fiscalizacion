@@ -47,7 +47,7 @@ function b16Estado(string $codigo): object
 function b16ExpedienteConEstado(int $estadoId): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'B16-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'B16-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => Reglamento::factory()->create()->id,
         'estado_actual_id' => $estadoId,

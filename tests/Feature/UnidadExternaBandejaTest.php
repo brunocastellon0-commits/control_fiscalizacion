@@ -71,7 +71,7 @@ function ubeSemilla(): array
 function ubeExpediente(array $s, string $sufijo): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'UBE-'.fake()->unique()->numberBetween(100000, 999999).'-'.$sufijo,
+        'nured_code' => 'UBE-'.fake()->unique()->numberBetween(100000, 999999).'-'.$sufijo,
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $s['ac022']->id,
         'estado_actual_id' => $s['evaluacion']->id,
