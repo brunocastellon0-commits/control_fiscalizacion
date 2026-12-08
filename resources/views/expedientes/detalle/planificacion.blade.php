@@ -1,6 +1,6 @@
-<div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
-    <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-sm font-bold text-grafito uppercase"><i class="fa-solid fa-calendar-days text-verde-institucional mr-2"></i> Planificación</h3>
+<div class="bg-white rounded-xl border border-[#2A5F6F]/20 shadow-sm overflow-hidden">
+    <div class="bg-[#2A5F6F]/10 px-4 py-3 border-b border-[#2A5F6F]/20 flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-sm font-bold text-[#2A5F6F] uppercase"><i class="fa-solid fa-calendar-days text-[#2A5F6F] mr-2"></i> Planificación</h3>
         <span class="text-xs font-semibold px-2 py-1 rounded border"
             :class="pasoPorCodigo('planificacion')?.estado === 'completado'
                 ? 'bg-green-50 border-green-200 text-green-800'
@@ -44,7 +44,7 @@
             <div>
                 <label class="block text-xs font-semibold text-grafito uppercase mb-1">Documento PDF <span class="text-[#F15A24]">*</span></label>
                 <input type="file" accept=".pdf,application/pdf" @change="archivoPlanificacion = $event.target.files[0] || null" required
-                    class="w-full text-xs text-gris">
+                    class="archivo-pdf w-full text-xs text-grafito">
                 <p class="mt-1 text-[11px] text-gris">PDF, máximo 20 MB.</p>
             </div>
             <p x-show="errorPlanificacion" x-text="errorPlanificacion" class="text-sm text-[#B53F12]"></p>

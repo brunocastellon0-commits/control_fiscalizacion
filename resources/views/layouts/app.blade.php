@@ -57,6 +57,49 @@
             color: #7A8A84;
         }
 
+        .archivo-pdf {
+            color: #3A4240;
+        }
+
+        .archivo-pdf::file-selector-button {
+            margin-right: 0.75rem;
+            padding: 0.5rem 0.9rem;
+            border: 0;
+            border-radius: 0.5rem;
+            background-color: #F15A24;
+            color: #FFFFFF;
+            font-size: 0.875rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 150ms ease;
+        }
+
+        .archivo-pdf::-webkit-file-upload-button {
+            margin-right: 0.75rem;
+            padding: 0.5rem 0.9rem;
+            border: 0;
+            border-radius: 0.5rem;
+            background-color: #F15A24;
+            color: #FFFFFF;
+            font-size: 0.875rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 150ms ease;
+        }
+
+        .archivo-pdf::file-selector-button:hover {
+            background-color: #B53F12;
+        }
+
+        .archivo-pdf::-webkit-file-upload-button:hover {
+            background-color: #B53F12;
+        }
+
+        .archivo-pdf:focus-visible {
+            outline: 2px solid #B53F12;
+            outline-offset: 2px;
+        }
+
         .hover\:bg-verde-profundo:hover {
             background-color: #0B3A2C;
         }

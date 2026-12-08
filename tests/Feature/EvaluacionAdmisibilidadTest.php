@@ -807,7 +807,7 @@ it('acepta la subsanación con un PDF por requisito y abre 2 días de planificac
         ->and($plazoPlanificacion->estado)->toBe('VIGENTE');
 });
 
-it('fuerza ACT_RECHAZO con motivo del operador aunque todos los requisitos se cumplan', function () {
+it('fuerza ACT_RECHAZO aunque todos los requisitos se cumplan', function () {
     Storage::fake('local');
 
     $semilla = evaluacionSemilla();
@@ -817,15 +817,12 @@ it('fuerza ACT_RECHAZO con motivo del operador aunque todos los requisitos se cu
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $motivo = 'Rechazo fundado en la inexistencia del objeto denunciado (test).';
-
     $this->post('/api/expedientes/'.$expediente->id.'/evaluacion', [
         'requisitos' => [
             ['requisito_id' => $semilla['critico']->id, 'cumple' => true],
             ['requisito_id' => $semilla['noCritico']->id, 'cumple' => true],
         ],
         'forzar_rechazo' => true,
-        'motivo_rechazo' => $motivo,
         'documento_actuado' => evaluacionPdf('actuado-rechazo-forzado.pdf'),
     ])->assertStatus(201)
         ->assertJsonPath('resumen.resultado', 'ACT_RECHAZO');
@@ -839,12 +836,12 @@ it('fuerza ACT_RECHAZO con motivo del operador aunque todos los requisitos se cu
         ->first();
 
     expect($actuado)->not->toBeNull()
-        ->and($actuado->contenido['motivo_rechazo'] ?? null)->toBe($motivo)
+        ->and($actuado->contenido['motivo_rechazo'] ?? null)->toBe('Rechazo forzado registrado por el operador.')
         ->and($actuado->contenido['rechazo_forzado'] ?? null)->toBeTrue()
-        ->and($actuado->contenido['descripcion'] ?? null)->toContain('inexistencia del objeto denunciado');
+        ->and($actuado->contenido['descripcion'] ?? null)->toContain('Rechazo forzado');
 });
 
-it('rechaza el rechazo forzado sin motivo o con motivo demasiado corto', function () {
+it('exige el PDF del actuado al forzar el rechazo', function () {
     $semilla = evaluacionSemilla();
     $expediente = evaluacionCrearExpediente($semilla['evaluacion']->id, $semilla['tecnico']->id, $semilla['reglamento']->id);
     evaluacionAsignarBandeja($expediente, $semilla['tecnico'], $semilla['evaluacion']->id, $semilla['catalogoRechazo']->id);
@@ -857,8 +854,6 @@ it('rechaza el rechazo forzado sin motivo o con motivo demasiado corto', functio
             ['requisito_id' => $semilla['noCritico']->id, 'cumple' => true],
         ],
         'forzar_rechazo' => true,
-        'motivo_rechazo' => 'corto',
-        'documento_actuado' => evaluacionPdf('actuado-rechazo.pdf'),
     ])->assertStatus(422)
-        ->assertJsonValidationErrors('motivo_rechazo');
+        ->assertJsonValidationErrors('documento_actuado');
 });

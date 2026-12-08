@@ -50,9 +50,7 @@ class FormatoRechazoService
             'creador',
             'partesVigentes',
         ]);
-        $actuado->loadMissing(['tipoActuado', 'usuario.rol']);
-
-        $contenido = is_array($actuado->contenido) ? $actuado->contenido : [];
+        $actuado->loadMissing(['tipoActuado', 'usuario.rol', 'adjuntos']);
 
         $faltantes = EvaluacionAdmisibilidad::where('actuado_id', $actuado->id)
             ->where('cumple', false)
@@ -69,9 +67,7 @@ class FormatoRechazoService
         return [
             'expediente' => $expediente,
             'actuado' => $actuado,
-            'motivoRechazo' => is_string($contenido['motivo_rechazo'] ?? null)
-                ? $contenido['motivo_rechazo']
-                : (is_string($contenido['descripcion'] ?? null) ? $contenido['descripcion'] : null),
+            'documentoAdjunto' => $actuado->adjuntos->first(),
             'faltantes' => $faltantes,
             'plazo' => $plazo,
             'sello' => $this->documentoPdf->sello($expediente, [

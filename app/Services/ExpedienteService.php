@@ -116,10 +116,9 @@ class ExpedienteService
     public function ejecutarSorteo(
         Expediente $expediente,
         Usuario $encargada,
-        ?string $descripcion = null,
         ?string $ipOrigen = null,
     ): Usuario {
-        return DB::transaction(function () use ($expediente, $encargada, $descripcion, $ipOrigen) {
+        return DB::transaction(function () use ($expediente, $encargada, $ipOrigen) {
             $estadoPendiente = CatalogoEstado::where('codigo', 'PENDIENTE_SORTEO')->firstOrFail();
 
             // Serializa el sorteo de una misma causa: el primer lock avanza;
@@ -140,7 +139,7 @@ class ExpedienteService
                 expediente: $expediente,
                 catalogoActuado: $catalogoActuado,
                 emisor: $encargada,
-                descripcion: $descripcion ?? 'Sorteo probabilístico inicial',
+                descripcion: 'Sorteo probabilístico inicial',
                 usuarioDestinoId: $ganador->id,
                 metadatos: [
                     'tipo' => 'SORTEO_INICIAL',
@@ -155,7 +154,6 @@ class ExpedienteService
                 expediente: $expediente,
                 ganador: $ganador,
                 encargada: $encargada,
-                descripcion: $descripcion,
                 actuado: $actuado,
             );
 
@@ -200,7 +198,6 @@ class ExpedienteService
                     $ganador = $this->ejecutarSorteo(
                         expediente: $expediente,
                         encargada: $encargada,
-                        descripcion: 'Sorteo probabilístico masivo',
                         ipOrigen: $ipOrigen,
                     );
 

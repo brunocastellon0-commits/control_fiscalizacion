@@ -30,8 +30,6 @@ class RechazarSubsanacionRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'motivo.required' => 'Debe indicar el motivo del rechazo de la subsanación.',
-            'motivo.min' => 'El motivo debe tener al menos :min caracteres.',
             'documentos.required' => 'Debe adjuntar el PDF del documento de rechazo o de lo presentado.',
             'documentos.*.archivo.mimes' => 'Cada documento debe estar en formato PDF.',
             'documentos.*.archivo.max' => 'Cada PDF no puede superar los 10 MB.',

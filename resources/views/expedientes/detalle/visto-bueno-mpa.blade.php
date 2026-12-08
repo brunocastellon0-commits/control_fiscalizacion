@@ -5,13 +5,13 @@
             <label class="block text-xs font-semibold text-grafito uppercase mb-1">PDF de aprobación <span class="text-[#F15A24]">*</span></label>
             <input type="file" accept="application/pdf,.pdf"
                 @change="archivoVistoBuenoPlanificacion = $event.target.files[0] || null"
-                class="w-full text-xs text-gris">
+                class="archivo-pdf w-full text-xs text-grafito">
         </div>
         <div>
             <label class="block text-xs font-semibold text-grafito uppercase mb-1">PDF de devolución <span class="text-[#F15A24]">*</span></label>
             <input type="file" accept="application/pdf,.pdf"
                 @change="archivoDevolverPlanificacion = $event.target.files[0] || null"
-                class="w-full text-xs text-gris">
+                class="archivo-pdf w-full text-xs text-grafito">
         </div>
         <div class="flex flex-wrap gap-2">
             <button type="button" @click="submitVistoBuenoPlanificacion()"

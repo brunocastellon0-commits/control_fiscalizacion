@@ -28,7 +28,7 @@
                 <label class="block text-xs font-semibold text-grafito uppercase mb-1">Adjunto (PDF) <span class="text-[#F15A24]">*</span></label>
                 <input type="file" id="adjuntoRemision" accept="application/pdf" required @change="manejarArchivoRemision($event)"
                     title="PDF obligatorio para respaldar la remisión o recepción."
-                    class="w-full text-sm text-gris file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gris-claro file:text-grafito">
+                    class="archivo-pdf w-full text-sm text-grafito">
             </div>
 
             <p x-show="errorRemision" class="text-sm text-[#B53F12] bg-[#F15A24]/10 border border-[#F15A24]/20 rounded-lg p-3">

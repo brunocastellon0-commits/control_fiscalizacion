@@ -1,12 +1,12 @@
-<div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden" x-data="{ abierto: false }">
+<div class="bg-white rounded-xl border border-[#2A5F6F]/20 shadow-sm overflow-hidden" x-data="{ abierto: false }">
     <button type="button" @click="abierto = !abierto"
-        class="w-full bg-gris-claro/60 px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-gris-claro/80 transition-colors"
-        :class="abierto ? 'border-b border-gris-claro' : ''">
-        <h3 class="text-sm font-bold text-grafito uppercase tracking-wide flex items-center gap-2">
-            <i class="fa-solid fa-file-lines text-verde-institucional"></i> Historial de actuados
+        class="w-full bg-[#2A5F6F]/10 px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#2A5F6F]/20 transition-colors"
+        :class="abierto ? 'border-b border-[#2A5F6F]/20' : ''">
+        <h3 class="text-sm font-bold text-[#2A5F6F] uppercase tracking-wide flex items-center gap-2">
+            <i class="fa-solid fa-file-lines text-[#2A5F6F]"></i> Historial de actuados
         </h3>
         <div class="flex items-center gap-2.5">
-            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white text-verde-profundo border border-verde-institucional/20"
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white text-[#2A5F6F] border border-[#2A5F6F]/20"
                 x-text="(expediente.actuados || []).length + ' registro(s)'"></span>
             <i class="fa-solid fa-chevron-down text-xs text-gris transition-transform duration-300 ease-out"
                 :class="abierto ? 'rotate-180' : 'rotate-0'"></i>

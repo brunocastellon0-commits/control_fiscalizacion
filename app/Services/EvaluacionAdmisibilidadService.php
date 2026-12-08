@@ -36,6 +36,8 @@ class EvaluacionAdmisibilidadService
 
     private const ESTADO_EN_SUBSANACION = 'EN_SUBSANACION';
 
+    private const DESCRIPCION_RECHAZO_FORZADO = 'Rechazo forzado registrado por el operador.';
+
     public function __construct(
         protected ActuadoService $actuadoService,
         protected AdjuntoService $adjuntoService,
@@ -56,14 +58,12 @@ class EvaluacionAdmisibilidadService
      *                                               rechazo; obligatorio cuando el resultado no es
      *                                               ACT_ADMISION y se guarda como adjunto general del actuado.
      * @param  bool  $forzarRechazo  Cuando true, el operador fuerza ACT_RECHAZO aunque el motor sugiera
-     *                               admisión u observación (opción "Rechazar con motivo").
-     * @param  string|null  $motivoRechazo  Motivo libre del rechazo forzado; obligatorio con forzarRechazo
-     *                                      y se guarda como descripción del actuado (formato PDF).
+     *                               admisión u observación (opción "Forzar rechazo").
      * @return array{actuado: Actuado, evaluaciones: Collection, resumen: array}
      */
-    public function evaluar(Expediente $expediente, Usuario $operador, array $requisitos, ?string $ipOrigen = null, ?string $detalleObservacion = null, ?UploadedFile $documentoActuado = null, bool $forzarRechazo = false, ?string $motivoRechazo = null): array
+    public function evaluar(Expediente $expediente, Usuario $operador, array $requisitos, ?string $ipOrigen = null, ?string $detalleObservacion = null, ?UploadedFile $documentoActuado = null, bool $forzarRechazo = false): array
     {
-        return DB::transaction(function () use ($expediente, $operador, $requisitos, $ipOrigen, $detalleObservacion, $documentoActuado, $forzarRechazo, $motivoRechazo) {
+        return DB::transaction(function () use ($expediente, $operador, $requisitos, $ipOrigen, $detalleObservacion, $documentoActuado, $forzarRechazo) {
             // D-6g (AUD-0033): bloqueo pesimista del expediente antes de
             // validar EN_EVALUACION, para que dos evaluaciones concurrentes
             // no puedan pasar ambas la validación sobre el mismo estado.
@@ -86,12 +86,6 @@ class EvaluacionAdmisibilidadService
             $catalogoCodigo = $this->resolverCatalogo($faltantes);
 
             if ($forzarRechazo) {
-                $motivo = trim((string) ($motivoRechazo ?? ''));
-                if (mb_strlen($motivo) < 10) {
-                    throw ValidationException::withMessages([
-                        'motivo_rechazo' => 'El motivo del rechazo debe tener al menos 10 caracteres.',
-                    ]);
-                }
                 $catalogoCodigo = static::CODIGO_ACT_RECHAZO;
             }
 
@@ -129,7 +123,7 @@ class EvaluacionAdmisibilidadService
                 catalogoActuado: $catalogoActuado,
                 emisor: $operador,
                 descripcion: $forzarRechazo
-                    ? trim((string) $motivoRechazo)
+                    ? self::DESCRIPCION_RECHAZO_FORZADO
                     : $this->resolverDescripcion($catalogoCodigo, $faltantes),
                 metadatos: array_merge(
                     ['tipo' => 'EVALUACION_ADMISIBILIDAD'],
@@ -137,7 +131,7 @@ class EvaluacionAdmisibilidadService
                         ? ['detalle_observacion' => $detalleObservacion]
                         : [],
                     $forzarRechazo
-                        ? ['motivo_rechazo' => trim((string) $motivoRechazo), 'rechazo_forzado' => true]
+                        ? ['motivo_rechazo' => self::DESCRIPCION_RECHAZO_FORZADO, 'rechazo_forzado' => true]
                         : [],
                 ),
                 ipOrigen: $ipOrigen,
@@ -246,7 +240,7 @@ class EvaluacionAdmisibilidadService
         Expediente $expediente,
         Usuario $operador,
         array $documentos,
-        string $motivo,
+        ?string $motivo = null,
         ?string $ipOrigen = null,
     ): Actuado {
         return DB::transaction(function () use ($expediente, $operador, $documentos, $motivo, $ipOrigen) {
@@ -256,11 +250,9 @@ class EvaluacionAdmisibilidadService
             $this->verificarEnSubsanacion($expediente);
             $this->verificarPlazoSubsanacionResoluble($expediente);
 
-            $motivo = trim($motivo);
-            if (mb_strlen($motivo) < 10) {
-                throw ValidationException::withMessages([
-                    'motivo' => 'El motivo del rechazo debe tener al menos 10 caracteres.',
-                ]);
+            $motivo = trim((string) $motivo);
+            if ($motivo === '') {
+                $motivo = 'Rechazo de la subsanación registrado por el operador.';
             }
 
             $catalogoActuado = CatalogoActuado::where('codigo', static::CODIGO_ACT_RECHAZO_SUBSANACION)->firstOrFail();

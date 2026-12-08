@@ -143,7 +143,6 @@
         </template>
 
         @include('expedientes.detalle.modal-actuado')
-        @include('expedientes.detalle.modal-enmienda')
         @include('expedientes.detalle.modal-enmienda-actuado')
         @include('expedientes.detalle.remision-unidad')
         @include('expedientes.detalle.modal-hash')
@@ -221,7 +220,6 @@
                 detalleObservacion: '',
                 archivoActuado: null,
                 forzarRechazo: false,
-                motivoRechazo: '',
 
                 // Impugnación (RN-08)
                 formImpugnacion: { descripcion: 'Impugnación presentada por el ciudadano dentro del plazo de 1 día hábil.' },
@@ -235,7 +233,6 @@
                     aceptarDescripcion: 'Subsanación presentada por el interesado y verificada por el operador.',
                 },
                 archivosSubsanacion: {},
-                motivoRechazoSubsanacion: '',
                 submittingSubsanacion: false,
                 errorSubsanacion: null,
 
@@ -268,12 +265,6 @@
                 formReparto: { destino: '', justificacion: '' },
                 archivoReparto: null,
                 destinosReparto: ['Juzgado Disciplinario', 'Sumariante', 'Asesoría Legal', 'Asesoría Jurídica'],
-
-                // Enmienda (B4.2 / CTR-09)
-                modalEnmiendaOpen: false,
-                submittingEnmienda: false,
-                errorEnmienda: null,
-                formEnmienda: { campo_modificado: '', valor_nuevo: '', motivo: '' },
 
                 // Enmienda de actuado (Fase B)
                 modalEnmiendaActuadoOpen: false,
@@ -385,10 +376,6 @@
                             .includes(this.estadoCodigo());
                 },
 
-                puedeEnmendar() {
-                    return !this.esEncargada() && this.pasoEditable();
-                },
-
                 puedeSolicitarIncompetencia() {
                     return !this.esEncargada() && this.pasoEditable();
                 },
@@ -455,16 +442,28 @@
                 },
 
                 resultadoEvaluacionGuardado() {
-                    if (this.tieneActuado('ACT_ADMISION')) {
+                    const decisivos = [
+                        'ACT_ADMISION',
+                        'ACT_OBSERVACION',
+                        'ACT_RECHAZO',
+                        'ACT_SUBSANACION_RECHAZADA',
+                        'ACT_RESOLUCION_REVOCA_RECHAZO',
+                    ];
+                    const ultimo = [...(this.expediente?.actuados || [])]
+                        .filter(actuado => decisivos.includes(actuado.tipo_actuado?.codigo))
+                        .sort((a, b) => (b.id || 0) - (a.id || 0))[0];
+                    const resultado = ultimo?.tipo_actuado?.codigo;
+
+                    if (resultado === 'ACT_ADMISION' || resultado === 'ACT_RESOLUCION_REVOCA_RECHAZO') {
                         return { resultado: 'ACT_ADMISION' };
                     }
-                    if (this.tieneActuado('ACT_OBSERVACION')) {
+                    if (resultado === 'ACT_OBSERVACION') {
                         return {
                             resultado: 'ACT_OBSERVACION',
                             requisitos_faltantes: (this.requisitos || []).filter(req => !req._cumplido).length,
                         };
                     }
-                    if (this.tieneActuado('ACT_RECHAZO')) {
+                    if (resultado === 'ACT_RECHAZO' || resultado === 'ACT_SUBSANACION_RECHAZADA') {
                         return {
                             resultado: 'ACT_RECHAZO',
                             faltantes_criticos: (this.requisitos || []).filter(req => req.es_critico && !req._cumplido).map(req => req.id),
@@ -668,9 +667,6 @@
                     }
 
                     if (this.forzarRechazo) {
-                        if ((this.motivoRechazo || '').trim().length < 10) {
-                            return false;
-                        }
                         return !!this.archivoActuado;
                     }
 
@@ -701,9 +697,6 @@
                     }
 
                     if (this.forzarRechazo) {
-                        if ((this.motivoRechazo || '').trim().length < 10) {
-                            return 'Complete el motivo del rechazo (mínimo 10 caracteres) y adjunte el PDF del actuado.';
-                        }
                         return 'Adjunte el PDF del actuado de rechazo para habilitar el guardado.';
                     }
 
@@ -1094,11 +1087,8 @@
                         });
                         formData.append('detalle_observacion', this.detalleObservacion || '');
 
-                        formData.append('detalle_observacion', this.detalleObservacion || '');
-
                         if (this.forzarRechazo) {
                             formData.append('forzar_rechazo', '1');
-                            formData.append('motivo_rechazo', (this.motivoRechazo || '').trim());
                         }
 
                         if (this.archivoActuado) {
@@ -1114,7 +1104,6 @@
                             this.resultadoEvaluacion = data?.resumen || data?.data || data || { resultado: 'Registrado' };
                             this.detalleObservacion = '';
                             this.forzarRechazo = false;
-                            this.motivoRechazo = '';
                             this.quitarActuadoPdf();
                             window.apiToast('exito', 'Evaluación de admisibilidad registrada.');
                             await this.recargarTrasAccion();
@@ -1281,9 +1270,8 @@
                         });
 
                         if (ok || status === 201) {
-                            window.apiToast('exito', 'Impugnación remitida con el PDF. Ahora puede resolverla.');
-                            this.quitarImpugnacionPdf();
-                            await this.recargarTrasAccion();
+                            window.apiToast('exito', 'Impugnación remitida. La Encargada de la unidad la resolverá.');
+                            setTimeout(() => { window.location.href = '/expedientes'; }, 1200);
                         } else {
                             window.apiToast('error', data?.message || 'No se pudo remitir la impugnación.', data?.errors);
                         }
@@ -1506,34 +1494,6 @@
                         window.apiToast('error', e.message || 'Error al ejecutar el reparto.');
                     } finally {
                         this.submittingReparto = false;
-                    }
-                },
-
-                abrirModalEnmienda() {
-                    this.formEnmienda = { campo_modificado: '', valor_nuevo: '', motivo: '' };
-                    this.errorEnmienda = null;
-                    this.modalEnmiendaOpen = true;
-                },
-                cerrarModalEnmienda() { this.modalEnmiendaOpen = false; },
-                async submitEnmienda() {
-                    this.submittingEnmienda = true;
-                    this.errorEnmienda = null;
-                    try {
-                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/enmienda`, {
-                            method: 'POST',
-                            body: { ...this.formEnmienda },
-                        });
-                        if (ok || status === 201 || status === 200) {
-                            window.apiToast('exito', data?.message || 'Enmienda registrada correctamente.');
-                            this.modalEnmiendaOpen = false;
-                            await this.cargarExpediente();
-                        } else {
-                            this.errorEnmienda = data?.message || 'No se pudo registrar la enmienda.';
-                        }
-                    } catch (e) {
-                        this.errorEnmienda = e.message || 'Error al registrar la enmienda.';
-                    } finally {
-                        this.submittingEnmienda = false;
                     }
                 },
 

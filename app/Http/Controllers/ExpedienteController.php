@@ -148,7 +148,6 @@ class ExpedienteController extends Controller
         $this->expedienteService->ejecutarSorteo(
             expediente: $expediente,
             encargada: $request->user(),
-            descripcion: $request->input('descripcion'),
             ipOrigen: $request->ip(),
         );
 

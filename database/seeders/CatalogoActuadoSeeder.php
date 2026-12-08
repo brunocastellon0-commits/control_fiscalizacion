@@ -73,9 +73,9 @@ class CatalogoActuadoSeeder extends Seeder
             ['codigo' => 'ACT_SUBSANACION_PRESENTADA', 'nombre' => 'Subsanación Presentada', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $subsanacion->id, 'estado_destino_id' => $subsanacion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Registro de la subsanación presentada por el interesado; conserva EN_SUBSANACION y adjunta el PDF de lo presentado'],
             ['codigo' => 'ACT_SUBSANACION_RECHAZADA', 'nombre' => 'Subsanación Rechazada', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $subsanacion->id, 'estado_destino_id' => $rechazado->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Rechazo de la subsanación presentada; cierra el reloj de subsanación, pasa a RECHAZADO y abre el plazo de 1 día para remitir la impugnación (RN-03/RN-08)'],
             // Impugnaciones (RN-08)
-            ['codigo' => 'ACT_REMITIR_IMPUGNACION', 'nombre' => 'Remisión de Impugnación', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $rechazado->id, 'estado_destino_id' => $enImpugnacion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'El operador remite el expediente rechazado con el PDF de la impugnación presentada por el ciudadano, conservando la bandeja para resolver (RN-08)'],
-            ['codigo' => 'ACT_RESOLUCION_RATIFICA_RECHAZO', 'nombre' => 'Ratificación del Rechazo', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $enImpugnacion->id, 'estado_destino_id' => $archivoDefinitivo->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'El operador asignado ratifica el rechazo; el expediente queda en ARCHIVO_DEFINITIVO (RN-08)'],
-            ['codigo' => 'ACT_RESOLUCION_REVOCA_RECHAZO', 'nombre' => 'Revocación del Rechazo', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $enImpugnacion->id, 'estado_destino_id' => $admitido->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'El operador asignado revoca el rechazo; el expediente retorna a ADMITIDO y luego a EN_PLANIFICACION (RN-08)'],
+            ['codigo' => 'ACT_REMITIR_IMPUGNACION', 'nombre' => 'Remisión de Impugnación', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $rechazado->id, 'estado_destino_id' => $enImpugnacion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'El operador remite el expediente rechazado con el PDF de la impugnación presentada por el ciudadano; la bandeja pasa a la Encargada de la unidad para su resolución (RN-08)'],
+            ['codigo' => 'ACT_RESOLUCION_RATIFICA_RECHAZO', 'nombre' => 'Ratificación del Rechazo', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $encargada->id, 'reglamento_id' => null, 'estado_origen_id' => $enImpugnacion->id, 'estado_destino_id' => $archivoDefinitivo->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'La Encargada ratifica el rechazo; el expediente queda en ARCHIVO_DEFINITIVO (RN-08)'],
+            ['codigo' => 'ACT_RESOLUCION_REVOCA_RECHAZO', 'nombre' => 'Revocación del Rechazo', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $encargada->id, 'reglamento_id' => null, 'estado_origen_id' => $enImpugnacion->id, 'estado_destino_id' => $admitido->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'La Encargada revoca el rechazo; el expediente retorna a ADMITIDO y luego a EN_PLANIFICACION (RN-08)'],
             // Paso automático ADMITIDO → EN_PLANIFICACION (AUD-0033, D-6b): cierra el
             // hueco AUD-0021 #2 (ADMITIDO sin salida). Sin entrada en MAPA_TIPO_PLAZO:
             // el plazo PLANIFICACION ya lo abre la revocación.
@@ -181,8 +181,12 @@ class CatalogoActuadoSeeder extends Seeder
                 ['rol_id' => $encargada->id, 'reglamento_id' => null],
             ],
             'ACT_REMITIR_IMPUGNACION' => $this->perfilesEvaluacion($tecnico, $audJuridico, $audFinanciero, $ac022, $ac054, $ac055),
-            'ACT_RESOLUCION_RATIFICA_RECHAZO' => $this->perfilesEvaluacion($tecnico, $audJuridico, $audFinanciero, $ac022, $ac054, $ac055),
-            'ACT_RESOLUCION_REVOCA_RECHAZO' => $this->perfilesEvaluacion($tecnico, $audJuridico, $audFinanciero, $ac022, $ac054, $ac055),
+            'ACT_RESOLUCION_RATIFICA_RECHAZO' => [
+                ['rol_id' => $encargada->id, 'reglamento_id' => null],
+            ],
+            'ACT_RESOLUCION_REVOCA_RECHAZO' => [
+                ['rol_id' => $encargada->id, 'reglamento_id' => null],
+            ],
             'ACT_CREACION_NUREJ_HIJO' => [
                 ['rol_id' => $encargada->id, 'reglamento_id' => null],
             ],

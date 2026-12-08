@@ -129,7 +129,7 @@
                 <label class="block text-xs font-semibold text-grafito uppercase mb-1">Documento de respaldo (PDF) <span class="text-[#F15A24]">*</span></label>
                 <input type="file" id="adjuntoIncompetencia" accept="application/pdf" required
                     @change="manejarArchivoIncompetencia($event)"
-                    class="w-full text-xs text-gris file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#F15A24]/15 file:text-[#B53F12] hover:file:bg-[#F15A24]/25">
+                    class="archivo-pdf w-full text-xs text-grafito">
             </div>
             <div class="flex justify-end gap-2 pt-2 border-t border-[#F15A24]/15">
                 <button type="button" @click="modalIncompetenciaOpen = false"
@@ -219,7 +219,7 @@
                 <label class="block text-xs font-semibold text-grafito uppercase mb-1">PDF de respaldo del visto bueno <span class="text-[#F15A24]">*</span></label>
                 <input type="file" accept="application/pdf,.pdf"
                     @change="archivoVbIncompetencia = $event.target.files[0] || null"
-                    class="w-full text-xs text-gris">
+                    class="archivo-pdf w-full text-xs text-grafito">
             </div>
 
             <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-[#F15A24]/15">

@@ -125,7 +125,7 @@
                 x-cloak class="space-y-3 border-t border-gris-claro pt-3">
                 <p class="text-sm font-semibold text-grafito">Comunicar hallazgos</p>
                 <input type="file" accept=".pdf,application/pdf" @change="archivoComunicacion = $event.target.files[0] || null" required
-                    class="w-full text-xs text-gris">
+                    class="archivo-pdf w-full text-xs text-grafito">
                 <div class="flex justify-end">
                     <button type="submit" :disabled="submittingDescargos"
                         title="Inicia los 5 días hábiles de descargos, solo para Auditoría Financiera"
@@ -139,7 +139,7 @@
                 x-cloak class="space-y-3 border-t border-gris-claro pt-3">
                 <p class="text-sm font-semibold text-grafito">Registrar recepción de descargos</p>
                 <input type="file" accept=".pdf,application/pdf" @change="archivoRecepcion = $event.target.files[0] || null" required
-                    class="w-full text-xs text-gris">
+                    class="archivo-pdf w-full text-xs text-grafito">
                 <div class="flex justify-end">
                     <button type="submit" :disabled="submittingDescargos"
                         title="Cierra la fase de descargos y habilita el Informe Final"

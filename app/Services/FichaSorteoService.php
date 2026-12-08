@@ -32,7 +32,6 @@ class FichaSorteoService
         Expediente $expediente,
         Usuario $ganador,
         Usuario $encargada,
-        ?string $descripcion,
         Actuado $actuado,
     ): string {
         $expediente->loadMissing([
@@ -54,7 +53,6 @@ class FichaSorteoService
             'expediente' => $expediente,
             'ganador' => $ganador,
             'encargada' => $encargada,
-            'descripcion' => $descripcion,
             'actuado' => $actuado,
             'sello' => $sello,
             'logo' => $this->documentoPdf->logoBase64(),
@@ -98,13 +96,10 @@ class FichaSorteoService
             ]);
         }
 
-        $descripcion = $actuado->contenido['descripcion'] ?? null;
-
         return $this->generar(
             expediente: $expediente,
             ganador: $asignacion->usuario,
             encargada: $encargada,
-            descripcion: is_string($descripcion) ? $descripcion : null,
             actuado: $actuado,
         );
     }
@@ -159,13 +154,10 @@ class FichaSorteoService
         $ganador = $asignacion->usuario;
         $ganador->loadMissing('rol');
 
-        $descripcion = $actuado->contenido['descripcion'] ?? null;
-
         return view('expedientes.ficha-sorteo-pdf', [
             'expediente' => $expediente,
             'ganador' => $ganador,
             'encargada' => $actuado->usuario ?? $ganador,
-            'descripcion' => is_string($descripcion) ? $descripcion : null,
             'actuado' => $actuado,
             'sello' => '',
             'logo' => null,

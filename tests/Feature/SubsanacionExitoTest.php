@@ -650,19 +650,22 @@ it('rechaza con 422 el rechazo cuando el plazo de subsanación ya venció', func
             ->exists())->toBeFalse();
 });
 
-it('rechaza con 422 el rechazo con motivo demasiado corto', function () {
+it('acepta el rechazo sin motivo y registra una descripción por defecto', function () {
     $s = subsanacionExitoSemilla($this);
     $base = subsanacionTresTiemposBase($s);
 
     Sanctum::actingAs($s['tecnico'], ['*']);
 
     $this->post("/api/expedientes/{$base['expediente']->id}/subsanacion/rechazar", [
-        'motivo' => 'corto',
         'documentos' => subsanacionTresTiemposDocumentos($base['requisito']),
-    ])->assertStatus(422)
-        ->assertJsonValidationErrors('motivo');
+    ])->assertStatus(201);
 
-    expect($base['expediente']->refresh()->estado_actual_id)->toBe($s['estados']['EN_SUBSANACION']->id);
+    $actuado = Actuado::where('expediente_id', $base['expediente']->id)
+        ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_SUBSANACION_RECHAZADA'))
+        ->latest('id')
+        ->firstOrFail();
+
+    expect($actuado->contenido['motivo'] ?? null)->toBe('Rechazo de la subsanación registrado por el operador.');
 });
 
 it('rechaza con 422 la presentación sin documentos', function () {

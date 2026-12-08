@@ -174,10 +174,7 @@
         </tr>
     </table>
 
-    <div class="seccion">Motivo del rechazo</div>
-    <p class="descripcion">{{ $motivoRechazo ?: 'Sin motivo registrado.' }}</p>
-
-    <div class="seccion">Requisitos faltantes</div>
+    <div class="seccion">Motivos del rechazo</div>
     @if ($faltantes->isEmpty())
         <p class="descripcion">Sin requisitos faltantes registrados.</p>
     @else
@@ -199,6 +196,9 @@
                 </tr>
             @endforeach
         </table>
+    @endif
+    @if ($documentoAdjunto)
+        <p class="descripcion">El rechazo se sustenta en el documento adjunto que forma parte integrante del presente formato y en el cual constan los motivos y fundamentos de la decisión.</p>
     @endif
 
     <div class="seccion">Plazo para impugnar</div>

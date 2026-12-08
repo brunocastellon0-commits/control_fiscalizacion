@@ -52,22 +52,6 @@
 
         <template x-if="!esEncargada()">
             <span class="relative inline-flex group">
-                <button type="button" @click="abrirModalEnmienda()" :disabled="!puedeEnmendar()"
-                    :title="puedeEnmendar()
-                        ? 'Corrige un dato de carátula guardando el valor original y el nuevo'
-                        : 'La enmienda se habilita desde Admisibilidad y antes del cierre'"
-                    class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-azul-petroleo text-white text-xs font-medium hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed">
-                    <i class="fa-solid fa-pen-to-square"></i> Registrar enmienda
-                </button>
-                <span role="tooltip"
-                    class="pointer-events-none absolute top-full left-0 z-40 mt-2 w-60 rounded-lg bg-grafito px-3 py-2 text-[11px] leading-snug text-white opacity-0 shadow-lg transition group-hover:opacity-100 group-focus-within:opacity-100">
-                    Corrige un dato de la carátula guardando el valor original y el nuevo. No altera el historial.
-                </span>
-            </span>
-        </template>
-
-        <template x-if="!esEncargada()">
-            <span class="relative inline-flex group">
                 <button type="button" @click="abrirModalIncompetencia()" :disabled="!puedeSolicitarIncompetencia()"
                     :title="puedeSolicitarIncompetencia()
                         ? 'Solicita la derivación a la Unidad de Transparencia (Ley N° 974) y pide visto bueno'

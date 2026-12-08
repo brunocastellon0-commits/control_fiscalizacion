@@ -245,21 +245,74 @@
                         </div>
                     </section>
 
-                    {{-- Resumen de hechos --}}
+                    {{-- Historial de actuados --}}
                     <section
                         class="lg:col-span-3 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col min-h-0 overflow-hidden">
                         <div
-                            class="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-100 flex items-center gap-2 shrink-0">
-                            <svg class="w-4 h-4 text-verde-profundo" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            <h2 class="text-xs font-bold text-verde-profundo uppercase tracking-wide">Resumen de hechos</h2>
+                            class="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-100 flex items-center justify-between gap-2 shrink-0">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-verde-profundo" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                    aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                <h2 class="text-xs font-bold text-verde-profundo uppercase tracking-wide">Historial de actuados</h2>
+                            </div>
+                            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white text-verde-profundo border border-emerald-100"
+                                x-text="(expediente.actuados || []).length + ' registro(s)'"></span>
                         </div>
-                        <div class="flex-1 min-h-0 overflow-y-auto p-5">
-                            <p class="text-[14px] leading-relaxed text-gray-700 whitespace-pre-line"
-                                x-text="expediente.resumen_hechos || 'Sin resumen registrado.'"></p>
+                        <div class="flex-1 min-h-0 overflow-y-auto p-4">
+                            <template x-if="actuadosDescendentes().length > 0">
+                                <ul class="space-y-2">
+                                    <template x-for="actuado in actuadosDescendentes()" :key="actuado.id">
+                                        <li class="p-3 rounded-lg border border-gris-claro border-l-[3px] flex items-start gap-3 transition-colors"
+                                            :class="(actuado.estado_anterior_id && actuado.estado_nuevo_id && actuado.estado_anterior_id !== actuado.estado_nuevo_id)
+                                                ? 'bg-verde-institucional/[0.04] border-l-verde-institucional'
+                                                : ((actuado.actuado_referencia_id ?? null) !== null
+                                                    ? 'bg-amber-50/50 border-l-amber-500/80'
+                                                    : 'bg-azul-petroleo/[0.03] border-l-azul-petroleo')">
+                                            <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                                                :class="(actuado.estado_anterior_id && actuado.estado_nuevo_id && actuado.estado_anterior_id !== actuado.estado_nuevo_id)
+                                                    ? 'bg-verde-institucional/10 text-verde-profundo'
+                                                    : ((actuado.actuado_referencia_id ?? null) !== null
+                                                        ? 'bg-amber-100/70 text-amber-800'
+                                                        : 'bg-azul-petroleo/10 text-azul-petroleo')">
+                                                <i class="fa-solid text-xs"
+                                                    :class="(actuado.estado_anterior_id && actuado.estado_nuevo_id && actuado.estado_anterior_id !== actuado.estado_nuevo_id)
+                                                        ? 'fa-arrow-right-arrow-left'
+                                                        : ((actuado.actuado_referencia_id ?? null) !== null ? 'fa-pen-to-square' : 'fa-file-signature')"></i>
+                                            </span>
+                                            <div class="min-w-0 flex-1">
+                                                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                                    <span class="text-[11px] font-extrabold uppercase tracking-wide text-[#065F46] bg-[#065F46]/15 px-2 py-0.5 rounded"
+                                                        x-text="formatoFecha(actuado.fecha_hora || actuado.created_at)"></span>
+                                                    <span class="text-sm font-semibold text-grafito"
+                                                        x-text="actuado.tipo_actuado?.nombre || actuado.tipo_actuado?.codigo || 'Actuado'"></span>
+                                                    <span x-show="actuado.estado_anterior?.id && actuado.estado_nuevo?.id && actuado.estado_anterior?.id !== actuado.estado_nuevo?.id"
+                                                        class="text-[10px] px-2 py-0.5 rounded-full bg-verde-institucional/10 text-verde-profundo font-bold uppercase">Cambio de fase</span>
+                                                    <span x-show="!(actuado.estado_anterior?.id && actuado.estado_nuevo?.id && actuado.estado_anterior?.id !== actuado.estado_nuevo?.id) && (actuado.actuado_referencia_id ?? null) === null"
+                                                        class="text-[10px] px-2 py-0.5 rounded-full bg-azul-petroleo/10 text-azul-petroleo font-bold uppercase">Actuado</span>
+                                                    <span x-show="(actuado.actuado_referencia_id ?? null) !== null"
+                                                        class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold uppercase"
+                                                        :title="`Corrige el actuado #${actuado.actuado_referencia_id}`">Enmienda</span>
+                                                </div>
+                                                <p class="text-xs text-gris mt-0.5 break-words" x-text="actuado.descripcion || ''"></p>
+                                            </div>
+                                            <button type="button" @click="abrirAdjuntoActuado(actuado)"
+                                                :disabled="!(actuado.adjuntos || []).length"
+                                                :title="(actuado.adjuntos || []).length
+                                                    ? 'Abre el PDF adjunto de este actuado'
+                                                    : 'Este actuado no tiene documento adjunto'"
+                                                class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-medium hover:bg-blue-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-blue-50">
+                                                <i class="fa-solid fa-eye"></i> Ver actuado
+                                            </button>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </template>
+                            <template x-if="actuadosDescendentes().length === 0">
+                                <p class="text-sm text-gris text-center py-4">Aún no hay actuados registrados en este expediente.</p>
+                            </template>
                         </div>
                     </section>
                 </div>
@@ -290,6 +343,18 @@
                     } finally {
                         this.cargando = false;
                     }
+                },
+
+                actuadosDescendentes() {
+                    return [...(this.expediente?.actuados || [])].sort((a, b) => (b.id || 0) - (a.id || 0));
+                },
+
+                abrirAdjuntoActuado(actuado) {
+                    const adjunto = (actuado?.adjuntos || [])[0];
+                    if (!adjunto?.id) {
+                        return;
+                    }
+                    window.open(`/api/adjuntos/${adjunto.id}/descargar?inline=1`, '_blank');
                 },
 
                 // Fichas de "Datos generales" (label, valor, icono SVG)

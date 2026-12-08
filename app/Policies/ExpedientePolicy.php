@@ -320,25 +320,27 @@ class ExpedientePolicy
     }
 
     /**
-     * RN-08 (Resolución): el mismo operador asignado que remitió la
-     * impugnación ratifica o revoca el rechazo. La Encargada solo recibe el
-     * aviso para su visto de revisado, sin poder resolver.
+     * RN-08 (Resolución): la Encargada de la misma unidad operativa, con la
+     * bandeja activa, ratifica o revoca el rechazo. Los operadores ya no
+     * resuelven: solo remiten la impugnación.
      */
     public function resolverImpugnacion(Usuario $user, Expediente $expediente): bool
     {
-        if (! $user->activo) {
+        if (! $user->activo || ($user->rol?->codigo ?? null) !== Rol::CODIGO_ENCARGADA) {
             return false;
         }
 
-        $esOperativo = in_array($user->rol?->codigo ?? null, [
-            Rol::CODIGO_TECNICO,
-            Rol::CODIGO_AUD_JURIDICO,
-            Rol::CODIGO_AUD_FINANCIERO,
-        ], true);
+        if ($expediente->estadoActual?->codigo !== 'EN_IMPUGNACION') {
+            return false;
+        }
 
-        return $esOperativo
-            && $expediente->asignacionActiva?->usuario_id === $user->id
-            && $expediente->estadoActual?->codigo === 'EN_IMPUGNACION';
+        if ($expediente->asignacionActiva?->usuario_id !== $user->id) {
+            return false;
+        }
+
+        $unidadOperativa = $expediente->unidadOperativaId();
+
+        return $unidadOperativa === null || $user->unidad_id === $unidadOperativa;
     }
 
     /**

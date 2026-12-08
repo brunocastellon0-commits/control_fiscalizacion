@@ -49,7 +49,7 @@
                         <input type="file" accept="application/pdf,.pdf"
                             @change="archivoAmpliacion = $event.target.files[0] || null"
                             title="PDF obligatorio de respaldo de la solicitud de ampliación."
-                            class="text-xs text-gris file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-gris-claro file:text-xs file:font-semibold file:bg-gris-claro/40 file:text-grafito hover:file:bg-gris-claro/70">
+                            class="archivo-pdf text-xs text-grafito">
                         <button type="submit" :disabled="submittingAmpliacion || !archivoAmpliacion"
                             title="Solicita 5 días hábiles adicionales sujetos a aprobación de la Encargada"
                             class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-verde-institucional bg-verde-institucional/10 text-verde-profundo text-xs font-semibold hover:bg-verde-institucional hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">

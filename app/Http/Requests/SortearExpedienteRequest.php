@@ -17,8 +17,6 @@ class SortearExpedienteRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'descripcion' => ['nullable', 'string', 'max:1000'],
-        ];
+        return [];
     }
 }

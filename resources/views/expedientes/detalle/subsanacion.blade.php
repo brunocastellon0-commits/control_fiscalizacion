@@ -39,7 +39,7 @@
                     <label class="block text-xs font-semibold text-grafito mb-1" x-text="req.descripcion"></label>
                     <input type="file" accept="application/pdf,.pdf" :id="'subs-archivo-' + req.id"
                         @change="setArchivoSubsanacion(req.id, $event)"
-                        class="block w-full text-xs text-grafito file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-verde-profundo file:text-white file:text-xs file:font-semibold hover:file:bg-verde-institucional">
+                        class="archivo-pdf block w-full text-xs text-grafito">
 
                     <template x-if="archivosSubsanacion[req.id]">
                         <span class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-800">

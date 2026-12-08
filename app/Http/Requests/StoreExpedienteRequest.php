@@ -41,7 +41,7 @@ class StoreExpedienteRequest extends FormRequest
                 Rule::exists((new Reglamento)->getTable(), 'id')
                     ->where(fn ($query) => $query->whereIn('codigo', Reglamento::CODIGOS)),
             ],
-            'resumen_hechos' => ['required', 'string', 'min:10', 'max:5000'],
+            'resumen_hechos' => ['nullable', 'string', 'max:5000'],
             'partes' => ['required', 'array', 'min:1'],
             'partes.*.tipo' => ['required', 'string', Rule::in(['DENUNCIANTE', 'DENUNCIADO'])],
             'partes.*.nombre_completo' => ['required', 'string', 'max:200'],

@@ -7,6 +7,7 @@ use App\Models\Expediente;
 use App\Services\DescargoFinancieroService;
 use App\Services\EnmiendaService;
 use App\Services\EvaluacionAdmisibilidadService;
+use App\Services\ImpugnacionService;
 use App\Services\RecepcionBandejaService;
 use App\Services\TransferenciaUnidadService;
 use App\Services\TransparenciaService;
@@ -34,6 +35,10 @@ class StoreActuadoRequest extends FormRequest
         EvaluacionAdmisibilidadService::CODIGO_ACT_RECHAZO,
         EvaluacionAdmisibilidadService::CODIGO_ACT_PRESENTACION_SUBSANACION,
         EvaluacionAdmisibilidadService::CODIGO_ACT_RECHAZO_SUBSANACION,
+        // RN-08: remisión y resolución de impugnación solo por ImpugnacionService.
+        ImpugnacionService::CODIGO_ACT_REMITIR,
+        ImpugnacionService::CODIGO_ACT_RATIFICA,
+        ImpugnacionService::CODIGO_ACT_REVOCA,
     ];
 
     public function authorize(): bool

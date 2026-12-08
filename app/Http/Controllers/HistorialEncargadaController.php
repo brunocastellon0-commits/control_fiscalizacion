@@ -51,7 +51,15 @@ class HistorialEncargadaController extends Controller
 
         return new HistorialEncargadaResource($expediente->load(array_merge(
             $this->relacionesHistorial(),
-            ['creador', 'plazos'],
+            [
+                'creador',
+                'plazos',
+                'actuados.tipoActuado',
+                'actuados.estadoAnterior',
+                'actuados.estadoNuevo',
+                'actuados.usuario',
+                'actuados.adjuntos',
+            ],
         )));
     }
 

@@ -51,7 +51,7 @@
                     <label class="block text-xs font-semibold text-grafito uppercase mb-1">PDF de aprobación <span class="text-[#F15A24]">*</span></label>
                     <input type="file" accept="application/pdf,.pdf"
                         @change="archivoVistoBuenoFinal = $event.target.files[0] || null"
-                        class="w-full text-xs text-gris">
+                        class="archivo-pdf w-full text-xs text-grafito">
                 </div>
                 <div class="flex justify-end">
                     <button type="button" @click="submitVistoBuenoFinal()"
@@ -81,7 +81,7 @@
                     <label class="block text-xs font-semibold text-grafito uppercase mb-1">Documento PDF del reparto <span class="text-[#F15A24]">*</span></label>
                     <input type="file" accept="application/pdf,.pdf"
                         @change="archivoReparto = $event.target.files[0] || null"
-                        class="w-full text-xs text-gris">
+                        class="archivo-pdf w-full text-xs text-grafito">
                 </div>
                 <div class="flex justify-end">
                     <button type="submit" :disabled="submittingReparto || !archivoReparto"

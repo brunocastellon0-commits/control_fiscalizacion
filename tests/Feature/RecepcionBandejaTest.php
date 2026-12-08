@@ -9,9 +9,12 @@ use App\Models\Plazo;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\CaratulaRecepcionService;
 use App\Services\RecepcionBandejaService;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use RuntimeException;
 
 /**
  * @return array{expediente: Expediente, tecnico: Usuario, encargada: Usuario, estado: CatalogoEstado, catalogoRecepcion: CatalogoActuado}
@@ -103,6 +106,79 @@ it('registra ACT_RECEPCION_BANDEJA en la primera apertura del funcionario asigna
 
     expect(recepcionBandejaConteoRecepcion($s['expediente']))->toBe(1)
         ->and($s['expediente']->fresh()->estado_actual_id)->toBe($s['estado']->id);
+});
+
+it('adjunta la carátula de recepción como documento del actuado de recepción', function () {
+    $s = recepcionBandejaSemilla();
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $this->getJson('/api/expedientes/'.$s['expediente']->id)->assertOk();
+
+    $recepcion = Actuado::where('expediente_id', $s['expediente']->id)
+        ->whereHas('tipoActuado', fn ($q) => $q->where('codigo', RecepcionBandejaService::CODIGO_ACT_RECEPCION))
+        ->with('adjuntos')
+        ->first();
+
+    expect($recepcion)->not->toBeNull()
+        ->and($recepcion->adjuntos)->toHaveCount(1);
+
+    $adjunto = $recepcion->adjuntos->first();
+
+    expect($adjunto->mime_type)->toBe('application/pdf')
+        ->and($adjunto->nombre_original)->toStartWith('caratula-recepcion-')
+        ->and(Storage::disk('local')->exists($adjunto->ruta_almacenamiento))->toBeTrue();
+});
+
+it('no adjunta una segunda carátula en aperturas posteriores', function () {
+    $s = recepcionBandejaSemilla();
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $this->getJson('/api/expedientes/'.$s['expediente']->id)->assertOk();
+    $this->getJson('/api/expedientes/'.$s['expediente']->id)->assertOk();
+
+    $recepcion = Actuado::where('expediente_id', $s['expediente']->id)
+        ->whereHas('tipoActuado', fn ($q) => $q->where('codigo', RecepcionBandejaService::CODIGO_ACT_RECEPCION))
+        ->with('adjuntos')
+        ->first();
+
+    expect($recepcion->adjuntos)->toHaveCount(1);
+});
+
+it('no marca recepcionado si falla la carátula y reintenta en la próxima apertura', function () {
+    $s = recepcionBandejaSemilla();
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $real = app(CaratulaRecepcionService::class);
+    $intentos = 0;
+
+    $this->mock(CaratulaRecepcionService::class, function ($mock) use ($real, &$intentos) {
+        $mock->shouldReceive('generar')->andReturnUsing(function (...$args) use ($real, &$intentos) {
+            $intentos++;
+
+            if ($intentos === 1) {
+                throw new RuntimeException('Fallo simulado al generar la carátula.');
+            }
+
+            return $real->generar(...$args);
+        });
+    });
+
+    $this->getJson('/api/expedientes/'.$s['expediente']->id)
+        ->assertOk()
+        ->assertJsonPath('data.recepcionado', false)
+        ->assertJsonPath('meta.recepcion_registrada', false);
+
+    expect(recepcionBandejaConteoRecepcion($s['expediente']))->toBe(0);
+
+    $this->getJson('/api/expedientes/'.$s['expediente']->id)
+        ->assertOk()
+        ->assertJsonPath('data.recepcionado', true)
+        ->assertJsonPath('meta.recepcion_registrada', true);
+
+    expect(recepcionBandejaConteoRecepcion($s['expediente']))->toBe(1);
 });
 
 it('no duplica la recepcion en aperturas posteriores', function () {

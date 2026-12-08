@@ -88,31 +88,18 @@
                 </div>
 
                 <template x-if="esEvaluacionEditable()">
-                    <div class="rounded-lg border border-gris-claro bg-gris-claro/30 p-3 space-y-2">
+                    <div class="rounded-lg border border-gris-claro bg-gris-claro/30 p-3">
                         <label class="flex items-start gap-3 cursor-pointer">
                             <input type="checkbox" x-model="forzarRechazo"
                                 class="mt-1 rounded border-gris-claro text-[#B53F12] focus:ring-[#B53F12]">
                             <div class="flex-1">
-                                <span class="text-sm font-semibold text-grafito">Rechazar con motivo</span>
+                                <span class="text-sm font-semibold text-grafito">Forzar rechazo</span>
                                 <p class="text-[11px] text-gris mt-0.5">
                                     Fuerza el actuado de rechazo aunque el motor sugiera admisión u observación.
-                                    Requiere motivo (mín. 10 caracteres) y el PDF del actuado.
+                                    Requiere el PDF del actuado.
                                 </p>
                             </div>
                         </label>
-                        <template x-if="forzarRechazo">
-                            <div>
-                                <label for="motivo-rechazo" class="block text-xs font-semibold text-grafito uppercase mb-1">
-                                    Motivo del rechazo
-                                </label>
-                                <textarea id="motivo-rechazo" x-model="motivoRechazo" rows="3" maxlength="5000"
-                                    placeholder="Explique el fundamento del rechazo; se imprime en el formato."
-                                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 text-grafito focus:border-verde-institucional focus:ring-verde-institucional focus:outline-none"></textarea>
-                                <p class="text-[11px] text-gris mt-1">
-                                    Obligatorio (mínimo 10 caracteres). Se usa como motivo en el formato de rechazo.
-                                </p>
-                            </div>
-                        </template>
                     </div>
                 </template>
 
@@ -153,7 +140,7 @@
                             </label>
                             <input id="doc-actuado-evaluacion" type="file" accept="application/pdf,.pdf"
                                 @change="seleccionarActuadoPdf($event)"
-                                class="block w-full text-xs text-grafito file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-verde-profundo file:text-white file:text-xs file:font-semibold hover:file:bg-verde-institucional">
+                                class="archivo-pdf block w-full text-xs text-grafito">
 
                             <template x-if="archivoActuado">
                                 <span class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-800">

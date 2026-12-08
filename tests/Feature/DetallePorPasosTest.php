@@ -351,11 +351,34 @@ it('oculta la gestión de subsanación cuando el rechazo ya está en impugnació
         ->get('/expedientes/'.$expediente->id)
         ->assertOk()
         ->assertSee('Gestión del rechazo')
-        ->assertSee('impugnación en trámite')
+        ->assertSee('pendiente de resolución por la Encargada')
         ->getContent();
 
     // El panel de subsanación solo se muestra en EN_SUBSANACION.
     expect($pagina)->toContain("estadoCodigo() === 'EN_SUBSANACION'");
+});
+
+it('no mantiene el rechazo como vigente cuando la impugnación fue revocada', function () {
+    ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_EJECUCION', [
+        'ACT_RECHAZO',
+        'ACT_REMITIR_IMPUGNACION',
+        'ACT_RESOLUCION_REVOCA_RECHAZO',
+        'ACT_CRONOGRAMA_TRABAJO',
+    ]);
+
+    Sanctum::actingAs($usuario, ['*']);
+
+    $pasos = $this->getJson('/api/expedientes/'.$expediente->id)
+        ->assertOk()
+        ->json('data.pasos');
+
+    expect(collect($pasos)->firstWhere('codigo', 'admisibilidad')['estado'])->toBe('completado')
+        ->and(collect($pasos)->firstWhere('codigo', 'ejecucion')['estado'])->toBe('activo');
+
+    actingAs($usuario)
+        ->get('/expedientes/'.$expediente->id)
+        ->assertOk()
+        ->assertSee("resultado === 'ACT_ADMISION' || resultado === 'ACT_RESOLUCION_REVOCA_RECHAZO'", false);
 });
 
 it('la enmienda de actuado no ofrece checklist de requisitos', function () {

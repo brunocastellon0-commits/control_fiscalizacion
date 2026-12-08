@@ -17,8 +17,8 @@ class ImpugnacionController extends Controller
 
     /**
      * RN-08: remite un expediente rechazado para su impugnación con el PDF
-     * presentado por el ciudadano, sin sacarlo de la bandeja del operador
-     * que luego deberá resolverla.
+     * presentado por el ciudadano, reasignando la bandeja a la Encargada de
+     * la unidad para que la resuelva.
      */
     public function remitir(ImpugnacionRemitirRequest $request, Expediente $expediente): JsonResponse
     {
@@ -42,7 +42,8 @@ class ImpugnacionController extends Controller
     }
 
     /**
-     * RN-08: el operador asignado resuelve la impugnación (ratifica o revoca).
+     * RN-08: la Encargada con la bandeja activa resuelve la impugnación
+     * (ratifica o revoca).
      */
     public function resolver(ResolverImpugnacionRequest $request, Expediente $expediente): ExpedienteResource
     {
@@ -50,7 +51,7 @@ class ImpugnacionController extends Controller
             expediente: $expediente,
             ratifica: (bool) $request->input('ratifica'),
             justificacion: $request->input('justificacion') ?? '',
-            operador: $request->user(),
+            resolutor: $request->user(),
             archivo: $request->file('archivo'),
             requisitoId: $request->validated('requisito_id') !== null
                 ? (int) $request->validated('requisito_id')

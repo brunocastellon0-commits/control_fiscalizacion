@@ -15,10 +15,10 @@
             Resultado de la evaluación:
             <span class="font-semibold text-[#B53F12]">Rechazo</span>
             <span x-show="estadoCodigo() === 'RECHAZADO'">— pendiente de decisión sobre la impugnación.</span>
-            <span x-show="estadoCodigo() === 'EN_IMPUGNACION'">— impugnación en trámite.</span>
+            <span x-show="estadoCodigo() === 'EN_IMPUGNACION'">— pendiente de resolución por la Encargada.</span>
         </p>
 
-        <form x-show="estadoCodigo() === 'RECHAZADO' && pasoEditable()"
+        <form x-show="estadoCodigo() === 'RECHAZADO' && pasoEditable() && !esEncargada()"
             @submit.prevent="remitirImpugnacion()" class="space-y-3 rounded-lg border border-gris-claro bg-gris-claro/30 p-3">
             <div>
                 <label for="impug-archivo" class="block text-xs font-semibold text-grafito uppercase mb-1">
@@ -26,7 +26,7 @@
                 </label>
                 <input id="impug-archivo" type="file" accept="application/pdf,.pdf" required
                     @change="seleccionarImpugnacionPdf($event)"
-                    class="block w-full text-xs text-grafito file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-verde-profundo file:text-white file:text-xs file:font-semibold hover:file:bg-verde-institucional">
+                    class="archivo-pdf block w-full text-xs text-grafito">
 
                 <template x-if="archivoImpugnacion">
                     <span class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-800">
@@ -49,14 +49,14 @@
             </div>
         </form>
 
-        <div class="space-y-3" x-show="esImpugnacionPendiente() && pasoEditable()">
+        <div class="space-y-3" x-show="esImpugnacionPendiente() && pasoEditable() && esEncargada()">
             <div>
                 <label for="resolucion-archivo" class="block text-xs font-semibold text-grafito uppercase mb-1">
                     PDF de la resolución <span class="normal-case font-normal">(obligatorio, máx. 10 MB)</span>
                 </label>
                 <input id="resolucion-archivo" type="file" accept="application/pdf,.pdf"
                     @change="archivoResolucion = $event.target.files[0] || null"
-                    class="block w-full text-xs text-grafito file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-verde-profundo file:text-white file:text-xs file:font-semibold hover:file:bg-verde-institucional">
+                    class="archivo-pdf block w-full text-xs text-grafito">
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button"

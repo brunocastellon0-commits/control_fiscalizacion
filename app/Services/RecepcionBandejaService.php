@@ -8,6 +8,8 @@ use App\Models\CatalogoActuado;
 use App\Models\Expediente;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Recepción del expediente en la bandeja del funcionario asignado.
@@ -22,6 +24,7 @@ class RecepcionBandejaService
 
     public function __construct(
         protected ActuadoService $actuadoService,
+        protected CaratulaRecepcionService $caratulaRecepcionService,
     ) {}
 
     /**
@@ -44,33 +47,54 @@ class RecepcionBandejaService
         $catalogo = CatalogoActuado::where('codigo', self::CODIGO_ACT_RECEPCION)->first();
 
         if ($catalogo === null) {
+            Log::warning('No existe el catálogo ACT_RECEPCION_BANDEJA; se omite la recepción.', [
+                'expediente_id' => $expediente->id,
+            ]);
+
             return null;
         }
 
-        return DB::transaction(function () use ($expediente, $usuario, $catalogo): ?Actuado {
-            $expediente = Expediente::query()->lockForUpdate()->findOrFail($expediente->id);
-            $asignacion = $this->asignacionActiva($expediente);
+        try {
+            return DB::transaction(function () use ($expediente, $usuario, $catalogo): ?Actuado {
+                $expediente = Expediente::query()->lockForUpdate()->findOrFail($expediente->id);
+                $asignacion = $this->asignacionActiva($expediente);
 
-            if ($asignacion === null || (int) $asignacion->usuario_id !== (int) $usuario->id) {
-                return null;
-            }
+                if ($asignacion === null || (int) $asignacion->usuario_id !== (int) $usuario->id) {
+                    return null;
+                }
 
-            if ($this->fueRecibidoConAsignacion($expediente, $asignacion)) {
-                return null;
-            }
+                if ($this->fueRecibidoConAsignacion($expediente, $asignacion)) {
+                    return null;
+                }
 
-            return $this->actuadoService->registerActuado(
-                expediente: $expediente,
-                catalogoActuado: $catalogo,
-                emisor: $usuario,
-                descripcion: 'Recepción del expediente en la bandeja al abrirlo por primera vez.',
-                metadatos: [
-                    'tipo' => 'RECEPCION_BANDEJA',
-                    'asignacion_id' => $asignacion->id,
-                ],
-                estadoNuevoIdExplicito: $expediente->estado_actual_id,
-            );
-        });
+                $actuado = $this->actuadoService->registerActuado(
+                    expediente: $expediente,
+                    catalogoActuado: $catalogo,
+                    emisor: $usuario,
+                    descripcion: 'Recepción del expediente en la bandeja al abrirlo por primera vez.',
+                    metadatos: [
+                        'tipo' => 'RECEPCION_BANDEJA',
+                        'asignacion_id' => $asignacion->id,
+                    ],
+                    estadoNuevoIdExplicito: $expediente->estado_actual_id,
+                );
+
+                // La carátula es el documento del actuado de recepción: si no se
+                // puede generar, la transacción revierte y la próxima apertura
+                // vuelve a intentarlo (no se marca recepcionado sin constancia).
+                $this->caratulaRecepcionService->generar($expediente, $actuado, $usuario);
+
+                return $actuado;
+            });
+        } catch (Throwable $e) {
+            Log::error('No se pudo registrar la recepción con carátula; se reintentará en la próxima apertura.', [
+                'expediente_id' => $expediente->id,
+                'usuario_id' => $usuario->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
     }
 
     /**

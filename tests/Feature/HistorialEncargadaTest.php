@@ -137,7 +137,7 @@ test('la encargada filtra el historial general por texto y por estado', function
         ->assertJsonPath('data.0.nurej_code', '2026-ENC-00002');
 });
 
-test('el detalle del historial general es reducido y no expone adjuntos ni acciones', function () {
+test('el detalle del historial general expone actuados en solo lectura y no expone datos operativos sensibles', function () {
     $encargada = historialEncargadaUsuario(Rol::CODIGO_ENCARGADA);
     $creador = historialEncargadaUsuario(Rol::CODIGO_VENTANILLA);
     $responsable = historialEncargadaUsuario(Rol::CODIGO_TECNICO);
@@ -181,10 +181,13 @@ test('el detalle del historial general es reducido y no expone adjuntos ni accio
         ->assertJsonPath('data.estado_actual.es_final', true)
         ->assertJsonPath('data.creador.id', $creador->id)
         ->assertJsonPath('data.responsable.usuario.id', $responsable->id)
-        ->assertJsonPath('data.sem_plazo.codigo_color', 'VERDE');
+        ->assertJsonPath('data.sem_plazo.codigo_color', 'VERDE')
+        ->assertJsonCount(1, 'data.actuados')
+        ->assertJsonPath('data.actuados.0.id', $actuado->id)
+        ->assertJsonPath('data.actuados.0.descripcion', 'Asignación de prueba');
 
     expect($respuesta->json('data'))
-        ->not->toHaveKey('actuados')
+        ->toHaveKey('actuados')
         ->not->toHaveKey('adjuntos')
         ->not->toHaveKey('pasos')
         ->not->toHaveKey('partes_vigentes')

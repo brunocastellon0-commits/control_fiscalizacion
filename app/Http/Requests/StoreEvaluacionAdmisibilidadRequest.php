@@ -36,10 +36,9 @@ class StoreEvaluacionAdmisibilidadRequest extends FormRequest
             // o rechazo. La exigencia según el resultado la decide
             // EvaluacionAdmisibilidadService (único dueño de esa regla).
             'documento_actuado' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
-            // Rechazo forzado con motivo (opción explícita del operador):
-            // exige motivo y PDF; la exigencia la decide el service.
+            // Rechazo forzado (opción explícita del operador): exige PDF;
+            // la exigencia la decide el service.
             'forzar_rechazo' => ['sometimes', 'boolean'],
-            'motivo_rechazo' => ['nullable', 'string', 'min:10', 'max:5000'],
         ];
     }
 

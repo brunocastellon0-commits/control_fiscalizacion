@@ -16,7 +16,7 @@
                 <label class="block text-xs font-semibold text-grafito mb-1" for="enmienda-actuado-adjunto">Documento PDF de la enmienda <span class="text-[#F15A24]">*</span></label>
                 <input id="enmienda-actuado-adjunto" type="file" accept="application/pdf,.pdf" required
                     @change="archivoEnmiendaActuado = $event.target.files[0] || null"
-                    class="block w-full text-xs text-grafito file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-verde-profundo file:text-white file:text-xs file:font-semibold hover:file:bg-verde-institucional">
+                    class="archivo-pdf block w-full text-xs text-grafito">
             </div>
 
             <p class="text-xs text-gris">

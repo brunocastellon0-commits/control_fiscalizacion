@@ -29,7 +29,7 @@
                 <input type="file" id="adjuntoActuado" accept="application/pdf" @change="manejarArchivoActuado($event)"
                     required
                     title="PDF obligatorio de respaldo del actuado."
-                    class="w-full text-sm text-gris file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gris-claro file:text-grafito hover:file:bg-[#F15A24]/10">
+                    class="archivo-pdf w-full text-sm text-grafito">
                 <p class="text-xs text-gris mt-1">Todo actuado requiere un archivo PDF adjunto.</p>
             </div>
 

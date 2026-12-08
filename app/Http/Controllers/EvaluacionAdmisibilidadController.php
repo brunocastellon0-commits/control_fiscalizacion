@@ -68,7 +68,6 @@ class EvaluacionAdmisibilidadController extends Controller
             detalleObservacion: $request->validated('detalle_observacion'),
             documentoActuado: $request->file('documento_actuado'),
             forzarRechazo: (bool) $request->boolean('forzar_rechazo'),
-            motivoRechazo: $request->validated('motivo_rechazo'),
         );
 
         return response()->json([
