@@ -47,11 +47,15 @@
         <template x-if="pasoEditable() && esEncargada() && estadoCodigo() === 'PENDIENTE_VISTO_BUENO_FINAL'">
             <div class="space-y-3 border-t border-gris-claro pt-4">
                 <p class="text-sm font-semibold text-grafito">Visto Bueno Final</p>
-                <textarea x-model="formVistoBuenoFinal.descripcion" rows="2" minlength="10"
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 focus:border-verde-institucional focus:ring-verde-institucional"
-                    placeholder="Descripción de la aprobación del informe final"></textarea>
+                <div>
+                    <label class="block text-xs font-semibold text-grafito uppercase mb-1">PDF de aprobación <span class="text-[#F15A24]">*</span></label>
+                    <input type="file" accept="application/pdf,.pdf"
+                        @change="archivoVistoBuenoFinal = $event.target.files[0] || null"
+                        class="archivo-pdf w-full text-xs text-grafito">
+                </div>
                 <div class="flex justify-end">
-                    <button type="button" @click="submitVistoBuenoFinal()" :disabled="submittingVistoBuenoFinal"
+                    <button type="button" @click="submitVistoBuenoFinal()"
+                        :disabled="submittingVistoBuenoFinal || !archivoVistoBuenoFinal"
                         title="Aprueba el Informe Final y habilita la salida externa"
                         class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:bg-verde-institucional disabled:opacity-50">
                         <i class="fa-solid fa-check"></i> Aprobar informe final
@@ -74,13 +78,13 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-grafito uppercase mb-1">Justificación <span class="text-[#F15A24]">*</span></label>
-                    <textarea x-model="formReparto.justificacion" rows="2" minlength="10" required
-                        class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 focus:border-verde-institucional focus:ring-verde-institucional"
-                        placeholder="Fundamento del reparto"></textarea>
+                    <label class="block text-xs font-semibold text-grafito uppercase mb-1">Documento PDF del reparto <span class="text-[#F15A24]">*</span></label>
+                    <input type="file" accept="application/pdf,.pdf"
+                        @change="archivoReparto = $event.target.files[0] || null"
+                        class="archivo-pdf w-full text-xs text-grafito">
                 </div>
                 <div class="flex justify-end">
-                    <button type="submit" :disabled="submittingReparto"
+                    <button type="submit" :disabled="submittingReparto || !archivoReparto"
                         title="Selecciona el destino exacto y cierra el NURED"
                         class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:bg-verde-institucional disabled:opacity-50">
                         <i class="fa-solid fa-paper-plane"></i> Ejecutar reparto

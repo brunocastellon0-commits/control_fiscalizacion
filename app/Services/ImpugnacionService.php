@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Actuado;
+use App\Models\Adjunto;
 use App\Models\Asignacion;
 use App\Models\CatalogoActuado;
 use App\Models\Expediente;
@@ -46,18 +47,31 @@ class ImpugnacionService
 
     /**
      * RN-08 (Remisión): el operador que rechazó el expediente lo remite a la
-     * Encargada dentro del plazo de 1 día hábil. Transaccional:
+     * Encargada de la misma unidad dentro del plazo de 1 día hábil, con el PDF
+     * de la impugnación presentada por el ciudadano. Transaccional:
      *
      * 1. Valida que el expediente esté en RECHAZADO.
      * 2. Emite ACT_REMITIR_IMPUGNACION vía ActuadoService (transiciona a
-     *    EN_IMPUGNACION, mantiene la bandeja en el operador que resuelve y
-     *    abre el plazo IMPUGNACION_RESOLVER de 3 días hábiles).
-     * 3. Crea el registro de impugnación con resultado PENDIENTE.
+     *    EN_IMPUGNACION, reasigna la bandeja a la Encargada y abre el plazo
+     *    IMPUGNACION_RESOLVER de 3 días hábiles) con el adjunto obligatorio.
+     * 3. Crea el registro de impugnación con resultado PENDIENTE y avisa a la
+     *    Encargada que debe resolverla.
      */
-    public function remitirImpugnacion(Expediente $expediente, Usuario $emisor, string $descripcion): Impugnacion
-    {
-        return DB::transaction(function () use ($expediente, $emisor, $descripcion) {
+    public function remitirImpugnacion(
+        Expediente $expediente,
+        Usuario $emisor,
+        string $descripcion,
+        UploadedFile $archivo,
+    ): Impugnacion {
+        return DB::transaction(function () use ($expediente, $emisor, $descripcion, $archivo) {
             $this->validarEstado($expediente, static::ESTADO_RECHAZADO);
+
+            $encargada = $this->resolverEncargada($expediente);
+            if ($encargada === null) {
+                throw ValidationException::withMessages([
+                    'expediente' => 'No hay una Encargada activa en la unidad para recibir la impugnación.',
+                ]);
+            }
 
             $this->cerrarPlazoImpugnacionRemitir($expediente);
 
@@ -68,11 +82,20 @@ class ImpugnacionService
                 catalogoActuado: $catalogoRemitir,
                 emisor: $emisor,
                 descripcion: $descripcion,
+                usuarioDestinoId: $encargada->id,
                 metadatos: [
                     'tipo' => 'IMPUGNACION',
                     'fase' => 'REMITIR',
                 ],
+                adjunto: $archivo,
             );
+
+            $adjuntoRemision = $actuadoRemision->adjuntos()->latest('id')->first();
+            if ($adjuntoRemision !== null) {
+                $adjuntoRemision->update([
+                    'finalidad' => AdjuntoService::FINALIDAD_IMPUGNACION,
+                ]);
+            }
 
             $actuadoRechazo = $this->actuadoRechazoDelExpediente($expediente);
 
@@ -80,36 +103,49 @@ class ImpugnacionService
                 ->where('actuado_disparador_id', $actuadoRemision->id)
                 ->first();
 
-            return Impugnacion::create([
+            $impugnacion = Impugnacion::create([
                 'expediente_id' => $expediente->id,
                 'actuado_rechazo_id' => $actuadoRechazo->id,
                 'fecha_presentacion' => now(),
                 'fecha_limite_resolucion' => $plazoResolucion?->fecha_limite ?? now(),
                 'resultado' => static::RESULTADO_PENDIENTE,
             ]);
+
+            $this->notificarImpugnacionPendiente(
+                expediente: $expediente,
+                actuado: $actuadoRemision,
+                adjunto: $adjuntoRemision,
+                encargada: $encargada,
+            );
+
+            return $impugnacion;
         }, 3);
     }
 
     /**
-     * RN-08 (Resolución): la Encargada resuelve la impugnación pendiente.
+     * RN-08 (Resolución): la Encargada de la unidad resuelve la impugnación
+     * pendiente.
      *
      * - RATIFICA (true): emite ACT_RESOLUCION_RATIFICA_RECHAZO, cierra todos
      *   los plazos vigentes y desactiva la bandeja. El expediente queda en
      *   ARCHIVO_DEFINITIVO.
-     * - REVOCA (false): emite ACT_RESOLUCION_REVOCA_RECHAZO. El expediente
-     *   vuelve a ADMITIDO y abre el plazo de PLANIFICACION (2 días).
+     * - REVOCA (false): emite ACT_RESOLUCION_REVOCA_RECHAZO y devuelve la
+     *   bandeja al operador original. El expediente vuelve a ADMITIDO y abre
+     *   el plazo de PLANIFICACION (2 días).
      *
-     * En ambos casos la Encargada recibe solo un aviso para marcar revisado.
+     * El PDF de la resolución (si se cargó) queda adjunto al actuado con
+     * finalidad IMPUGNACION. No se notifica a la Encargada porque es quien
+     * resuelve.
      */
     public function resolverImpugnacion(
         Expediente $expediente,
         bool $ratifica,
         string $justificacion,
-        Usuario $operador,
+        Usuario $resolutor,
         ?UploadedFile $archivo = null,
         ?int $requisitoId = null,
     ): void {
-        DB::transaction(function () use ($expediente, $ratifica, $justificacion, $operador, $archivo, $requisitoId) {
+        DB::transaction(function () use ($expediente, $ratifica, $justificacion, $resolutor, $archivo, $requisitoId) {
             $this->validarEstado($expediente, static::ESTADO_EN_IMPUGNACION);
 
             $impugnacion = $this->impugnacionPendiente($expediente);
@@ -118,7 +154,7 @@ class ImpugnacionService
                 $actuadoResolucion = $this->actuadoService->registerActuado(
                     expediente: $expediente,
                     catalogoActuado: $this->catalogoPorCodigo(static::CODIGO_ACT_RATIFICA),
-                    emisor: $operador,
+                    emisor: $resolutor,
                     descripcion: $justificacion,
                     metadatos: [
                         'tipo' => 'IMPUGNACION',
@@ -135,29 +171,21 @@ class ImpugnacionService
                     'actuado_resolucion_id' => $actuadoResolucion->id,
                 ]);
 
-                $this->registrarRespuestaParaRevision(
-                    expediente: $expediente,
-                    actuado: $actuadoResolucion,
-                    operador: $operador,
-                    archivo: $archivo,
-                    requisitoId: $requisitoId,
-                    titulo: 'Impugnación resuelta: rechazo ratificado',
-                    detalle: sprintf(
-                        'El expediente %s ratificó el rechazo. La resolución queda disponible para su visto de revisado; no requiere su aprobación.',
-                        $expediente->nurej_code,
-                    ),
-                );
+                $this->guardarAdjuntoResolucion($actuadoResolucion, $archivo, $resolutor, $requisitoId);
 
                 return;
             }
+
+            $operadorOriginal = $this->operadorOriginalDelExpediente($expediente);
 
             $this->cerrarPlazoImpugnacionResolver($expediente);
 
             $actuadoResolucion = $this->actuadoService->registerActuado(
                 expediente: $expediente,
                 catalogoActuado: $this->catalogoPorCodigo(static::CODIGO_ACT_REVOCA),
-                emisor: $operador,
+                emisor: $resolutor,
                 descripcion: $justificacion,
+                usuarioDestinoId: $operadorOriginal->id,
                 metadatos: [
                     'tipo' => 'IMPUGNACION',
                     'fase' => 'REVOCA',
@@ -170,18 +198,7 @@ class ImpugnacionService
                 'actuado_resolucion_id' => $actuadoResolucion->id,
             ]);
 
-            $this->registrarRespuestaParaRevision(
-                expediente: $expediente,
-                actuado: $actuadoResolucion,
-                operador: $operador,
-                archivo: $archivo,
-                requisitoId: $requisitoId,
-                titulo: 'Impugnación resuelta: rechazo revocado',
-                detalle: sprintf(
-                    'El expediente %s revocó el rechazo y pasó a planificación. El PDF presentado queda disponible para su visto de revisado; no requiere su aprobación.',
-                    $expediente->nurej_code,
-                ),
-            );
+            $this->guardarAdjuntoResolucion($actuadoResolucion, $archivo, $resolutor, $requisitoId);
         }, 3);
     }
 
@@ -211,53 +228,68 @@ class ImpugnacionService
     }
 
     /**
-     * Encargada activa de la unidad (sistema no depende de IDs hardcodeados).
+     * Encargada activa de la misma unidad operativa del expediente (sin IDs
+     * hardcodeados). Devuelve null si no se puede determinar la unidad o no
+     * hay Encargada activa.
      */
-    protected function resolverEncargada(): ?Usuario
+    protected function resolverEncargada(Expediente $expediente): ?Usuario
     {
+        $unidadId = $expediente->unidadOperativaId();
+
+        if ($unidadId === null) {
+            return null;
+        }
+
         return Usuario::query()
             ->where('activo', true)
+            ->where('unidad_id', $unidadId)
             ->whereHas('rol', fn ($query) => $query->where('codigo', Rol::CODIGO_ENCARGADA))
             ->orderBy('id')
             ->first();
     }
 
     /**
-     * Adjunta el PDF de la impugnación (si se cargó) y avisa a la Encargada
-     * para que solo marque el visto de revisado.
+     * Avisa a la Encargada que tiene una impugnación pendiente de resolución.
      */
-    private function registrarRespuestaParaRevision(
+    private function notificarImpugnacionPendiente(
         Expediente $expediente,
         Actuado $actuado,
-        Usuario $operador,
-        ?UploadedFile $archivo,
-        ?int $requisitoId,
-        string $titulo,
-        string $detalle,
+        ?Adjunto $adjunto,
+        Usuario $encargada,
     ): void {
-        $adjunto = null;
-
-        if ($archivo !== null) {
-            $adjunto = $this->adjuntoService->guardarParaActuado($actuado, $archivo, $operador);
-            $adjunto->update([
-                'requisito_id' => $requisitoId,
-                'finalidad' => AdjuntoService::FINALIDAD_IMPUGNACION,
-            ]);
-        }
-
-        $encargada = $this->resolverEncargada();
-        if ($encargada === null) {
-            return;
-        }
-
         $encargada->notify(new AvisoParaRevision(
             expediente: $expediente,
             actuado: $actuado,
-            titulo: $titulo,
-            detalle: $detalle,
+            titulo: 'Impugnación pendiente de resolución',
+            detalle: sprintf(
+                'El expediente %s fue remitido por impugnación. Debe resolverla (ratificar o revocar el rechazo) dentro del plazo.',
+                $expediente->nurej_code,
+            ),
             categoria: 'impugnacion',
             adjunto: $adjunto,
+            requiereAccion: true,
         ));
+    }
+
+    /**
+     * Adjunta el PDF de la resolución al actuado con la finalidad de
+     * impugnación, conservando el requisito asociado si se indicó.
+     */
+    private function guardarAdjuntoResolucion(
+        Actuado $actuado,
+        ?UploadedFile $archivo,
+        Usuario $resolutor,
+        ?int $requisitoId,
+    ): void {
+        if ($archivo === null) {
+            return;
+        }
+
+        $adjunto = $this->adjuntoService->guardarParaActuado($actuado, $archivo, $resolutor);
+        $adjunto->update([
+            'requisito_id' => $requisitoId,
+            'finalidad' => AdjuntoService::FINALIDAD_IMPUGNACION,
+        ]);
     }
 
     /**
@@ -281,12 +313,16 @@ class ImpugnacionService
     }
 
     /**
-     * Actuado de rechazo más reciente del expediente (origen de la impugnación).
+     * Actuado de rechazo más reciente del expediente (origen de la impugnación):
+     * rechazo de evaluación (ACT_RECHAZO) o de subsanación (ACT_SUBSANACION_RECHAZADA).
      */
     protected function actuadoRechazoDelExpediente(Expediente $expediente): Actuado
     {
         return Actuado::where('expediente_id', $expediente->id)
-            ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', static::CODIGO_ACT_RECHAZO))
+            ->whereHas('tipoActuado', fn ($query) => $query->whereIn('codigo', [
+                static::CODIGO_ACT_RECHAZO,
+                'ACT_SUBSANACION_RECHAZADA',
+            ]))
             ->latest('id')
             ->firstOrFail();
     }

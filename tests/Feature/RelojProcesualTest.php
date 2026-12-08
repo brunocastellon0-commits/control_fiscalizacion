@@ -12,6 +12,8 @@ use App\Models\Rol;
 use App\Models\Usuario;
 use App\Services\ActuadoService;
 use App\Services\PlazoCalculatorService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 function relojProcesualSemilla(): array
@@ -139,13 +141,15 @@ it('la admision abre el plazo de PLANIFICACION, no el de EJECUCION', function ()
     $expediente = relojProcesualCrearExpediente($evaluacion->id, $auditor->id, $reglamento->id);
     relojProcesualAsignarActivamente($expediente, $auditor, $evaluacion->id, $catalogoAdmision->id);
 
-    Sanctum::actingAs($auditor, ['*']);
-
-    $this->postJson('/api/expedientes/'.$expediente->id.'/actuados', [
-        'catalogo_actuado_id' => $catalogoAdmision->id,
-        'descripcion' => 'Admision del expediente tras revisar requisitos.',
-    ])->assertStatus(201)
-        ->assertJsonPath('data.estado_nuevo.codigo', 'ADMITIDO');
+    // El endpoint genérico bloquea ACT_ADMISION (flujo especializado);
+    // se emite vía servicio para abrir el plazo de PLANIFICACION.
+    app(ActuadoService::class)->registerActuado(
+        expediente: $expediente,
+        catalogoActuado: $catalogoAdmision,
+        emisor: $auditor,
+        descripcion: 'Admision del expediente tras revisar requisitos.',
+        metadatos: ['tipo' => 'EVALUACION_ADMISIBILIDAD'],
+    );
 
     // D-6b: ADMITIDO es transitorio; el paso automático deja el expediente
     // en EN_PLANIFICACION con el actuado del sistema encadenado.
@@ -177,10 +181,12 @@ it('el Visto Bueno a Planificacion arranca el reloj EJECUCION y pasa a EN_INVEST
 
     Sanctum::actingAs($encargada, ['*']);
 
-    $this->postJson('/api/expedientes/'.$expediente->id.'/actuados', [
+    Storage::fake('local');
+
+    $this->post('/api/expedientes/'.$expediente->id.'/actuados', [
         'catalogo_actuado_id' => $catalogoVistoBueno->id,
-        'descripcion' => 'Visto Bueno al Cronograma de Investigacion presentado.',
-    ])->assertStatus(201)
+        'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertStatus(201)
         ->assertJsonPath('data.estado_nuevo.codigo', 'EN_INVESTIGACION')
         ->assertJsonPath('data.tipo_actuado.codigo', 'ACT_VISTO_BUENO_PLANIFICACION');
 
@@ -210,8 +216,10 @@ it('bloquea a un rol distinto de Encargada emitir el Visto Bueno', function () {
 
     Sanctum::actingAs($tecnico, ['*']);
 
-    $this->postJson('/api/expedientes/'.$expediente->id.'/actuados', [
+    Storage::fake('local');
+
+    $this->post('/api/expedientes/'.$expediente->id.'/actuados', [
         'catalogo_actuado_id' => $catalogoVistoBueno->id,
-        'descripcion' => 'Intento de visto bueno por un tecnico.',
-    ])->assertForbidden();
+        'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertForbidden();
 });

@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
+use function Pest\Laravel\actingAs;
+
 /**
  * Semilla CTR-10: catálogos reales vía seeder (incluye el alta del par
  * Solicitud/VB y la baja de A20/A21 del flujo B1.3) y usuarios por rol.
@@ -135,7 +137,7 @@ function incmpSolicitar(Expediente $expediente, array $payload = [])
 
 function incmpVistoBueno(Expediente $expediente, array $payload = [])
 {
-    return test()->postJson("/api/expedientes/{$expediente->id}/incompetencia/visto-bueno", array_merge([
+    return test()->postConAdjunto("/api/expedientes/{$expediente->id}/incompetencia/visto-bueno", array_merge([
         'aprobado' => true,
     ], $payload));
 }
@@ -259,7 +261,7 @@ it('CTR-05 tras la incompetencia restaura el estado original pre-solicitud, rean
     $diasRestantes = $calculadora->businessDaysBetween($plazo->fecha_pausa, $plazo->fecha_limite);
     $fechaLimiteEsperada = $calculadora->calculateDueDate(now(), $diasRestantes);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/registrar-recepcion", [
+    $this->postConAdjunto("/api/expedientes/{$expediente->id}/registrar-recepcion", [
         'unidad_origen_id' => $semilla['unidadDestino']->id,
         'motivo' => 'Devolución desde la unidad externa por falta de competencia (CTR-05).',
     ])
@@ -352,7 +354,7 @@ it('CTR-04 responde 422 mientras la solicitud de incompetencia siga abierta y vu
     incmpSolicitar($expediente)->assertOk();
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
-    $this->postJson("/api/expedientes/{$expediente->id}/remitir-unidad", [
+    $this->postConAdjunto("/api/expedientes/{$expediente->id}/remitir-unidad", [
         'unidad_id' => $semilla['unidadDestino']->id,
         'motivo' => 'Remisión directa mientras la solicitud de incompetencia aguarda visto bueno.',
     ])
@@ -366,7 +368,7 @@ it('CTR-04 responde 422 mientras la solicitud de incompetencia siga abierta y vu
 
     incmpVistoBueno($expediente, ['aprobado' => false])->assertOk();
 
-    $this->postJson("/api/expedientes/{$expediente->id}/remitir-unidad", [
+    $this->postConAdjunto("/api/expedientes/{$expediente->id}/remitir-unidad", [
         'unidad_id' => $semilla['unidadDestino']->id,
         'motivo' => 'Remisión directa tras resolverse la solicitud de incompetencia por rechazo.',
     ])->assertCreated();
@@ -407,7 +409,7 @@ it('CTR-10 devuelve 403 según rol y estado: solicitar es del operador asignado 
     expect($expediente->refresh()->estado_actual_id)->toBe($semilla['evaluacion']->id);
 });
 
-it('CTR-10 no admite re-solicitar con una solicitud abierta, el VB exige solicitud y valida unidades/motivo/observaciones (422)', function () {
+it('CTR-10 no admite re-solicitar con una solicitud abierta y el VB exige PDF adjunto (422)', function () {
     $semilla = incmpSemilla($this);
     $expediente = incmpCrearExpediente($semilla['evaluacion']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
     incmpAsignar($expediente, $semilla['tecnico']);
@@ -418,16 +420,22 @@ it('CTR-10 no admite re-solicitar con una solicitud abierta, el VB exige solicit
         ->assertJsonValidationErrors('unidad_destino_id');
     incmpSolicitar($expediente, ['unidad_destino_id' => $semilla['unidadInactiva']->id])->assertUnprocessable()
         ->assertJsonValidationErrors('unidad_destino_id');
-    incmpSolicitar($expediente, ['motivo' => 'corto'])->assertUnprocessable()
-        ->assertJsonValidationErrors('motivo');
+
+    $this->postJson("/api/expedientes/{$expediente->id}/incompetencia/solicitar", [
+        'unidad_destino_id' => $semilla['unidadDestino']->id,
+        'motivo' => 'Solicitud sin documento de respaldo PDF (test).',
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors('adjunto');
 
     incmpSolicitar($expediente)->assertOk();
     incmpSolicitar($expediente)->assertUnprocessable()
         ->assertJsonValidationErrors('expediente');
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
-    incmpVistoBueno($expediente, ['aprobado' => true, 'observaciones' => 'corto'])->assertUnprocessable()
-        ->assertJsonValidationErrors('observaciones');
+    $this->postJson("/api/expedientes/{$expediente->id}/incompetencia/visto-bueno", [
+        'aprobado' => true,
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors('adjunto');
 
     // Visto bueno sin ninguna solicitud abierta: 422 de negocio.
     $expedienteSinSolicitud = incmpCrearExpediente($semilla['evaluacion']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
@@ -505,4 +513,71 @@ it('CTR-10 exige adjunto PDF obligatorio al solicitar derivación', function () 
         'motivo' => 'Indicios de delito de corrupción que competen a Transparencia (sin adjunto).',
     ])->assertUnprocessable()
         ->assertJsonValidationErrors(['adjunto']);
+});
+
+it('CTR-10 expone el resumen de la solicitud en el detalle con sus tres estados y el aviso en la vista', function () {
+    $semilla = incmpSemilla($this);
+    $expediente = incmpCrearExpediente($semilla['planificacion']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
+    incmpAsignar($expediente, $semilla['tecnico']);
+    incmpAbrirPlazo($expediente);
+
+    // Sin solicitud registrada: el resumen no existe.
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+    $sinSolicitud = $this->getJson("/api/expedientes/{$expediente->id}")->assertOk();
+    expect($sinSolicitud->json('data.solicitud_incompetencia'))->toBeNull();
+
+    incmpSolicitar($expediente)->assertOk();
+
+    // 1) Pendiente de visto bueno.
+    $pendiente = $this->getJson("/api/expedientes/{$expediente->id}")->assertOk();
+    $resumen = $pendiente->json('data.solicitud_incompetencia');
+    expect($resumen)->not->toBeNull()
+        ->and($resumen['estado'])->toBe('pendiente')
+        ->and($resumen['unidad_destino']['nombre'])->toBe($semilla['unidadDestino']->nombre)
+        ->and($resumen['motivo'])->toContain('Indicios de delito')
+        ->and($resumen['fecha_solicitud'])->not->toBeNull()
+        ->and($resumen['adjuntos'])->not->toBeEmpty()
+        ->and($resumen['fecha_resolucion'])->toBeNull()
+        ->and($resumen['observaciones'])->toBeNull();
+
+    actingAs($semilla['tecnico'])
+        ->get("/expedientes/{$expediente->id}")
+        ->assertOk()
+        ->assertSee('pendiente de visto bueno')
+        ->assertSee('panel-derivacion-transparencia', false);
+
+    // 2) Aprobada (visto bueno conforme).
+    Sanctum::actingAs($semilla['encargada'], ['*']);
+    incmpVistoBueno($expediente, [
+        'aprobado' => true,
+        'observaciones' => 'Visto bueno conforme con la competencia de la unidad destino.',
+    ])->assertOk();
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+    $aprobada = $this->getJson("/api/expedientes/{$expediente->id}")->assertOk();
+    $resumen = $aprobada->json('data.solicitud_incompetencia');
+    expect($resumen['estado'])->toBe('aprobada')
+        ->and($resumen['fecha_resolucion'])->not->toBeNull()
+        ->and($resumen['unidad_destino']['nombre'])->toBe($semilla['unidadDestino']->nombre);
+
+    // 3) Rechazada (otra causa, para no tocar la ya remitida).
+    $expedienteRechazo = incmpCrearExpediente($semilla['planificacion']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
+    incmpAsignar($expedienteRechazo, $semilla['tecnico']);
+    incmpAbrirPlazo($expedienteRechazo);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+    incmpSolicitar($expedienteRechazo)->assertOk();
+
+    Sanctum::actingAs($semilla['encargada'], ['*']);
+    incmpVistoBueno($expedienteRechazo, [
+        'aprobado' => false,
+        'observaciones' => 'No se observa incompetencia; continúe la sustanciación ordinaria.',
+    ])->assertOk();
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+    $rechazada = $this->getJson("/api/expedientes/{$expedienteRechazo->id}")->assertOk();
+    $resumen = $rechazada->json('data.solicitud_incompetencia');
+    expect($resumen['estado'])->toBe('rechazada')
+        ->and($resumen['fecha_resolucion'])->not->toBeNull()
+        ->and($resumen['observaciones'])->toBe('No se observa incompetencia; continúe la sustanciación ordinaria.');
 });

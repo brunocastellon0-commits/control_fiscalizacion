@@ -30,7 +30,8 @@ class RepartoInstitucionalRequest extends FormRequest
     {
         return [
             'destino' => ['required', 'string', Rule::in(CierreExpedienteService::DESTINOS_REPARTO)],
-            'justificacion' => ['required', 'string', 'min:10', 'max:5000'],
+            'justificacion' => ['nullable', 'string', 'max:5000'],
+            'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ];
     }
 

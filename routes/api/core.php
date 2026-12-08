@@ -21,6 +21,7 @@ use App\Http\Controllers\HistorialOperativoController;
 use App\Http\Controllers\ReglamentoController;
 use App\Http\Controllers\TransferenciaUnidadController;
 use App\Http\Controllers\UnidadController;
+use App\Http\Controllers\UnidadExternaController;
 use Illuminate\Support\Facades\Route;
 
 // Sesión de usuario (Sanctum)
@@ -66,6 +67,8 @@ Route::get('/expedientes/{expediente}/ficha-sorteo', [DocumentoExpedienteControl
 Route::post('/expedientes/{expediente}/ficha-sorteo/regenerar', [DocumentoExpedienteController::class, 'regenerarFichaSorteo']);
 // Procedimiento de observación: formato on-demand del actuado de observación
 Route::get('/expedientes/{expediente}/actuados/{actuado}/formato-observacion', [DocumentoExpedienteController::class, 'formatoObservacion']);
+// Admisibilidad: formato on-demand del actuado de rechazo
+Route::get('/expedientes/{expediente}/actuados/{actuado}/formato-rechazo', [DocumentoExpedienteController::class, 'formatoRechazo']);
 
 // Derivación NUREJ Hijo (E9-S1, RN-10)
 Route::post('/expedientes/{expediente}/nurej-hijo', [ExpedienteController::class, 'derivarNurejHijo']);
@@ -73,6 +76,10 @@ Route::post('/expedientes/{expediente}/nurej-hijo', [ExpedienteController::class
 // Unidades inter: par Remisión/Recepción (RF-05 / CTR-04 y CTR-05, solo Encargada)
 Route::post('/expedientes/{expediente}/remitir-unidad', [TransferenciaUnidadController::class, 'remitir']);
 Route::post('/expedientes/{expediente}/registrar-recepcion', [TransferenciaUnidadController::class, 'registrarRecepcion']);
+
+// Bandeja de entrada y consulta de solo lectura de una unidad externa
+Route::get('/unidad/bandeja', [UnidadExternaController::class, 'bandeja']);
+Route::get('/unidad/bandeja/{expediente}', [UnidadExternaController::class, 'show']);
 
 // Dashboard operativo de la Encargada
 Route::get('/encargada/dashboard', [EncargadaDashboardController::class, 'index']);

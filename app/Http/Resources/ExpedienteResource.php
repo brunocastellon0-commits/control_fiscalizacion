@@ -5,7 +5,9 @@ namespace App\Http\Resources;
 use App\Http\Resources\Concerns\IncluyeDocumentosExpediente;
 use App\Models\Expediente;
 use App\Services\PasosExpedienteService;
+use App\Services\RecepcionBandejaService;
 use App\Services\SemaforoPlazoService;
+use App\Services\TransparenciaService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -67,10 +69,15 @@ class ExpedienteResource extends JsonResource
                     'nombre' => $expediente->asignacionActiva->rol->nombre,
                 ] : null,
             ] : null),
+            'recepcionado' => $this->when(
+                $expediente->relationLoaded('asignacionActiva'),
+                fn () => app(RecepcionBandejaService::class)->fueRecibido($expediente)
+            ),
             'partes_vigentes' => ParteResource::collection($this->whenLoaded('partesVigentes')),
             'plazos' => PlazoResource::collection($this->whenLoaded('plazos')),
             'actuados' => ActuadoResource::collection($this->whenLoaded('actuados')),
             'pasos' => $this->whenLoaded('actuados', fn () => app(PasosExpedienteService::class)->calcular($expediente)),
+            'solicitud_incompetencia' => $this->whenLoaded('actuados', fn () => app(TransparenciaService::class)->resumenSolicitud($expediente)),
             'boleta_apertura' => $this->documentoBoletaApertura($expediente),
             'ficha_sorteo' => $this->documentoFichaSorteo($expediente),
             'sem_plazo' => $this->semPlazoMasUrgente($expediente),

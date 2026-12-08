@@ -20,6 +20,9 @@ class EnmiendaActuadoController extends Controller
      * el actuado original (append-only) con la descripción corregida y el
      * motivo. El estado procesal de la causa no cambia.
      *
+     * No admite checklist de requisitos: la enmienda corrige únicamente el
+     * actuado y no reabre la evaluación de admisibilidad.
+     *
      * El actuado se resuelve acotado al expediente de la ruta: un actuado
      * ajeno o inexistente responde 404.
      *
@@ -41,9 +44,10 @@ class EnmiendaActuadoController extends Controller
             expediente: $expediente,
             actuado: $actuadoModel,
             emisor: $request->user(),
-            descripcion: $datos['descripcion'],
-            motivo: $datos['motivo'],
+            descripcion: $datos['descripcion'] ?? '',
+            motivo: $datos['motivo'] ?? '',
             ipOrigen: $request->ip(),
+            adjunto: $request->file('adjunto'),
         );
 
         return response()->json([

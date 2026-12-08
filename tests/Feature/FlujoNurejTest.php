@@ -11,10 +11,13 @@ use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 function fnSemilla(): array
 {
+    Storage::fake('local');
+
     $rolEncargada = Rol::factory()->create(['codigo' => Rol::CODIGO_ENCARGADA]);
     $rolTecnico = Rol::factory()->create(['codigo' => Rol::CODIGO_TECNICO]);
     $encargada = Usuario::factory()->create(['rol_id' => $rolEncargada->id, 'activo' => true]);
@@ -144,7 +147,7 @@ it('las líneas de tiempo son independientes: los actuados del hijo jamás apare
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
+    $this->postConAdjunto("/api/expedientes/{$padre->id}/nurej-hijo", [
         'motivo' => 'Derivación para causa independiente con alcance de auditoría especial.',
         'via_destino' => 'JURIDICO',
     ])->assertCreated();
@@ -189,13 +192,13 @@ it('el hijo no hereda plazos ni asignaciones y su segunda derivación usa correl
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
+    $this->postConAdjunto("/api/expedientes/{$padre->id}/nurej-hijo", [
         'motivo' => 'Primera derivación con motivo suficientemente largo para el validador.',
         'via_destino' => 'JURIDICO',
     ])->assertCreated()
         ->assertJsonPath('data.nurej_code', '2026-00001-1');
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
+    $this->postConAdjunto("/api/expedientes/{$padre->id}/nurej-hijo", [
         'motivo' => 'Segunda derivación con motivo suficientemente largo para el validador.',
         'via_destino' => 'FINANCIERO',
     ])->assertCreated()
@@ -215,7 +218,7 @@ it('las partes copiadas al hijo son copias independientes: modificar las del hij
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
+    $this->postConAdjunto("/api/expedientes/{$padre->id}/nurej-hijo", [
         'motivo' => 'Derivación para prueba de independencia de partes entre causas.',
         'via_destino' => 'JURIDICO',
     ])->assertCreated();
@@ -241,14 +244,14 @@ it('devuelve 422 al intentar derivar un NUREJ desde un expediente ya derivado (R
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
+    $this->postConAdjunto("/api/expedientes/{$padre->id}/nurej-hijo", [
         'motivo' => 'Primera derivación con motivo suficientemente largo para el validador.',
         'via_destino' => 'JURIDICO',
     ])->assertCreated();
 
     $hijo = Expediente::where('nurej_padre_id', $padre->id)->firstOrFail();
 
-    $this->postJson("/api/expedientes/{$hijo->id}/nurej-hijo", [
+    $this->postConAdjunto("/api/expedientes/{$hijo->id}/nurej-hijo", [
         'motivo' => 'Intento de sub-derivación rechazado por la regla RN-10 del sistema.',
         'via_destino' => 'JURIDICO',
     ])->assertStatus(422)

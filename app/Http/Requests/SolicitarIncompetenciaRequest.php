@@ -37,7 +37,7 @@ class SolicitarIncompetenciaRequest extends FormRequest
                 'integer',
                 Rule::exists('unidades', 'id')->where(fn ($query) => $query->where('activa', true)),
             ],
-            'motivo' => ['required', 'string', 'min:20', 'max:5000'],
+            'motivo' => ['nullable', 'string', 'max:5000'],
             'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ];
     }
@@ -50,8 +50,6 @@ class SolicitarIncompetenciaRequest extends FormRequest
         return [
             'unidad_destino_id.required' => 'La unidad de destino es obligatoria.',
             'unidad_destino_id.exists' => 'La unidad de destino no existe o no está activa.',
-            'motivo.required' => 'El motivo de la solicitud es obligatorio.',
-            'motivo.min' => 'El motivo debe tener al menos :min caracteres.',
             'adjunto.required' => 'El documento de respaldo en PDF es obligatorio.',
             'adjunto.mimes' => 'El documento de respaldo debe ser un archivo PDF.',
             'adjunto.max' => 'El documento de respaldo no puede superar los 20 MB.',

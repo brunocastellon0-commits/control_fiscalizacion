@@ -16,6 +16,7 @@ use Database\Seeders\ParametroPlazoSeeder;
 use Database\Seeders\ReglamentoSeeder;
 use Database\Seeders\RolSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\Process\Process;
@@ -220,10 +221,12 @@ it('devuelve 422 por HTTP al emitir un actuado fuera de su estado origen', funct
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson('/api/expedientes/'.$expediente->id.'/actuados', [
+    Storage::fake('local');
+
+    $this->post('/api/expedientes/'.$expediente->id.'/actuados', [
         'catalogo_actuado_id' => $catalogo->id,
-        'descripcion' => 'Sorteo inicial emitido fuera de PENDIENTE_SORTEO.',
-    ])
+        'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['estado_origen_id']);
 

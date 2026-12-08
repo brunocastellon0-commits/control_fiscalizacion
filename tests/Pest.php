@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 /*
@@ -44,7 +45,7 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+function adjuntoPdf(string $nombre = 'respaldo.pdf'): UploadedFile
 {
-    // ..
+    return UploadedFile::fake()->create($nombre, 100, 'application/pdf');
 }

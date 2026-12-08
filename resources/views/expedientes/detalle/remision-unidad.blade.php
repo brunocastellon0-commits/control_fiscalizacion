@@ -9,26 +9,26 @@
             <p class="text-sm text-gris" x-show="modoRemision === 'recepcion'">Registre el reingreso físico de la causa devuelta por la unidad externa.</p>
 
             <div>
-                <label class="block text-xs font-semibold text-grafito uppercase mb-1" x-text="modoRemision === 'remitir' ? 'Unidad destinataria (ID)' : 'Unidad de origen (ID)'"></label>
-                <input type="number" min="1" x-model="formRemision.unidad_id" required
-                    title="Identificador de la unidad externa según el catálogo institucional."
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2.5 focus:border-verde-institucional focus:ring-verde-institucional"
-                    placeholder="Identificador de la unidad externa">
-                <p class="text-xs text-gris mt-1">Ingrese el identificador de la unidad según el catálogo institucional.</p>
+                <label class="block text-xs font-semibold text-grafito uppercase mb-1" x-text="modoRemision === 'remitir' ? 'Unidad destinataria' : 'Unidad de origen'"></label>
+                <select x-model="formRemision.unidad_id" required
+                    title="Unidad externa según el catálogo institucional."
+                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2.5 focus:border-verde-institucional focus:ring-verde-institucional">
+                    <option value="">-- Seleccione unidad --</option>
+                    <template x-for="u in unidadesRemision" :key="u.id">
+                        <option :value="u.id" x-text="u.nombre"></option>
+                    </template>
+                </select>
+                <p x-show="cargandoUnidadesRemision" class="text-xs text-gris mt-1">
+                    <i class="fa-solid fa-spinner fa-spin mr-1"></i>Cargando unidades...
+                </p>
+                <p x-show="!cargandoUnidadesRemision" class="text-xs text-gris mt-1">Solo aparecen unidades externas: Control y Fiscalización no es destino válido.</p>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Motivo <span class="text-[#F15A24]">*</span></label>
-                <textarea x-model="formRemision.motivo" required rows="3" maxlength="1000"
-                    title="Motivo de la remisión o recepción; quedará registrado en el historial del expediente."
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2.5 focus:border-verde-institucional focus:ring-verde-institucional"></textarea>
-            </div>
-
-            <div>
-                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Adjunto (opcional, PDF)</label>
-                <input type="file" id="adjuntoRemision" accept="application/pdf" @change="manejarArchivoRemision($event)"
-                    title="Adjunto opcional en PDF para respaldar la remisión o recepción."
-                    class="w-full text-sm text-gris file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gris-claro file:text-grafito">
+                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Adjunto (PDF) <span class="text-[#F15A24]">*</span></label>
+                <input type="file" id="adjuntoRemision" accept="application/pdf" required @change="manejarArchivoRemision($event)"
+                    title="PDF obligatorio para respaldar la remisión o recepción."
+                    class="archivo-pdf w-full text-sm text-grafito">
             </div>
 
             <p x-show="errorRemision" class="text-sm text-[#B53F12] bg-[#F15A24]/10 border border-[#F15A24]/20 rounded-lg p-3">

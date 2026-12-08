@@ -9,6 +9,7 @@ use App\Http\Requests\StoreUsuarioRequest;
 use App\Http\Requests\UpdateUsuarioRequest;
 use App\Http\Resources\UsuarioResource;
 use App\Models\Rol;
+use App\Models\Unidad;
 use App\Models\Usuario;
 use App\Services\SeguridadSesionesService;
 use Illuminate\Http\JsonResponse;
@@ -32,7 +33,7 @@ class AdminUsuariosController extends Controller
     {
         $this->authorize('gestionar', Usuario::class);
 
-        $query = Usuario::with('rol')
+        $query = Usuario::with(['rol', 'unidad'])
             ->orderBy('apellidos')
             ->orderBy('nombres');
 
@@ -61,6 +62,9 @@ class AdminUsuariosController extends Controller
         return UsuarioResource::collection($query->get())
             ->additional([
                 'roles' => Rol::orderBy('nombre')->get(['id', 'codigo', 'nombre']),
+                'unidades' => Unidad::where('activa', true)
+                    ->orderBy('nombre')
+                    ->get(['id', 'codigo', 'nombre']),
             ]);
     }
 
@@ -83,10 +87,11 @@ class AdminUsuariosController extends Controller
             'username' => $datos['username'],
             'password_hash' => Hash::make($datos['password']),
             'rol_id' => $datos['rol_id'],
+            'unidad_id' => $datos['unidad_id'],
             'activo' => true,
         ]);
 
-        return (new UsuarioResource($usuario->load('rol')))
+        return (new UsuarioResource($usuario->load(['rol', 'unidad'])))
             ->response()
             ->setStatusCode(201);
     }
@@ -108,6 +113,7 @@ class AdminUsuariosController extends Controller
         $usuario->cargo = $datos['cargo'] ?? null;
         $usuario->username = $datos['username'];
         $usuario->rol_id = $datos['rol_id'];
+        $usuario->unidad_id = $datos['unidad_id'];
 
         if (! empty($datos['password'])) {
             $usuario->password_hash = Hash::make($datos['password']);
@@ -115,7 +121,7 @@ class AdminUsuariosController extends Controller
 
         $usuario->save();
 
-        return (new UsuarioResource($usuario->load('rol')))->response();
+        return (new UsuarioResource($usuario->load(['rol', 'unidad'])))->response();
     }
 
     /**

@@ -29,4 +29,37 @@ abstract class TestCase extends BaseTestCase
 
         parent::setUp();
     }
+
+    /**
+     * Envia un payload con archivos adjuntos preservando respuestas JSON
+     * (equivalente a postJson, pero usando multipart/form-data).
+     */
+    public function postMultipart(string $uri, array $data)
+    {
+        return $this->post($uri, $data, ['Accept' => 'application/json']);
+    }
+
+    /**
+     * Variante que asegura un PDF de respaldo en el campo "adjunto".
+     */
+    public function postConAdjunto(string $uri, array $data)
+    {
+        if (! array_key_exists('adjunto', $data)) {
+            $data['adjunto'] = adjuntoPdf();
+        }
+
+        return $this->post($uri, $data, ['Accept' => 'application/json']);
+    }
+
+    /**
+     * Variante que asegura un PDF de respaldo en el campo "archivo".
+     */
+    public function postConArchivo(string $uri, array $data)
+    {
+        if (! array_key_exists('archivo', $data)) {
+            $data['archivo'] = adjuntoPdf();
+        }
+
+        return $this->post($uri, $data, ['Accept' => 'application/json']);
+    }
 }

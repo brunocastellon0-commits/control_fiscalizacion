@@ -336,7 +336,6 @@ it('T3: sorteo concurrente del mismo expediente produce a lo sumo 1 ACT_SORTEO_I
             $ganador = app(App\Services\ExpedienteService::class)->ejecutarSorteo(
                 expediente: $exp,
                 encargada: $encargada,
-                descripcion: 'Sorteo concurrente '.getenv('STR_PROC'),
             );
             echo 'OK|'.$ganador->id;
         } catch (\Throwable $e) {

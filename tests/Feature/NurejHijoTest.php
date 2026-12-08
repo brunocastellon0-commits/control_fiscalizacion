@@ -10,7 +10,9 @@ use App\Models\Plazo;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 function nurejHijoSemilla(): array
@@ -154,10 +156,12 @@ it('la Encargada deriva un NUREJ Hijo: emite ACT_CREACION_NUREJ_HIJO, padre cons
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'El informe final del operador recomienda auditoría especializada sobre los hallazgos.',
+    Storage::fake('local');
+
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
         'via_destino' => 'JURIDICO',
-    ])->assertCreated()
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertCreated()
         ->assertJsonPath('data.nurej_code', '2026-00001-1')
         ->assertJsonPath('data.nurej_padre_id', $padre->id)
         ->assertJsonPath('data.via', 'INGRESO_VERBAL')
@@ -190,7 +194,6 @@ it('la Encargada deriva un NUREJ Hijo: emite ACT_CREACION_NUREJ_HIJO, padre cons
         ->and($actuadoDerivacion->usuario_id)->toBe($semilla['encargada']->id)
         ->and($actuadoDerivacion->estado_anterior_id)->toBe($semilla['ejecucion']->id)
         ->and($actuadoDerivacion->estado_nuevo_id)->toBe($semilla['ejecucion']->id)
-        ->and($actuadoDerivacion->contenido['descripcion'])->toBe('El informe final del operador recomienda auditoría especializada sobre los hallazgos.')
         ->and($actuadoDerivacion->contenido['expediente_hijo_id'])->toBe($hijo->id)
         ->and($actuadoDerivacion->contenido['nurej_hijo_code'])->toBe('2026-00001-1');
 });
@@ -205,10 +208,12 @@ it('el NUREJ Hijo nace con línea de tiempo en cero: actuados, plazos y asignaci
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Hallazgos de auditoría que requieren causa independiente para su profundización.',
+    Storage::fake('local');
+
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
         'via_destino' => 'JURIDICO',
-    ])->assertCreated();
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertCreated();
 
     $hijo = Expediente::where('nurej_code', '2026-00001-1')->first();
     expect($hijo)->not->toBeNull()
@@ -224,10 +229,12 @@ it('el padre opera en paralelo: conserva su historial, plazos y bandeja tras der
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Derivación por recomendación de informe final con alcance de auditoría especial.',
+    Storage::fake('local');
+
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
         'via_destino' => 'JURIDICO',
-    ])->assertCreated();
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertCreated();
 
     $padre->refresh();
 
@@ -274,14 +281,14 @@ it('devuelve 403 si la Encargada está inactiva', function () {
     ])->assertForbidden();
 });
 
-it('devuelve 422 si el motivo de la derivación es demasiado corto', function () {
+it('devuelve 422 si falta el PDF adjunto en la derivación', function () {
     $semilla = nurejHijoSemilla();
     $padre = nurejHijoCrearPadre($semilla);
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
     $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Corto.',
+        'via_destino' => 'JURIDICO',
     ])->assertStatus(422)
-        ->assertJsonValidationErrors('motivo');
+        ->assertJsonValidationErrors('adjunto');
 });

@@ -14,6 +14,7 @@ use App\Services\AmpliacionService;
 use App\Services\PlazoCalculatorService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 function ampliacionSemilla(): array
@@ -139,6 +140,7 @@ function ampliacionPlazoEjecucion(Expediente $expediente, ParametroPlazo $parame
 
 it('el Técnico de AC022 solicita la ampliación: PENDIENTE_APROBACION_AMPLIACION, bandeja a la Encargada y reloj vigente', function () {
     Carbon::setTestNow('2026-09-10 10:00:00');
+    Storage::fake('local');
 
     $semilla = ampliacionSemilla();
     $expediente = ampliacionCrearExpediente($semilla['ejecucion']->id, $semilla['ac022']->id, 'INGRESO_VERBAL', $semilla['tecnico']->id);
@@ -147,8 +149,9 @@ it('el Técnico de AC022 solicita la ampliación: PENDIENTE_APROBACION_AMPLIACIO
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/ampliacion", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/ampliacion", [
         'justificacion' => 'La investigacion requiere inspeccion en sitio y mas pruebas de campo (test).',
+        'adjunto' => adjuntoPdf(),
     ])->assertCreated()
         ->assertJsonPath('data.tipo_actuado.codigo', AmpliacionService::CODIGO_ACT_SOLICITAR_AMPLIACION)
         ->assertJsonPath('data.estado_nuevo.codigo', AmpliacionService::ESTADO_PENDIENTE_APROBACION_AMPLIACION);
@@ -188,6 +191,7 @@ it('el Técnico de AC022 solicita la ampliación: PENDIENTE_APROBACION_AMPLIACIO
 
 it('la Encargada aprueba la ampliación: EJECUCION cerrado y EJECUCION_AMPLIADA de 5 días desde el vencimiento original', function () {
     Carbon::setTestNow('2026-09-10 10:00:00');
+    Storage::fake('local');
 
     $semilla = ampliacionSemilla();
     $expediente = ampliacionCrearExpediente($semilla['ejecucion']->id, $semilla['ac022']->id, 'INGRESO_VERBAL', $semilla['tecnico']->id);
@@ -196,8 +200,9 @@ it('la Encargada aprueba la ampliación: EJECUCION cerrado y EJECUCION_AMPLIADA 
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/ampliacion", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/ampliacion", [
         'justificacion' => 'La investigacion requiere inspeccion en sitio y mas pruebas de campo (test).',
+        'adjunto' => adjuntoPdf(),
     ])->assertCreated();
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
@@ -287,6 +292,7 @@ it('devuelve 403 si la Encargada intenta solicitar la ampliación', function () 
 });
 
 it('devuelve 403 si un operador intenta aprobar la ampliación', function () {
+    Storage::fake('local');
     $semilla = ampliacionSemilla();
     $expediente = ampliacionCrearExpediente($semilla['ejecucion']->id, $semilla['ac022']->id, 'INGRESO_VERBAL', $semilla['tecnico']->id);
     ampliacionAsignar($expediente, $semilla['tecnico']);
@@ -294,8 +300,9 @@ it('devuelve 403 si un operador intenta aprobar la ampliación', function () {
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/ampliacion", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/ampliacion", [
         'justificacion' => 'El Técnico solicita la ampliación (test).',
+        'adjunto' => adjuntoPdf(),
     ])->assertCreated();
 
     $this->postJson("/api/expedientes/{$expediente->id}/ampliacion/aprobar", [])->assertForbidden();
@@ -312,7 +319,7 @@ it('devuelve 403 si la Encargada aprueba fuera de PENDIENTE_APROBACION_AMPLIACIO
     $this->postJson("/api/expedientes/{$expediente->id}/ampliacion/aprobar", [])->assertForbidden();
 });
 
-it('devuelve 422 si la justificación de la ampliación es demasiado corta', function () {
+it('devuelve 422 si falta el adjunto de la solicitud de ampliación', function () {
     $semilla = ampliacionSemilla();
     $expediente = ampliacionCrearExpediente($semilla['ejecucion']->id, $semilla['ac022']->id, 'INGRESO_VERBAL', $semilla['tecnico']->id);
     ampliacionAsignar($expediente, $semilla['tecnico']);
@@ -320,9 +327,9 @@ it('devuelve 422 si la justificación de la ampliación es demasiado corta', fun
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
     $this->postJson("/api/expedientes/{$expediente->id}/ampliacion", [
-        'justificacion' => 'Corta.',
+        'justificacion' => 'Solicitud sin documento de respaldo.',
     ])->assertStatus(422)
-        ->assertJsonValidationErrors('justificacion');
+        ->assertJsonValidationErrors('adjunto');
 });
 
 it('devuelve 422 si no hay plazo EJECUCION vigente al aprobar la ampliación', function () {
@@ -339,6 +346,7 @@ it('devuelve 422 si no hay plazo EJECUCION vigente al aprobar la ampliación', f
 
 it('devuelve 422 si el expediente ya tiene una ampliación otorgada (única por causa)', function () {
     Carbon::setTestNow('2026-09-10 10:00:00');
+    Storage::fake('local');
 
     $semilla = ampliacionSemilla();
     $expediente = ampliacionCrearExpediente($semilla['ejecucion']->id, $semilla['ac022']->id, 'INGRESO_VERBAL', $semilla['tecnico']->id);
@@ -358,8 +366,9 @@ it('devuelve 422 si el expediente ya tiene una ampliación otorgada (única por 
 
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/ampliacion", [
+    $this->postMultipart("/api/expedientes/{$expediente->id}/ampliacion", [
         'justificacion' => 'Intento de una segunda ampliación sobre la misma causa (test).',
+        'adjunto' => adjuntoPdf(),
     ])->assertStatus(422)
         ->assertJsonValidationErrors('expediente');
 

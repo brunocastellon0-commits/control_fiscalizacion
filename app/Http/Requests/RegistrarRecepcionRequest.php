@@ -33,8 +33,8 @@ class RegistrarRecepcionRequest extends FormRequest
                 'integer',
                 Rule::exists('unidades', 'id')->where(fn ($query) => $query->where('activa', true)),
             ],
-            'motivo' => ['required', 'string', 'min:20', 'max:5000'],
-            'adjunto' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
+            'motivo' => ['nullable', 'string', 'max:5000'],
+            'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ];
     }
 

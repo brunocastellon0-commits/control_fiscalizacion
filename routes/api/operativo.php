@@ -20,7 +20,11 @@ use Illuminate\Support\Facades\Route;
 // Evaluación de admisibilidad
 Route::get('/expedientes/{expediente}/requisitos', [EvaluacionAdmisibilidadController::class, 'requisitos']);
 Route::post('/expedientes/{expediente}/evaluacion', [EvaluacionAdmisibilidadController::class, 'store']);
+
+// Subsanación en tres tiempos (RN-03): presentar → aceptar | rechazar
+Route::post('/expedientes/{expediente}/subsanacion/presentar', [EvaluacionAdmisibilidadController::class, 'presentarSubsanacion']);
 Route::post('/expedientes/{expediente}/subsanacion/aceptar', [EvaluacionAdmisibilidadController::class, 'aceptarSubsanacion']);
+Route::post('/expedientes/{expediente}/subsanacion/rechazar', [EvaluacionAdmisibilidadController::class, 'rechazarSubsanacion']);
 
 // Impugnaciones de rechazo (RN-08)
 Route::post('/expedientes/{expediente}/impugnacion/remitir', [ImpugnacionController::class, 'remitir']);

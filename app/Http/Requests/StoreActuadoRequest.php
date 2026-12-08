@@ -6,19 +6,22 @@ use App\Models\CatalogoActuado;
 use App\Models\Expediente;
 use App\Services\DescargoFinancieroService;
 use App\Services\EnmiendaService;
+use App\Services\EvaluacionAdmisibilidadService;
+use App\Services\ImpugnacionService;
+use App\Services\RecepcionBandejaService;
 use App\Services\TransferenciaUnidadService;
 use App\Services\TransparenciaService;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreActuadoRequest extends FormRequest
 {
     /**
-     * Divergencia 2 (aprobada): los 5 tipos de flujo especializado solo se
-     * emiten por sus endpoints dedicados (CTR-04, CTR-05, CTR-09, CTR-10);
-     * el endpoint genérico los bloquea con 422 (segunda barrera) y
-     * CatalogoActuadoController los excluye del catálogo CTR-03.
+     * Divergencia 2 (aprobada): los tipos de flujo especializado solo se
+     * emiten por sus endpoints dedicados (CTR-04, CTR-05, CTR-09, CTR-10) o
+     * por sus services internos; el endpoint genérico los bloquea con 422
+     * (segunda barrera) y CatalogoActuadoController los excluye del catálogo
+     * CTR-03.
      */
     public const TIPOS_FLUJO_ESPECIALIZADO = [
         EnmiendaService::CODIGO_ACTUADO,
@@ -26,6 +29,16 @@ class StoreActuadoRequest extends FormRequest
         TransferenciaUnidadService::CODIGO_ACT_RECEPCION_UNIDAD,
         TransparenciaService::CODIGO_ACT_SOLICITUD,
         TransparenciaService::CODIGO_ACT_VB,
+        RecepcionBandejaService::CODIGO_ACT_RECEPCION,
+        EvaluacionAdmisibilidadService::CODIGO_ACT_ADMISION,
+        EvaluacionAdmisibilidadService::CODIGO_ACT_OBSERVACION,
+        EvaluacionAdmisibilidadService::CODIGO_ACT_RECHAZO,
+        EvaluacionAdmisibilidadService::CODIGO_ACT_PRESENTACION_SUBSANACION,
+        EvaluacionAdmisibilidadService::CODIGO_ACT_RECHAZO_SUBSANACION,
+        // RN-08: remisión y resolución de impugnación solo por ImpugnacionService.
+        ImpugnacionService::CODIGO_ACT_REMITIR,
+        ImpugnacionService::CODIGO_ACT_RATIFICA,
+        ImpugnacionService::CODIGO_ACT_REVOCA,
     ];
 
     public function authorize(): bool
@@ -49,11 +62,11 @@ class StoreActuadoRequest extends FormRequest
 
         return [
             'catalogo_actuado_id' => ['required', 'integer', 'exists:catalogo_actuados,id'],
-            'descripcion' => ['required', 'string', 'min:5', 'max:10000'],
+            'descripcion' => ['nullable', 'string', 'max:10000'],
             'usuario_destino_id' => ['nullable', 'integer', 'exists:usuarios,id'],
             'cambiar_fase' => ['sometimes', 'nullable', 'boolean'],
             'adjunto' => [
-                Rule::requiredIf($catalogoActuado?->requiere_adjunto ?? false),
+                'required',
                 'file',
                 'mimes:pdf',
                 'max:20480',
@@ -68,8 +81,8 @@ class StoreActuadoRequest extends FormRequest
      * 1. Bloqueo de Salida (RN-09): la emisión de un Informe Final de
      *    auditoría financiera (AC055) exige que el NUREJ haya registrado
      *    previamente la recepción de descargos.
-     * 2. Divergencia 2 (aprobada): los 5 tipos de flujo especializado solo
-     *    pueden emitirse por sus endpoints dedicados.
+     * 2. Divergencia 2 (aprobada): los tipos de flujo especializado solo
+     *    pueden emitirse por sus endpoints dedicados o services internos.
      */
     public function withValidator(Validator $validator): void
     {

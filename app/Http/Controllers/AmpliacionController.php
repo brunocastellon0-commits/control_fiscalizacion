@@ -26,8 +26,9 @@ class AmpliacionController extends Controller
         $actuado = $this->ampliacionService->solicitarAmpliacion(
             expediente: $expediente,
             tecnico: $request->user(),
-            justificacion: $request->input('justificacion'),
+            justificacion: $request->input('justificacion') ?? '',
             ipOrigen: $request->ip(),
+            adjunto: $request->file('adjunto'),
         );
 
         return (new ActuadoResource($this->cargarRelaciones($actuado)))->response()->setStatusCode(201);

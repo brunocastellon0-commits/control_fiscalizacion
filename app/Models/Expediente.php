@@ -132,6 +132,28 @@ class Expediente extends Model
         return $this->hasOne(Asignacion::class, 'expediente_id')->where('activa', true);
     }
 
+    /**
+     * Unidad del perfil operativo que tiene o tuvo la causa (asignación activa
+     * o la más reciente). Se usa para scopear la resolución de impugnaciones
+     * por unidad. Fallback: unidad del usuario creador.
+     */
+    public function unidadOperativaId(): ?int
+    {
+        $asignacion = $this->asignaciones()
+            ->with('usuario.rol')
+            ->whereHas('usuario.rol', fn ($query) => $query->whereIn('codigo', [
+                Rol::CODIGO_TECNICO,
+                Rol::CODIGO_AUD_JURIDICO,
+                Rol::CODIGO_AUD_FINANCIERO,
+            ]))
+            ->orderByDesc('activa')
+            ->orderByDesc('fecha_asignacion')
+            ->orderByDesc('id')
+            ->first();
+
+        return $asignacion?->usuario?->unidad_id ?? $this->creador?->unidad_id;
+    }
+
     public function plazos(): HasMany
     {
         return $this->hasMany(Plazo::class, 'expediente_id');
@@ -150,5 +172,17 @@ class Expediente extends Model
     public function transferencias(): HasMany
     {
         return $this->hasMany(Transferencia::class, 'expediente_id');
+    }
+
+    /**
+     * Transferencias inter-unidad Remisión/Recepción (RF-05, tabla
+     * `transferencias_unidad`). No confundir con `transferencias()`, que
+     * corresponde al reparto institucional.
+     *
+     * @return HasMany<TransferenciaUnidad, $this>
+     */
+    public function transferenciasUnidad(): HasMany
+    {
+        return $this->hasMany(TransferenciaUnidad::class, 'expediente_id');
     }
 }

@@ -57,6 +57,49 @@
             color: #7A8A84;
         }
 
+        .archivo-pdf {
+            color: #3A4240;
+        }
+
+        .archivo-pdf::file-selector-button {
+            margin-right: 0.75rem;
+            padding: 0.5rem 0.9rem;
+            border: 0;
+            border-radius: 0.5rem;
+            background-color: #F15A24;
+            color: #FFFFFF;
+            font-size: 0.875rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 150ms ease;
+        }
+
+        .archivo-pdf::-webkit-file-upload-button {
+            margin-right: 0.75rem;
+            padding: 0.5rem 0.9rem;
+            border: 0;
+            border-radius: 0.5rem;
+            background-color: #F15A24;
+            color: #FFFFFF;
+            font-size: 0.875rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 150ms ease;
+        }
+
+        .archivo-pdf::file-selector-button:hover {
+            background-color: #B53F12;
+        }
+
+        .archivo-pdf::-webkit-file-upload-button:hover {
+            background-color: #B53F12;
+        }
+
+        .archivo-pdf:focus-visible {
+            outline: 2px solid #B53F12;
+            outline-offset: 2px;
+        }
+
         .hover\:bg-verde-profundo:hover {
             background-color: #0B3A2C;
         }
@@ -175,6 +218,7 @@
         $usuarioInicial = [
             'nombre' => trim(($usuarioAutenticado?->nombres ?? '') . ' ' . ($usuarioAutenticado?->apellidos ?? '')),
             'rol' => $usuarioAutenticado?->rol?->codigo,
+            'unidad' => $usuarioAutenticado?->unidad?->codigo,
         ];
 
         // Rutas de los logos del sidebar. Los archivos van en public/images/.
@@ -318,9 +362,13 @@
                     const etiquetas = {
                         ADMIN: 'Administrador',
                         ENCARGADA: 'Encargada',
+                        VENTANILLA: 'Ventanilla',
                         TECNICO: 'Técnico',
                         AUD_JURIDICO: 'Auditor jurídico',
                         AUD_FINANCIERO: 'Auditor financiero',
+                        FUNCIONARIO_TRANSPARENCIA: 'Funcionario de Transparencia',
+                        FUNCIONARIO_SUMARIANTE: 'Funcionario de la Autoridad Sumariante',
+                        FUNCIONARIO_JUZGADO_DISCIPLINARIO: 'Funcionario del Juzgado Disciplinario',
                     };
                     return etiquetas[rol] ?? (rol || '');
                 },
@@ -334,6 +382,7 @@
                             this.usuario = data;
                             this.usuario.nombre = [data.nombres, data.apellidos].filter(Boolean).join(' ').trim();
                             this.usuario.rol = data.rol?.codigo || data.rol || '';
+                            this.usuario.unidad = data.unidad?.codigo || '';
                         } else {
                             this.usuarioError = data?.message || 'No se pudo cargar la información del usuario.';
                         }

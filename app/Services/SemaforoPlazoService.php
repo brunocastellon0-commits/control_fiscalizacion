@@ -143,13 +143,13 @@ class SemaforoPlazoService
         $inicio = $plazo->fecha_inicio->copy()->startOfDay();
         $fin = $plazo->fecha_limite->copy()->endOfDay();
 
-        $duracionTotal = $fin->diffInSeconds($inicio);
+        $duracionTotal = $inicio->diffInSeconds($fin, false);
 
         if ($duracionTotal <= 0) {
             return 1.0;
         }
 
-        $transcurrido = now()->diffInSeconds($inicio);
+        $transcurrido = $inicio->diffInSeconds(now(), false);
 
         return (float) min(max($transcurrido / $duracionTotal, 0.0), 1.0);
     }

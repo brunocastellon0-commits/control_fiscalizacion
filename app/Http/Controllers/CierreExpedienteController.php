@@ -25,8 +25,9 @@ class CierreExpedienteController extends Controller
         $actuado = $this->cierreExpedienteService->aprobarVistoBueno(
             expediente: $expediente,
             encargada: $request->user(),
-            descripcion: $request->input('descripcion'),
+            descripcion: $request->input('descripcion') ?? '',
             ipOrigen: $request->ip(),
+            adjunto: $request->file('adjunto'),
         );
 
         return (new ActuadoResource($this->cargarRelaciones($actuado)))->response()->setStatusCode(201);
@@ -42,8 +43,9 @@ class CierreExpedienteController extends Controller
             expediente: $expediente,
             encargada: $request->user(),
             destino: $request->input('destino'),
-            justificacion: $request->input('justificacion'),
+            justificacion: $request->input('justificacion') ?? '',
             ipOrigen: $request->ip(),
+            adjunto: $request->file('adjunto'),
         );
 
         return (new ActuadoResource($this->cargarRelaciones($actuado)))->response()->setStatusCode(201);

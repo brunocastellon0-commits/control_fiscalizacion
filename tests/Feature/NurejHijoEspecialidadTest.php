@@ -8,6 +8,7 @@ use App\Models\Parte;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
@@ -138,10 +139,10 @@ it('M1: deriva a JURIDICO con reglamento AC_054_2018 y traza via_destino/reglame
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Informe final técnico que recomienda la intervención de la auditoría jurídica.',
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
         'via_destino' => 'JURIDICO',
-    ])->assertCreated()
+    ], ['Accept' => 'application/json'])->assertCreated()
         ->assertJsonPath('data.nurej_code', '2026-00001-1')
         ->assertJsonPath('data.via', 'INGRESO_VERBAL')
         ->assertJsonPath('data.reglamento.id', $semilla['ac054']->id)
@@ -184,10 +185,10 @@ it('el NUREJ Hijo hereda el origen distrital y la hoja de ruta del padre', funct
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Informe técnico que recomienda auditoría jurídica sobre la causa radicada en distrito.',
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
         'via_destino' => 'JURIDICO',
-    ])->assertCreated()
+    ], ['Accept' => 'application/json'])->assertCreated()
         ->assertJsonPath('data.via', Expediente::VIA_INGRESO_DISTRITAL)
         ->assertJsonPath('data.numero_hoja_ruta', 'HR-2026-0044');
 
@@ -203,10 +204,10 @@ it('M2: deriva a FINANCIERO con reglamento AC_055_2018 (mapeo server-side)', fun
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Informe final técnico que recomienda la intervención de la auditoría financiera.',
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
         'via_destino' => 'FINANCIERO',
-    ])->assertCreated()
+    ], ['Accept' => 'application/json'])->assertCreated()
         ->assertJsonPath('data.via', 'INGRESO_VERBAL')
         ->assertJsonPath('data.reglamento.id', $semilla['ac055']->id);
 
@@ -223,10 +224,10 @@ it('M3: el informe técnico SIN responsabilidad con recomendación también habi
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Informe sin responsabilidad que detecta irregularidades de fondo y recomienda auditoría.',
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
         'via_destino' => 'JURIDICO',
-    ])->assertCreated()
+    ], ['Accept' => 'application/json'])->assertCreated()
         ->assertJsonPath('data.via', 'INGRESO_VERBAL')
         ->assertJsonPath('data.reglamento.id', $semilla['ac054']->id);
 });
@@ -238,10 +239,10 @@ it('M5: responde 422 cuando la vía destino es TECNICO (combinación prohibida p
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Intento de derivación a la misma especialidad que el padre.',
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
         'via_destino' => 'TECNICO',
-    ])->assertStatus(422)
+    ], ['Accept' => 'application/json'])->assertStatus(422)
         ->assertJsonValidationErrors('via_destino');
 
     expect(Expediente::where('nurej_padre_id', $padre->id)->count())->toBe(0);
@@ -253,10 +254,10 @@ it('M8 (D-P1): responde 422 si el padre no tiene un informe técnico habilitante
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Derivación sin informe previo que la habilite según la matriz.',
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
         'via_destino' => 'JURIDICO',
-    ])->assertStatus(422)
+    ], ['Accept' => 'application/json'])->assertStatus(422)
         ->assertJsonValidationErrors('via_destino');
 
     expect(Expediente::where('nurej_padre_id', $padre->id)->count())->toBe(0)
@@ -270,10 +271,10 @@ it('M6: un padre bajo AC-054 no habilita ninguna derivación aunque tenga su inf
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Derivación desde una causa jurídica sin fila habilitante en la matriz.',
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
         'via_destino' => 'FINANCIERO',
-    ])->assertStatus(422)
+    ], ['Accept' => 'application/json'])->assertStatus(422)
         ->assertJsonValidationErrors('via_destino');
 
     expect(Expediente::where('nurej_padre_id', $padre->id)->count())->toBe(0);
@@ -286,15 +287,15 @@ it('valida la sintaxis de via_destino: 422 si falta y 422 con un valor fuera de 
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Falta la especialidad de destino requerida por el formulario.',
-    ])->assertStatus(422)
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertStatus(422)
         ->assertJsonValidationErrors('via_destino');
 
-    $this->postJson("/api/expedientes/{$padre->id}/nurej-hijo", [
-        'motivo' => 'Especialidad de destino con un código que no es del catálogo de vías.',
+    $this->post("/api/expedientes/{$padre->id}/nurej-hijo", [
+        'adjunto' => UploadedFile::fake()->create('derivacion.pdf', 100, 'application/pdf'),
         'via_destino' => 'AUD_JURIDICO',
-    ])->assertStatus(422)
+    ], ['Accept' => 'application/json'])->assertStatus(422)
         ->assertJsonValidationErrors('via_destino');
 
     expect(Expediente::where('nurej_padre_id', $padre->id)->count())->toBe(0);

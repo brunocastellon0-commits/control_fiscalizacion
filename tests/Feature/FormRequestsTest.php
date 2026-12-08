@@ -170,7 +170,7 @@ describe('SortearExpedienteRequest (sorteo, rol ENCARGADA)', function () {
         $this->semilla = paso4SemillaRolesUsuarios();
     });
 
-    test('la encargada puede sortear un expediente (sorteo a ciegas, solo descripcion opcional)', function () {
+    test('la encargada puede sortear un expediente (sorteo a ciegas)', function () {
         $this->actingAs($this->semilla['encargada'])
             ->postJson('/_test/sortear', ['descripcion' => 'Pase a auditoria'])
             ->assertOk()
@@ -183,14 +183,14 @@ describe('SortearExpedienteRequest (sorteo, rol ENCARGADA)', function () {
             ->assertForbidden();
     });
 
-    test('la descripcion es opcional pero acotada a 1000 caracteres', function () {
+    test('la descripcion ya no se recibe: el cuerpo extra se ignora y el sorteo procede', function () {
         $this->actingAs($this->semilla['encargada'])
             ->postJson('/_test/sortear', [])
             ->assertOk();
 
         $this->actingAs($this->semilla['encargada'])
             ->postJson('/_test/sortear', ['descripcion' => str_repeat('x', 1001)])
-            ->assertUnprocessable();
+            ->assertOk();
     });
 });
 
@@ -217,10 +217,10 @@ describe('StoreActuadoRequest (emisión de actuados, ExpedientePolicy)', functio
         paso4AsignarBandeja($expediente->id, $actuado, $this->semilla['tecnico'], $this->semilla['rolTecnico'], $estado->id);
 
         $this->actingAs($this->semilla['tecnico'])
-            ->postJson("/_test/expedientes/{$expediente->id}/actuados", [
+            ->post("/_test/expedientes/{$expediente->id}/actuados", [
                 'catalogo_actuado_id' => $actuado->id,
-                'descripcion' => 'Descripción del actuado válida.',
-            ])
+                'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
+            ], ['Accept' => 'application/json'])
             ->assertOk()
             ->assertJson(['ok' => true]);
     });
@@ -229,10 +229,10 @@ describe('StoreActuadoRequest (emisión de actuados, ExpedientePolicy)', functio
         [$expediente, $actuado, $estado] = paso4SemillaExpedienteYActuado($this->semilla['encargada'], $this->semilla['rolEncargada']);
 
         $this->actingAs($this->semilla['encargada'])
-            ->postJson("/_test/expedientes/{$expediente->id}/actuados", [
+            ->post("/_test/expedientes/{$expediente->id}/actuados", [
                 'catalogo_actuado_id' => $actuado->id,
-                'descripcion' => 'Descripción del actuado válida.',
-            ])
+                'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
+            ], ['Accept' => 'application/json'])
             ->assertOk()
             ->assertJson(['ok' => true]);
     });

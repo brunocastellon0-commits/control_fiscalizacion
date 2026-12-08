@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Http\Resources\Concerns\IncluyeDocumentosExpediente;
 use App\Models\Expediente;
+use App\Services\RecepcionBandejaService;
 use App\Services\SemaforoPlazoService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -59,10 +60,15 @@ class HistorialEncargadaResource extends JsonResource
                 'nombres' => $expediente->creador->nombres,
                 'apellidos' => $expediente->creador->apellidos,
             ] : null),
+            'recepcionado' => $this->whenLoaded(
+                'asignacionActiva',
+                fn () => app(RecepcionBandejaService::class)->fueRecibido($expediente)
+            ),
             'boleta_apertura' => $this->documentoBoletaApertura($expediente),
             'ficha_sorteo' => $this->documentoFichaSorteo($expediente),
             'puede_sortear' => $expediente->estadoActual?->codigo === 'PENDIENTE_SORTEO',
             'sem_plazo' => $this->whenLoaded('plazos', fn () => $this->semPlazoMasUrgente($expediente)),
+            'actuados' => ActuadoResource::collection($this->whenLoaded('actuados')),
         ];
     }
 

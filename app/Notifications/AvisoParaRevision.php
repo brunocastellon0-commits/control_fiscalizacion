@@ -19,6 +19,7 @@ class AvisoParaRevision extends Notification
         public string $detalle,
         public string $categoria,
         public ?Adjunto $adjunto = null,
+        public bool $requiereAccion = false,
     ) {}
 
     /**
@@ -42,7 +43,7 @@ class AvisoParaRevision extends Notification
             'expediente_id' => $this->expediente->id,
             'actuado_id' => $this->actuado->id,
             'adjunto_id' => $this->adjunto?->id,
-            'requiere_accion' => false,
+            'requiere_accion' => $this->requiereAccion,
         ];
     }
 }

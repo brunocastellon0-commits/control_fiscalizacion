@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Requests\StoreActuadoRequest;
 use App\Models\Actuado;
 use App\Models\Asignacion;
 use App\Models\CatalogoActuado;
@@ -51,6 +52,7 @@ function pasarFaseSemilla(TestCase $test): array
         ->whereNotNull('estado_origen_id')
         ->whereNotNull('estado_destino_id')
         ->whereColumn('estado_origen_id', '!=', 'estado_destino_id')
+        ->whereNotIn('codigo', StoreActuadoRequest::TIPOS_FLUJO_ESPECIALIZADO)
         ->whereHas('roles', fn ($q) => $q->where('roles.id', $rolTecnico->id))
         ->with(['estadoOrigen', 'estadoDestino'])
         ->firstOrFail();
@@ -61,6 +63,7 @@ function pasarFaseSemilla(TestCase $test): array
     $expediente = Expediente::create([
         'nurej_code' => 'EXP-PF-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
+        'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $ac022->id,
         'estado_actual_id' => $catalogoTransicion->estado_origen_id,
         'resumen_hechos' => 'Hechos para probar transición diferida de fase.',

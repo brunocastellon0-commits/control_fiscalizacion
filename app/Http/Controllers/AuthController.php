@@ -31,7 +31,7 @@ class AuthController extends Controller
 
         $ip = $request->ip();
 
-        $usuario = Usuario::with('rol')
+        $usuario = Usuario::with(['rol', 'unidad'])
             ->where('username', $request->username)
             ->first();
 
@@ -85,6 +85,7 @@ class AuthController extends Controller
                 'nombre' => $usuario->nombres.' '.$usuario->apellidos,
                 'username' => $usuario->username,
                 'rol' => $usuario->rol->codigo,
+                'unidad' => $usuario->unidad?->codigo,
             ],
         ], 200);
     }
@@ -127,6 +128,6 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return response()->json($request->user()->load('rol'));
+        return response()->json($request->user()->load(['rol', 'unidad']));
     }
 }

@@ -48,11 +48,11 @@
 
                                 <div class="min-w-0">
                                     <label for="naturaleza" class="block text-xs font-semibold text-grafito">
-                                        Naturaleza <span class="text-[#B53F12]">*</span>
+                                        Área <span class="text-[#B53F12]">*</span>
                                     </label>
                                     <select id="naturaleza" x-model="form.naturaleza" required
-                                            class="mt-1.5 w-full min-w-0 rounded-lg border border-[#DDE5DF] bg-white px-3.5 py-2.5 text-sm text-grafito outline-none transition focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
-                                        <option value="" disabled>-- Seleccione naturaleza --</option>
+                                        class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2.5 focus:border-verde-institucional focus:ring-verde-institucional">
+                                        <option value="" disabled>-- Seleccione área --</option>
                                         <option value="JURISDICCIONAL">Jurisdiccional</option>
                                         <option value="ADMINISTRATIVA">Administrativa</option>
                                     </select>
@@ -97,17 +97,6 @@
                             </div>
                         </div>
 
-                        <div class="border-t border-[#EDF1ED] pt-5">
-                            <div class="mb-1.5 flex items-end justify-between gap-3">
-                                <label for="resumen_hechos" class="block text-xs font-semibold text-grafito">
-                                    Resumen de hechos <span class="text-[#B53F12]">*</span>
-                                </label>
-                                <span class="text-[11px] text-gris" x-text="(form.resumen_hechos || '').length + ' / 5000'"></span>
-                            </div>
-                            <textarea id="resumen_hechos" x-model="form.resumen_hechos" rows="3" required minlength="10" maxlength="5000"
-                                      class="min-h-[72px] w-full resize-y rounded-xl border border-[#DDE5DF] bg-white px-3.5 py-2 text-sm leading-snug text-grafito outline-none transition placeholder:text-[#9AA7A1] focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15"
-                                      placeholder="Describa brevemente los hechos denunciados o la materia del expediente."></textarea>
-                        </div>
                     </div>
                 </section>
 
@@ -123,8 +112,8 @@
 
                     <div class="flex-1 px-6 py-3">
                         <label for="adjunto_pdf"
-                               class="group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CFDCD3] bg-[#F7FAF8] px-5 py-4 text-center outline-none transition hover:border-[#1E7A52] hover:bg-[#F1F7F3] focus-within:ring-2 focus-within:ring-[#1E7A52]/20">
-                            <span class="mb-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-[#DCEBDD] text-verde-profundo transition group-hover:bg-white">
+                               class="group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#F15A24]/40 bg-[#FFF7F3] px-5 py-4 text-center outline-none transition hover:border-[#F15A24] hover:bg-[#FFF1EA] focus-within:ring-2 focus-within:ring-[#F15A24]/20">
+                            <span class="mb-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-[#F15A24]/15 text-[#B53F12] transition group-hover:bg-white">
                                 <i class="fa-solid fa-file-pdf text-lg"></i>
                             </span>
                             <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-gris">
@@ -281,7 +270,6 @@
                     numero_hoja_ruta: '',
                     naturaleza: '',
                     reglamento_id: '',
-                    resumen_hechos: '',
                     adjunto: null,
                 },
                 partes: [],
@@ -342,7 +330,7 @@
 
                 submit() {
                     if (!this.form.naturaleza) {
-                        window.apiToast('error', 'Seleccione la naturaleza del expediente (jurisdiccional o administrativa).');
+                        window.apiToast('error', 'Seleccione el área del expediente (jurisdiccional o administrativa).');
                         return;
                     }
                     if (this.form.via === this.viaDistrital && !this.form.numero_hoja_ruta.trim()) {
@@ -373,7 +361,6 @@
                     }
                     formData.append('naturaleza', this.form.naturaleza);
                     formData.append('reglamento_id', this.form.reglamento_id);
-                    formData.append('resumen_hechos', this.form.resumen_hechos);
                     formData.append('adjunto', this.form.adjunto);
 
                     for (const [idx, parte] of this.partes.entries()) {

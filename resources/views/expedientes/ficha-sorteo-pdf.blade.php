@@ -193,7 +193,5 @@
         </tr>
     </table>
 
-    <div class="seccion">Descripción del sorteo</div>
-    <p class="descripcion">{{ $descripcion ?: 'Sorteo probabilístico inicial.' }}</p>
 </body>
 </html>

@@ -9,6 +9,8 @@ use App\Models\Expediente;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 function formatoSemilla(): array
@@ -85,10 +87,11 @@ function formatoEmitirObservacion(Expediente $expediente, array $semilla): void
 {
     Sanctum::actingAs($semilla['tecnico'], ['*']);
 
-    test()->postJson('/api/expedientes/'.$expediente->id.'/evaluacion', [
+    test()->post('/api/expedientes/'.$expediente->id.'/evaluacion', [
         'requisitos' => [
             ['requisito_id' => $semilla['requisito']->id, 'cumple' => false],
         ],
+        'documento_actuado' => UploadedFile::fake()->create('actuado-observacion.pdf', 32, 'application/pdf'),
         'detalle_observacion' => 'Falta presentar el documento de identidad del denunciante original.',
     ])->assertStatus(201);
 }
@@ -182,4 +185,14 @@ it('devuelve 403 a la Ventanilla y a un operador sin asignación', function () {
     ]);
     Sanctum::actingAs($tecnicoSinAsignacion, ['*']);
     $this->get($url)->assertForbidden();
+});
+
+it('persiste el formato de observación en disco al emitir el actuado', function () {
+    Storage::fake('local');
+
+    $semilla = formatoSemilla();
+    $expediente = formatoPrepararExpediente($semilla);
+    formatoEmitirObservacion($expediente, $semilla);
+
+    Storage::disk('local')->assertExists("formatos/{$expediente->id}/formato-observacion.pdf");
 });

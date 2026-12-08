@@ -116,6 +116,12 @@
                                     Responsable
                                 </span>
                             </th>
+                            <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap">
+                                <span class="inline-flex items-center gap-1.5">
+                                    <svg class="w-3.5 h-3.5 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    Recepción
+                                </span>
+                            </th>
                             <th class="px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap">Acciones</th>
                         </tr>
                     </thead>
@@ -146,6 +152,14 @@
                                     </div>
                                 </td>
                                 <td class="px-3 py-3 border-b border-gray-300 text-gray-600" x-text="nombreResponsable(exp.responsable)"></td>
+                                <td class="px-3 py-3 border-b border-gray-300">
+                                    <span x-show="exp.recepcionado !== undefined && exp.recepcionado !== null"
+                                        class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium border"
+                                        :class="exp.recepcionado ? 'bg-[#285C3A]/15 text-[#285C3A] border-[#285C3A]/30' : 'bg-amber-100 text-amber-800 border-amber-200'"
+                                        x-text="exp.recepcionado ? 'Recepcionado' : 'No recepcionado'"></span>
+                                    <span x-show="exp.recepcionado === undefined || exp.recepcionado === null"
+                                        class="text-gray-400">—</span>
+                                </td>
                                 <td class="px-3 py-3 border-b border-gray-300">
                                     <div class="flex items-center justify-end gap-2">
                                         <button type="button" @click="abrirDetalle(exp.id)"

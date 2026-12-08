@@ -24,7 +24,8 @@ class SolicitarAmpliacionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'justificacion' => ['required', 'string', 'min:10', 'max:10000'],
+            'justificacion' => ['nullable', 'string', 'max:10000'],
+            'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ];
     }
 

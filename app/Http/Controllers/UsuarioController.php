@@ -32,7 +32,7 @@ class UsuarioController extends Controller
         ])->pluck('id');
 
         return UsuarioResource::collection(
-            Usuario::with('rol')
+            Usuario::with(['rol', 'unidad'])
                 ->where('activo', true)
                 ->whereIn('rol_id', $rolesOperativos)
                 ->orderBy('apellidos')

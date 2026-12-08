@@ -9,14 +9,16 @@ use App\Models\Expediente;
 use App\Services\EvaluacionAdmisibilidadService;
 use App\Services\ImpugnacionService;
 use App\Services\PlanificacionService;
+use App\Services\RecepcionBandejaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class EncargadaSupervisionController extends Controller
 {
     /**
-     * Actuados informativos que la Encargada puede revisar. Ninguno requiere
-     * su aprobación: el operador ya continuó con el trámite.
+     * Actuados de la bandeja de supervisión. Los resueltos son informativos;
+     * la remisión de una impugnación pendiente sí requiere que la Encargada
+     * la resuelva.
      *
      * @var array<string, string>
      */
@@ -31,8 +33,8 @@ class EncargadaSupervisionController extends Controller
     ];
 
     /**
-     * Bandeja de supervisión: documentos informativos que la Encargada puede
-     * marcar como revisados sin bloquear al operador.
+     * Bandeja de supervisión agrupada por expediente: cada fila representa un
+     * NUREJ y sus notificaciones se despliegan como detalle.
      */
     public function index(Request $request): JsonResponse
     {
@@ -47,79 +49,138 @@ class EncargadaSupervisionController extends Controller
             return $this->respuestaVacia();
         }
 
-        $query = Actuado::whereHas('tipoActuado', function ($query) {
-            $query->whereIn('codigo', array_keys(self::CATEGORIAS));
-        });
+        $busqueda = trim((string) $request->query('q', ''));
+        $codigos = ($categoria !== null && $categoria !== '')
+            ? array_keys(self::CATEGORIAS, $categoria, true)
+            : array_keys(self::CATEGORIAS);
+        $unidadId = $request->user()->unidad_id;
 
-        if ($categoria !== null && $categoria !== '') {
-            $codigos = array_keys(self::CATEGORIAS, $categoria, true);
-            $query->whereHas('tipoActuado', fn ($q) => $q->whereIn('codigo', $codigos));
+        $aplicarFiltroActuados = function ($query) use ($codigos, $unidadId): void {
+            $query->whereHas('tipoActuado', fn ($tipo) => $tipo->whereIn('codigo', $codigos))
+                ->whereHas('usuario', fn ($usuario) => $usuario->where('unidad_id', $unidadId));
+        };
+
+        $query = Expediente::query()
+            ->whereHas('actuados', $aplicarFiltroActuados);
+
+        if ($busqueda !== '') {
+            $query->where('nurej_code', 'like', '%'.$busqueda.'%');
         }
 
-        $actuados = $query
+        $expedientes = $query
+            ->orderByDesc(
+                Actuado::query()
+                    ->select('fecha_hora')
+                    ->whereColumn('actuados.expediente_id', 'expedientes.id')
+                    ->whereHas('tipoActuado', fn ($tipo) => $tipo->whereIn('codigo', $codigos))
+                    ->whereHas('usuario', fn ($usuario) => $usuario->where('unidad_id', $unidadId))
+                    ->latest('fecha_hora')
+                    ->limit(1)
+            )
             ->with([
-                'expediente.partesVigentes',
-                'expediente.asignacionActiva.usuario',
-                'usuario',
-                'revisadoPor',
-                'adjuntos',
+                'partesVigentes:id,expediente_id,nombre_completo',
+                'estadoActual:id,codigo,nombre',
+                'asignacionActiva.usuario:id,nombres,apellidos',
+                'actuados' => function ($actuados) use ($aplicarFiltroActuados): void {
+                    $aplicarFiltroActuados($actuados);
+                    $actuados->with([
+                        'tipoActuado:id,codigo',
+                        'revisadoPor:id,nombres,apellidos',
+                        'adjuntos:id,actuado_id,nombre_original',
+                    ])->orderByDesc('fecha_hora');
+                },
             ])
-            ->orderByDesc('fecha_hora')
             ->paginate(15);
 
-        $datos = $actuados->getCollection()->map(function (Actuado $actuado) {
-            $expediente = $actuado->expediente;
-            $usuarioAsignado = $expediente?->asignacionActiva?->usuario;
-            $contenido = is_array($actuado->contenido) ? $actuado->contenido : [];
-            $partes = $expediente?->partesVigentes
+        $datos = $expedientes->getCollection()->map(function (Expediente $expediente) use ($request) {
+            $usuarioAsignado = $expediente->asignacionActiva?->usuario;
+            $partes = $expediente->partesVigentes
                 ->pluck('nombre_completo')
                 ->filter()
                 ->implode(', ');
 
-            $codigo = $actuado->tipoActuado?->codigo ?? '';
-            $categoria = self::CATEGORIAS[$codigo] ?? 'informacion';
+            $notificaciones = $expediente->actuados->map(function (Actuado $actuado) use ($expediente, $request) {
+                $contenido = is_array($actuado->contenido) ? $actuado->contenido : [];
+                $codigo = $actuado->tipoActuado?->codigo ?? '';
+                $categoria = self::CATEGORIAS[$codigo] ?? 'informacion';
+                $esImpugnacionPendiente = $codigo === ImpugnacionService::CODIGO_ACT_REMITIR
+                    && $expediente->estadoActual?->codigo === ImpugnacionService::ESTADO_EN_IMPUGNACION
+                    && $expediente->asignacionActiva?->usuario_id === $request->user()->id;
+
+                return [
+                    'id' => $actuado->id,
+                    'actuado_id' => $actuado->id,
+                    'categoria' => $categoria,
+                    'accion_pendiente' => $esImpugnacionPendiente
+                        ? 'Resolver impugnación'
+                        : $this->etiquetaAccion($categoria),
+                    'requiere_accion' => $esImpugnacionPendiente,
+                    'descripcion' => $contenido['descripcion'] ?? $expediente->resumen_hechos,
+                    'fecha_hora' => optional($actuado->fecha_hora)->toIso8601String(),
+                    'adjuntos' => $actuado->adjuntos->map(fn ($adjunto) => [
+                        'id' => $adjunto->id,
+                        'nombre' => $adjunto->nombre_original,
+                        'url' => '/api/adjuntos/'.$adjunto->id.'/descargar',
+                    ])->values()->all(),
+                    'revisado' => $actuado->revisado_en !== null,
+                    'revisado_por' => $actuado->revisadoPor
+                        ? trim($actuado->revisadoPor->nombres.' '.$actuado->revisadoPor->apellidos)
+                        : null,
+                    'revisado_en' => optional($actuado->revisado_en)->toIso8601String(),
+                ];
+            })->values()->all();
+
+            $tieneAccion = collect($notificaciones)->contains(fn (array $n) => $n['requiere_accion'] === true);
+            $tieneRechazo = $expediente->estadoActual?->codigo === 'RECHAZADO'
+                || collect($notificaciones)->contains(fn (array $n) => $n['categoria'] === 'rechazo');
+            $tieneObservacion = collect($notificaciones)->contains(fn (array $n) => $n['categoria'] === 'observacion');
+
+            if ($tieneAccion) {
+                $prioridad = ['codigo' => 'accion', 'etiqueta' => 'Decisión pendiente'];
+            } elseif ($tieneRechazo) {
+                $prioridad = ['codigo' => 'rechazo', 'etiqueta' => 'Rechazado'];
+            } elseif ($tieneObservacion) {
+                $prioridad = ['codigo' => 'atencion', 'etiqueta' => 'Requiere atención'];
+            } else {
+                $prioridad = ['codigo' => 'informativo', 'etiqueta' => 'Al día'];
+            }
 
             return [
-                'id' => $actuado->id,
-                'expediente_id' => $actuado->expediente_id,
-                'actuado_id' => $actuado->id,
-                'nurej' => $expediente?->nurej_code,
-                'nurej_code' => $expediente?->nurej_code,
+                'expediente_id' => $expediente->id,
+                'nurej' => $expediente->nurej_code,
+                'nurej_code' => $expediente->nurej_code,
                 'partes' => filled($partes) ? $partes : null,
-                'descripcion' => $contenido['descripcion'] ?? $expediente?->resumen_hechos,
-                'accion_pendiente' => $this->etiquetaAccion($categoria),
-                'categoria' => $categoria,
-                'requiere_accion' => false,
+                'descripcion' => $expediente->resumen_hechos,
+                'prioridad' => $prioridad,
+                'estado_actual' => $expediente->estadoActual
+                    ? [
+                        'codigo' => $expediente->estadoActual->codigo,
+                        'nombre' => $expediente->estadoActual->nombre,
+                    ]
+                    : null,
                 'asignado_a' => $usuarioAsignado
                     ? trim($usuarioAsignado->nombres.' '.$usuarioAsignado->apellidos)
                     : null,
-                'fecha_hora' => optional($actuado->fecha_hora)->toIso8601String(),
-                'adjuntos' => $actuado->adjuntos->map(fn ($adjunto) => [
-                    'id' => $adjunto->id,
-                    'nombre' => $adjunto->nombre_original,
-                    'url' => '/api/adjuntos/'.$adjunto->id.'/descargar',
-                ])->values()->all(),
-                'revisado' => $actuado->revisado_en !== null,
-                'revisado_por' => $actuado->revisadoPor
-                    ? trim($actuado->revisadoPor->nombres.' '.$actuado->revisadoPor->apellidos)
-                    : null,
-                'revisado_en' => optional($actuado->revisado_en)->toIso8601String(),
+                'recepcionado' => app(RecepcionBandejaService::class)->fueRecibido($expediente),
+                'total_notificaciones' => count($notificaciones),
+                'pendientes_accion' => collect($notificaciones)->where('requiere_accion', true)->count(),
+                'notificaciones' => $notificaciones,
             ];
         })->values()->all();
 
         return response()->json([
             'data' => $datos,
             'meta' => [
-                'total' => $actuados->total(),
-                'per_page' => $actuados->perPage(),
-                'current_page' => $actuados->currentPage(),
-                'last_page' => $actuados->lastPage(),
+                'total' => $expedientes->total(),
+                'per_page' => $expedientes->perPage(),
+                'current_page' => $expedientes->currentPage(),
+                'last_page' => $expedientes->lastPage(),
             ],
             'links' => [
-                'first' => $actuados->url(1),
-                'last' => $actuados->url($actuados->lastPage()),
-                'prev' => $actuados->previousPageUrl(),
-                'next' => $actuados->nextPageUrl(),
+                'first' => $expedientes->url(1),
+                'last' => $expedientes->url($expedientes->lastPage()),
+                'prev' => $expedientes->previousPageUrl(),
+                'next' => $expedientes->nextPageUrl(),
             ],
         ]);
     }
@@ -129,11 +190,27 @@ class EncargadaSupervisionController extends Controller
      */
     public function marcarRevisado(MarcarRevisadoRequest $request): JsonResponse
     {
-        $actuado = Actuado::with('tipoActuado')->findOrFail($request->validated('actuado_id'));
+        $actuado = Actuado::with([
+            'tipoActuado',
+            'usuario',
+            'expediente.estadoActual',
+            'expediente.asignacionActiva',
+        ])->findOrFail($request->validated('actuado_id'));
 
         $codigo = $actuado->tipoActuado?->codigo ?? '';
         if (! array_key_exists($codigo, self::CATEGORIAS)) {
             abort(404, 'El actuado no corresponde a la bandeja de supervisión.');
+        }
+
+        if ($actuado->usuario?->unidad_id !== $request->user()->unidad_id) {
+            abort(403, 'El actuado pertenece a otra unidad.');
+        }
+
+        $expediente = $actuado->expediente;
+        if ($codigo === ImpugnacionService::CODIGO_ACT_REMITIR
+            && $expediente?->estadoActual?->codigo === ImpugnacionService::ESTADO_EN_IMPUGNACION
+            && $expediente?->asignacionActiva?->usuario_id === $request->user()->id) {
+            abort(422, 'Debe resolver la impugnación pendiente; no puede marcarla como revisada.');
         }
 
         $actuado->update([

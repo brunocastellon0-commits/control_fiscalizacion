@@ -29,7 +29,7 @@ class TransparenciaController extends Controller
             expediente: $expediente,
             operador: $request->user(),
             unidadDestinoId: (int) $datos['unidad_destino_id'],
-            motivo: $datos['motivo'],
+            motivo: $datos['motivo'] ?? '',
             ipOrigen: $request->ip(),
             adjunto: $request->file('adjunto'),
         );
@@ -56,6 +56,7 @@ class TransparenciaController extends Controller
             aprobado: (bool) $datos['aprobado'],
             observaciones: $datos['observaciones'] ?? null,
             ipOrigen: $request->ip(),
+            adjunto: $request->file('adjunto'),
         );
 
         return response()->json([

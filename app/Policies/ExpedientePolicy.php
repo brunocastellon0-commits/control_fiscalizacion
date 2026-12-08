@@ -2,9 +2,11 @@
 
 namespace App\Policies;
 
+use App\Models\Adjunto;
 use App\Models\CatalogoActuado;
 use App\Models\Expediente;
 use App\Models\Rol;
+use App\Models\Unidad;
 use App\Models\Usuario;
 use App\Services\AmpliacionService;
 use App\Services\CierreExpedienteService;
@@ -208,6 +210,15 @@ class ExpedientePolicy
     }
 
     /**
+     * Formato de rechazo de admisibilidad: mismas reglas de consulta que el
+     * formato de observación (operador con causa asignada, Encargada, ADMIN).
+     */
+    public function verFormatoRechazo(Usuario $user, Expediente $expediente): bool
+    {
+        return $this->verFormatoObservacion($user, $expediente);
+    }
+
+    /**
      * Consulta de catalogos de soporte (actuados, reglamentos, estados):
      * roles operativos, Encargada y ADMIN activos. La Ventanilla accede
      * únicamente a reglamentos, que necesita para aperturar causas.
@@ -249,6 +260,29 @@ class ExpedientePolicy
      */
     public function aceptarSubsanacion(Usuario $user, Expediente $expediente): bool
     {
+        return $this->resolverSubsanacion($user, $expediente);
+    }
+
+    /**
+     * RN-03 (presentar): el operador asignado registra los documentos que el
+     * interesado presenta; el expediente permanece en EN_SUBSANACION.
+     */
+    public function presentarSubsanacion(Usuario $user, Expediente $expediente): bool
+    {
+        return $this->resolverSubsanacion($user, $expediente);
+    }
+
+    /**
+     * RN-03/RN-08 (rechazar): el operador asignado rechaza la subsanación;
+     * el expediente pasa a RECHAZADO y abre el plazo de impugnación.
+     */
+    public function rechazarSubsanacion(Usuario $user, Expediente $expediente): bool
+    {
+        return $this->resolverSubsanacion($user, $expediente);
+    }
+
+    private function resolverSubsanacion(Usuario $user, Expediente $expediente): bool
+    {
         if (! $user->activo) {
             return false;
         }
@@ -286,25 +320,27 @@ class ExpedientePolicy
     }
 
     /**
-     * RN-08 (Resolución): el mismo operador asignado que remitió la
-     * impugnación ratifica o revoca el rechazo. La Encargada solo recibe el
-     * aviso para su visto de revisado, sin poder resolver.
+     * RN-08 (Resolución): la Encargada de la misma unidad operativa, con la
+     * bandeja activa, ratifica o revoca el rechazo. Los operadores ya no
+     * resuelven: solo remiten la impugnación.
      */
     public function resolverImpugnacion(Usuario $user, Expediente $expediente): bool
     {
-        if (! $user->activo) {
+        if (! $user->activo || ($user->rol?->codigo ?? null) !== Rol::CODIGO_ENCARGADA) {
             return false;
         }
 
-        $esOperativo = in_array($user->rol?->codigo ?? null, [
-            Rol::CODIGO_TECNICO,
-            Rol::CODIGO_AUD_JURIDICO,
-            Rol::CODIGO_AUD_FINANCIERO,
-        ], true);
+        if ($expediente->estadoActual?->codigo !== 'EN_IMPUGNACION') {
+            return false;
+        }
 
-        return $esOperativo
-            && $expediente->asignacionActiva?->usuario_id === $user->id
-            && $expediente->estadoActual?->codigo === 'EN_IMPUGNACION';
+        if ($expediente->asignacionActiva?->usuario_id !== $user->id) {
+            return false;
+        }
+
+        $unidadOperativa = $expediente->unidadOperativaId();
+
+        return $unidadOperativa === null || $user->unidad_id === $unidadOperativa;
     }
 
     /**
@@ -510,6 +546,74 @@ class ExpedientePolicy
         return $user->activo
             && ($user->rol?->codigo ?? null) === Rol::CODIGO_ENCARGADA
             && $expediente->estadoActual?->codigo === TransferenciaUnidadService::ESTADO_REMITIDO_UNIDAD_EXTERNA;
+    }
+
+    /**
+     * Bandeja de entrada de una unidad externa. Regla por unidad, no por
+     * rol: cualquier usuario activo cuya unidad no sea Control y
+     * Fiscalización (incluida la Ventanilla de Representación Distrital y
+     * los funcionarios de las otras unidades). Control y Fiscalización es
+     * la casa: su gente usa las bandejas operativas normales.
+     */
+    public function bandejaUnidadExterna(Usuario $user): bool
+    {
+        if (! $user->activo || $user->unidad === null) {
+            return false;
+        }
+
+        return $user->unidad->codigo !== Unidad::CODIGO_CONTROL;
+    }
+
+    /**
+     * Consulta de solo lectura de un expediente recibido por la unidad del
+     * usuario: existe al menos una remisión cuyo destino fue su unidad.
+     * No habilita acciones ni escritura: la recepción la registra la
+     * Encargada (CTR-05).
+     */
+    public function verDetalleUnidadExterna(Usuario $user, Expediente $expediente): bool
+    {
+        if (! $this->bandejaUnidadExterna($user)) {
+            return false;
+        }
+
+        return $expediente->transferenciasUnidad()
+            ->where('tipo', TransferenciaUnidadService::TIPO_REMISION)
+            ->where('unidad_id', $user->unidad_id)
+            ->exists();
+    }
+
+    /**
+     * Descarga de un adjunto (RF-03 ampliado): quien puede `view` el
+     * expediente baja cualquier adjunto (comportamiento histórico). Una
+     * unidad externa solo baja: (1) los adjuntos del actuado que ampara una
+     * transferencia inter-unidad de SU unidad (el PDF de la remisión que
+     * le remitió la Encargada) y (2) los adjuntos de la solicitud de
+     * incompetencia vinculada al visto bueno que originó esa remisión
+     * (cadena solicitud_actuado_id), para que comprenda el motivo
+     * recibido. Ningún otro actuado ni expediente.
+     */
+    public function descargarAdjunto(Usuario $user, Expediente $expediente, Adjunto $adjunto): bool
+    {
+        if ($this->view($user, $expediente)) {
+            return true;
+        }
+
+        if ($adjunto->actuado_id === null || ! $this->verDetalleUnidadExterna($user, $expediente)) {
+            return false;
+        }
+
+        if ($expediente->transferenciasUnidad()
+            ->where('unidad_id', $user->unidad_id)
+            ->where('actuado_id', $adjunto->actuado_id)
+            ->exists()) {
+            return true;
+        }
+
+        return $expediente->transferenciasUnidad()
+            ->where('unidad_id', $user->unidad_id)
+            ->whereHas('actuado', fn ($consulta) => $consulta
+                ->where('contenido->solicitud_actuado_id', $adjunto->actuado_id))
+            ->exists();
     }
 
     /**

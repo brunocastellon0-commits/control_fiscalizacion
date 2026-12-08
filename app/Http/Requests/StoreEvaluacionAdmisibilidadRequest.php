@@ -4,9 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\CatalogoRequisito;
 use App\Models\Expediente;
-use App\Services\AdjuntoService;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreEvaluacionAdmisibilidadRequest extends FormRequest
 {
@@ -30,17 +28,17 @@ class StoreEvaluacionAdmisibilidadRequest extends FormRequest
             'requisitos' => ['required', 'array', 'min:1'],
             'requisitos.*.requisito_id' => ['required', 'integer', 'distinct', 'exists:catalogo_requisitos,id,activo,1'],
             'requisitos.*.cumple' => ['required', 'boolean'],
-            'documentos' => ['nullable', 'array'],
-            'documentos.*.requisito_id' => ['required', 'integer', 'distinct', 'exists:catalogo_requisitos,id,activo,1'],
-            'documentos.*.finalidad' => ['required', Rule::in([
-                AdjuntoService::FINALIDAD_SUBSANACION,
-                AdjuntoService::FINALIDAD_IMPUGNACION,
-            ])],
-            'documentos.*.archivo' => ['required', 'file', 'mimes:pdf', 'max:10240'],
             // Procedimiento de observación: texto libre que detalla lo observado.
             // Se exige solo cuando el resultado es ACT_OBSERVACION (validado en
             // EvaluacionAdmisibilidadService, único dueño de esa regla).
             'detalle_observacion' => ['nullable', 'string', 'min:10', 'max:5000'],
+            // Un único PDF que documenta formalmente el actuado de observación
+            // o rechazo. La exigencia según el resultado la decide
+            // EvaluacionAdmisibilidadService (único dueño de esa regla).
+            'documento_actuado' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
+            // Rechazo forzado (opción explícita del operador): exige PDF;
+            // la exigencia la decide el service.
+            'forzar_rechazo' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -81,59 +79,7 @@ class StoreEvaluacionAdmisibilidadRequest extends FormRequest
             ];
         }
 
-        $tieneDocumentos = $this->has('documentos');
-
-        return [
-            function ($validator) use ($expediente, $tieneDocumentos) {
-                // El flujo de observación con detalle libre carga el PDF después,
-                // durante la subsanación; aquí solo se validan los PDF enviados.
-                if (! $tieneDocumentos) {
-                    return;
-                }
-
-                $cumplidos = collect($this->input('requisitos'))
-                    ->mapWithKeys(fn ($item) => [(int) $item['requisito_id'] => (bool) $item['cumple']]);
-
-                $criticos = CatalogoRequisito::where('reglamento_id', $expediente->reglamento_id)
-                    ->where('activo', true)
-                    ->get()
-                    ->mapWithKeys(fn ($req) => [(int) $req->id => (bool) $req->es_critico]);
-
-                $documentos = collect($this->input('documentos'))
-                    ->mapWithKeys(fn ($item) => [(int) $item['requisito_id'] => $item]);
-
-                foreach ($cumplidos as $requisitoId => $cumple) {
-                    $esperado = $criticos->get($requisitoId) === true
-                        ? 'IMPUGNACION'
-                        : 'SUBSANACION';
-
-                    if (! $cumple && ! $documentos->has($requisitoId)) {
-                        $validator->errors()->add(
-                            'documentos',
-                            "Debe cargar el PDF de {$esperado} para el requisito {$requisitoId} no cumplido.",
-                        );
-
-                        continue;
-                    }
-
-                    if ($cumple && $documentos->has($requisitoId)) {
-                        $validator->errors()->add(
-                            'documentos',
-                            "No se puede adjuntar un PDF en el requisito {$requisitoId} marcado como cumplido.",
-                        );
-
-                        continue;
-                    }
-
-                    if (! $cumple && ($documentos->get($requisitoId)['finalidad'] ?? null) !== $esperado) {
-                        $validator->errors()->add(
-                            'documentos',
-                            "La finalidad del PDF para el requisito {$requisitoId} debe ser {$esperado}.",
-                        );
-                    }
-                }
-            },
-        ];
+        return [];
     }
 
     private function expedienteDeRuta(): ?Expediente

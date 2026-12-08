@@ -6,6 +6,7 @@ use App\Models\Actuado;
 use App\Models\CatalogoActuado;
 use App\Models\Expediente;
 use App\Models\Usuario;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -21,13 +22,18 @@ use Illuminate\Validation\ValidationException;
  */
 class EnmiendaActuadoService
 {
+    public function __construct(
+        protected AdjuntoService $adjuntoService,
+    ) {}
+
     /**
      * @param  string  $descripcion  Descripción corregida del actuado original.
      * @param  string  $motivo  Motivo de la enmienda (obligatorio, min 10).
      * @return Actuado El actuado de enmienda emitido (cadena de custodia por trigger).
      *
-     * @throws ValidationException El actuado ya fue enmendado (doble enmienda)
-     *                             o el destino es él mismo una enmienda.
+     * @throws ValidationException El actuado ya fue enmendado (doble enmienda),
+     *                             el destino es él mismo una enmienda, o se
+     *                             intentó enviar un checklist de requisitos.
      */
     public function registrar(
         Expediente $expediente,
@@ -36,6 +42,8 @@ class EnmiendaActuadoService
         string $descripcion,
         string $motivo,
         ?string $ipOrigen = null,
+        ?array $requisitos = null,
+        ?UploadedFile $adjunto = null,
     ): Actuado {
         return DB::transaction(function () use (
             $expediente,
@@ -44,6 +52,8 @@ class EnmiendaActuadoService
             $descripcion,
             $motivo,
             $ipOrigen,
+            $requisitos,
+            $adjunto,
         ): Actuado {
             // Lock del expediente (patrón EnmiendaService): serializa las
             // enmiendas concurrentes del mismo caso para que la verificación
@@ -68,6 +78,28 @@ class EnmiendaActuadoService
                 ]);
             }
 
+            // El sorteo es la carátula de asignación: jamás se enmienda
+            // (solo se consulta).
+            if ($actuado->tipoActuado?->codigo === 'ACT_SORTEO_INICIAL') {
+                throw ValidationException::withMessages([
+                    'actuado' => 'El actuado de sorteo no admite enmienda.',
+                ]);
+            }
+
+            // Solo el autor del actuado puede enmendarlo; los demás roles
+            // lo leen pero no lo modifican.
+            if ((int) $actuado->usuario_id !== (int) $emisor->id) {
+                throw ValidationException::withMessages([
+                    'actuado' => 'Solo el autor del actuado puede enmendarlo.',
+                ]);
+            }
+
+            if ($requisitos !== null) {
+                throw ValidationException::withMessages([
+                    'requisitos' => 'La enmienda solo corrige la descripción del actuado; no admite un checklist de requisitos.',
+                ]);
+            }
+
             $enmienda = Actuado::create([
                 'expediente_id' => $expediente->id,
                 'catalogo_actuado_id' => $catalogoActuado->id,
@@ -84,6 +116,10 @@ class EnmiendaActuadoService
 
             // El trigger BEFORE INSERT resuelve hash_anterior/hash_actuado.
             $enmienda->refresh();
+
+            if ($adjunto !== null) {
+                $this->adjuntoService->guardarParaActuado($enmienda, $adjunto, $emisor);
+            }
 
             return $enmienda;
         }, 3);

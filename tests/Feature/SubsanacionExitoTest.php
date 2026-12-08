@@ -1,9 +1,11 @@
 <?php
 
 use App\Models\Actuado;
+use App\Models\Adjunto;
 use App\Models\Asignacion;
 use App\Models\CatalogoActuado;
 use App\Models\CatalogoEstado;
+use App\Models\CatalogoRequisito;
 use App\Models\Expediente;
 use App\Models\Plazo;
 use App\Models\Reglamento;
@@ -196,7 +198,7 @@ it('acepta la subsanación: cierra el reloj y pasa a planificación (RN-03)', fu
     expect($actuadoAceptacion->hash_actuado)->not->toBeNull()
         ->and($actuadoAceptacion->adjuntos()->count())->toBe(1);
 
-    // Al pasar a planificación NO se reabre un reloj EVALUACION
+    // Decisión B1.4: al aceptar la subsanación NO se reabre un reloj EVALUACION
     // (el cerrado por la observación sigue cerrado y no nace uno nuevo).
     expect(Plazo::where('expediente_id', $expediente->id)
         ->where('tipo_plazo', 'EVALUACION')
@@ -464,4 +466,265 @@ it('un fallo en un expediente no cancela el archivo de los demás (try/catch por
 
     expect($archivados)->toBe(1);
     Log::shouldHaveReceived('error')->atLeast()->once();
+});
+
+/**
+ * Prepara un expediente en EN_SUBSANACION con asignación activa, requisito
+ * observable y plazo de subsanación vigente para los tests de los tres
+ * tiempos (presentar/aceptar/rechazar).
+ *
+ * @return array{expediente: Expediente, plazo: Plazo, requisito: CatalogoRequisito}
+ */
+function subsanacionTresTiemposBase(array $s, ?string $fechaLimite = null, string $estadoPlazo = 'VIGENTE'): array
+{
+    $expediente = subsanacionExitoCrearExpediente(
+        $s['estados']['EN_SUBSANACION']->id,
+        $s['ac022']->id,
+        $s['tecnico']->id,
+    );
+
+    $disparador = subsanacionExitoActuadoBase($expediente, $s['tecnico'], $s['estados']['EN_SUBSANACION']->id);
+    subsanacionExitoAsignar($expediente, $s['tecnico'], $disparador);
+
+    $plazo = subsanacionExitoPlazo(
+        $expediente,
+        $disparador,
+        $fechaLimite ?? now()->addDays(2)->toDateString(),
+        $estadoPlazo,
+    );
+
+    $requisito = CatalogoRequisito::factory()->create([
+        'reglamento_id' => $s['ac022']->id,
+        'activo' => true,
+    ]);
+
+    return compact('expediente', 'plazo', 'requisito');
+}
+
+function subsanacionTresTiemposDocumentos(CatalogoRequisito $requisito): array
+{
+    return [
+        [
+            'requisito_id' => $requisito->id,
+            'archivo' => UploadedFile::fake()->create('subsanacion.pdf', 64, 'application/pdf'),
+        ],
+    ];
+}
+
+it('presenta la subsanación: registra el actuado y el expediente permanece en EN_SUBSANACION con el reloj vigente', function () {
+    $s = subsanacionExitoSemilla($this);
+    $base = subsanacionTresTiemposBase($s);
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $this->post("/api/expedientes/{$base['expediente']->id}/subsanacion/presentar", [
+        'descripcion' => 'El interesado presentó el PDF del requisito observado.',
+        'documentos' => subsanacionTresTiemposDocumentos($base['requisito']),
+    ])->assertCreated()
+        ->assertJsonPath('mensaje', 'Subsanación presentada registrada.');
+
+    $base['expediente']->refresh();
+
+    expect($base['expediente']->estado_actual_id)->toBe($s['estados']['EN_SUBSANACION']->id)
+        ->and($base['plazo']->refresh()->estado)->toBe('VIGENTE');
+
+    $actuado = Actuado::where('expediente_id', $base['expediente']->id)
+        ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_SUBSANACION_PRESENTADA'))
+        ->firstOrFail();
+
+    $adjunto = Adjunto::where('actuado_id', $actuado->id)->firstOrFail();
+    expect($adjunto->finalidad)->toBe('SUBSANACION')
+        ->and($adjunto->requisito_id)->toBe($base['requisito']->id);
+
+    Storage::disk('local')->assertExists($adjunto->ruta_almacenamiento);
+});
+
+it('rechaza la subsanación: pasa a RECHAZADO, cierra el reloj y abre IMPUGNACION_REMITIR de 1 día', function () {
+    $s = subsanacionExitoSemilla($this);
+    $base = subsanacionTresTiemposBase($s);
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $motivo = 'La documentación presentada no subsana el requisito observado.';
+
+    $this->post("/api/expedientes/{$base['expediente']->id}/subsanacion/rechazar", [
+        'motivo' => $motivo,
+        'documentos' => subsanacionTresTiemposDocumentos($base['requisito']),
+    ])->assertCreated()
+        ->assertJsonPath('mensaje', 'Subsanación rechazada. El expediente pasó a RECHAZADO.');
+
+    $base['expediente']->refresh();
+    $rechazado = CatalogoEstado::where('codigo', 'RECHAZADO')->firstOrFail();
+
+    expect($base['expediente']->estado_actual_id)->toBe($rechazado->id)
+        ->and($base['plazo']->refresh()->estado)->toBe('CERRADO');
+
+    $plazoImpugnacion = $base['expediente']->plazos()
+        ->where('tipo_plazo', 'IMPUGNACION_REMITIR')
+        ->where('estado', 'VIGENTE')
+        ->first();
+
+    expect($plazoImpugnacion)->not->toBeNull()
+        ->and($plazoImpugnacion->dias_habiles_otorgados)->toBe(1);
+
+    $actuado = Actuado::where('expediente_id', $base['expediente']->id)
+        ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_SUBSANACION_RECHAZADA'))
+        ->firstOrFail();
+
+    expect($actuado->contenido['motivo'] ?? null)->toBe($motivo)
+        ->and($actuado->adjuntos()->count())->toBe(1);
+});
+
+it('rechaza con 403 la presentación sin asignación activa del expediente (RF-03)', function () {
+    $s = subsanacionExitoSemilla($this);
+    $base = subsanacionTresTiemposBase($s);
+
+    Sanctum::actingAs($s['otroTecnico'], ['*']);
+
+    $this->post("/api/expedientes/{$base['expediente']->id}/subsanacion/presentar", [
+        'documentos' => subsanacionTresTiemposDocumentos($base['requisito']),
+    ])->assertForbidden();
+
+    $base['expediente']->refresh();
+    expect($base['expediente']->estado_actual_id)->toBe($s['estados']['EN_SUBSANACION']->id)
+        ->and(Actuado::where('expediente_id', $base['expediente']->id)
+            ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_SUBSANACION_PRESENTADA'))
+            ->exists())->toBeFalse();
+});
+
+it('rechaza con 403 la presentación a un rol no operativo (la Encargada solo recibe aviso)', function () {
+    $s = subsanacionExitoSemilla($this);
+    $base = subsanacionTresTiemposBase($s);
+
+    Sanctum::actingAs($s['encargada'], ['*']);
+
+    $this->post("/api/expedientes/{$base['expediente']->id}/subsanacion/presentar", [
+        'documentos' => subsanacionTresTiemposDocumentos($base['requisito']),
+    ])->assertForbidden();
+
+    expect($base['expediente']->refresh()->estado_actual_id)->toBe($s['estados']['EN_SUBSANACION']->id);
+});
+
+it('rechaza con 403 la presentación fuera de EN_SUBSANACION (compartimento por estado)', function () {
+    $s = subsanacionExitoSemilla($this);
+
+    $expediente = subsanacionExitoCrearExpediente(
+        $s['estados']['EN_EVALUACION']->id,
+        $s['ac022']->id,
+        $s['tecnico']->id,
+    );
+    $disparador = subsanacionExitoActuadoBase($expediente, $s['tecnico'], $s['estados']['EN_EVALUACION']->id);
+    subsanacionExitoAsignar($expediente, $s['tecnico'], $disparador);
+
+    $requisito = CatalogoRequisito::factory()->create([
+        'reglamento_id' => $s['ac022']->id,
+        'activo' => true,
+    ]);
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $this->post("/api/expedientes/{$expediente->id}/subsanacion/presentar", [
+        'documentos' => subsanacionTresTiemposDocumentos($requisito),
+    ])->assertForbidden();
+
+    expect($expediente->refresh()->estado_actual_id)->toBe($s['estados']['EN_EVALUACION']->id);
+});
+
+it('rechaza con 422 el rechazo cuando el plazo de subsanación ya venció', function () {
+    $s = subsanacionExitoSemilla($this);
+    $base = subsanacionTresTiemposBase($s, now()->subDay()->toDateString());
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $this->post("/api/expedientes/{$base['expediente']->id}/subsanacion/rechazar", [
+        'motivo' => 'La documentación presentada no subsana el requisito observado.',
+        'documentos' => subsanacionTresTiemposDocumentos($base['requisito']),
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors('plazo');
+
+    $base['expediente']->refresh();
+    expect($base['expediente']->estado_actual_id)->toBe($s['estados']['EN_SUBSANACION']->id)
+        ->and($base['plazo']->refresh()->estado)->toBe('VIGENTE')
+        ->and(Actuado::where('expediente_id', $base['expediente']->id)
+            ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_SUBSANACION_RECHAZADA'))
+            ->exists())->toBeFalse();
+});
+
+it('acepta el rechazo sin motivo y registra una descripción por defecto', function () {
+    $s = subsanacionExitoSemilla($this);
+    $base = subsanacionTresTiemposBase($s);
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $this->post("/api/expedientes/{$base['expediente']->id}/subsanacion/rechazar", [
+        'documentos' => subsanacionTresTiemposDocumentos($base['requisito']),
+    ])->assertStatus(201);
+
+    $actuado = Actuado::where('expediente_id', $base['expediente']->id)
+        ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_SUBSANACION_RECHAZADA'))
+        ->latest('id')
+        ->firstOrFail();
+
+    expect($actuado->contenido['motivo'] ?? null)->toBe('Rechazo de la subsanación registrado por el operador.');
+});
+
+it('rechaza con 422 la presentación sin documentos', function () {
+    $s = subsanacionExitoSemilla($this);
+    $base = subsanacionTresTiemposBase($s);
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $this->post("/api/expedientes/{$base['expediente']->id}/subsanacion/presentar", [])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('documentos');
+
+    expect($base['expediente']->refresh()->estado_actual_id)->toBe($s['estados']['EN_SUBSANACION']->id);
+});
+
+it('rechaza con 422 el rechazo sin documentos', function () {
+    $s = subsanacionExitoSemilla($this);
+    $base = subsanacionTresTiemposBase($s);
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $this->post("/api/expedientes/{$base['expediente']->id}/subsanacion/rechazar", [
+        'motivo' => 'La documentación presentada no subsana el requisito observado.',
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors('documentos');
+
+    expect($base['expediente']->refresh()->estado_actual_id)->toBe($s['estados']['EN_SUBSANACION']->id);
+});
+
+it('presenta y luego acepta la subsanación en dos pasos: el reloj se cierra al aceptar', function () {
+    $s = subsanacionExitoSemilla($this);
+    $base = subsanacionTresTiemposBase($s);
+
+    Sanctum::actingAs($s['tecnico'], ['*']);
+
+    $this->post("/api/expedientes/{$base['expediente']->id}/subsanacion/presentar", [
+        'documentos' => subsanacionTresTiemposDocumentos($base['requisito']),
+    ])->assertCreated();
+
+    $base['expediente']->refresh();
+    expect($base['expediente']->estado_actual_id)->toBe($s['estados']['EN_SUBSANACION']->id)
+        ->and($base['plazo']->refresh()->estado)->toBe('VIGENTE');
+
+    $this->post("/api/expedientes/{$base['expediente']->id}/subsanacion/aceptar", [
+        'descripcion' => 'Subsanación verificada por el operador asignado.',
+        'documentos' => subsanacionTresTiemposDocumentos($base['requisito']),
+    ])->assertCreated();
+
+    $base['expediente']->refresh();
+    expect($base['expediente']->estado_actual_id)->toBe($s['estados']['EN_PLANIFICACION']->id)
+        ->and($base['plazo']->refresh()->estado)->toBe('CERRADO');
+
+    $presentado = Actuado::where('expediente_id', $base['expediente']->id)
+        ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_SUBSANACION_PRESENTADA'))
+        ->exists();
+    $aceptado = Actuado::where('expediente_id', $base['expediente']->id)
+        ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_SUBSANACION_ACEPTADA'))
+        ->exists();
+
+    expect($presentado)->toBeTrue()
+        ->and($aceptado)->toBeTrue();
 });

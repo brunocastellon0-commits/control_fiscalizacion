@@ -13,23 +13,15 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-grafito mb-1" for="enmienda-actuado-descripcion">Descripción corregida</label>
-                <textarea id="enmienda-actuado-descripcion" x-model="formEnmiendaActuado.descripcion" required rows="3"
-                    minlength="5" maxlength="10000"
-                    class="w-full border border-gris-claro rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-verde-institucional"
-                    placeholder="Descripción corregida del actuado"></textarea>
-            </div>
-
-            <div>
-                <label class="block text-xs font-semibold text-grafito mb-1" for="enmienda-actuado-motivo">Motivo de la enmienda</label>
-                <textarea id="enmienda-actuado-motivo" x-model="formEnmiendaActuado.motivo" required rows="2"
-                    minlength="10" maxlength="1000"
-                    class="w-full border border-gris-claro rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-verde-institucional"
-                    placeholder="Fundamente la corrección (mínimo 10 caracteres)"></textarea>
+                <label class="block text-xs font-semibold text-grafito mb-1" for="enmienda-actuado-adjunto">Documento PDF de la enmienda <span class="text-[#F15A24]">*</span></label>
+                <input id="enmienda-actuado-adjunto" type="file" accept="application/pdf,.pdf" required
+                    @change="archivoEnmiendaActuado = $event.target.files[0] || null"
+                    class="archivo-pdf block w-full text-xs text-grafito">
             </div>
 
             <p class="text-xs text-gris">
                 El actuado original permanece inmutable; la corrección se registra como un nuevo actuado en la cadena de custodia.
+                La enmienda no modifica la evaluación de admisibilidad ni su checklist.
             </p>
 
             <p x-show="errorEnmiendaActuado" class="text-sm text-[#B53F12] bg-[#F15A24]/10 border border-[#F15A24]/20 rounded-lg p-3">
@@ -38,7 +30,7 @@
 
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-gris-claro">
                 <button type="button" @click="cerrarModalEnmiendaActuado()" class="px-4 py-2 bg-gris-claro text-grafito rounded-lg text-sm font-medium hover:bg-gris-claro/70">Cancelar</button>
-                <button type="submit" :disabled="submittingEnmiendaActuado"
+                <button type="submit" :disabled="submittingEnmiendaActuado || !archivoEnmiendaActuado"
                     class="px-4 py-2 bg-verde-profundo text-white rounded-lg text-sm font-semibold hover:bg-verde-institucional disabled:opacity-50">
                     <i class="fa-solid fa-pen-to-square mr-1"></i>
                     <span x-text="submittingEnmiendaActuado ? 'Registrando…' : 'Registrar enmienda'"></span>

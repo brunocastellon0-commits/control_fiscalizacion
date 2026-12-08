@@ -28,8 +28,9 @@ class DerivarNurejHijoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'motivo' => ['required', 'string', 'min:10', 'max:5000'],
+            'motivo' => ['nullable', 'string', 'max:5000'],
             'via_destino' => ['required', 'string', Rule::in(['TECNICO', 'JURIDICO', 'FINANCIERO'])],
+            'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ];
     }
 

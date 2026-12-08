@@ -57,6 +57,7 @@ class ActuadoService
         'ACT_VISTO_BUENO_PLANIFICACION' => 'EJECUCION',
         // Impugnaciones (RN-08)
         'ACT_RECHAZO' => 'IMPUGNACION_REMITIR',                  // 1 día: el operador remite la impugnación
+        'ACT_SUBSANACION_RECHAZADA' => 'IMPUGNACION_REMITIR',    // Rechazo de subsanación: mismo reloj de impugnación
         'ACT_SUBSANACION_ACEPTADA' => 'PLANIFICACION',           // 2 días: el operador planifica tras subsanar
         'ACT_REMITIR_IMPUGNACION' => 'IMPUGNACION_RESOLVER',     // 3 días: el operador asignado resuelve
         'ACT_RESOLUCION_REVOCA_RECHAZO' => 'PLANIFICACION',  // Revocación: retorna a planificación del operador
@@ -82,6 +83,9 @@ class ActuadoService
         'ACT_OBSERVACION' => ['EVALUACION'],
         // Subsanación aceptada: concluye el reloj de la fase (B1.4, RN-03).
         self::CODIGO_ACEPTACION_SUBSANACION => ['SUBSANACION'],
+        // Subsanación rechazada: cierra el reloj de la fase antes de abrir
+        // IMPUGNACION_REMITIR (RN-03 → RN-08).
+        'ACT_SUBSANACION_RECHAZADA' => ['SUBSANACION'],
         // Investigación: el informe final concluye la ejecución.
         'ACT_INFORME_FINAL' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
         'ACT_INFORME_AUDITORIA_FINANCIERA_CON_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],

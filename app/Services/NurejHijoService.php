@@ -8,6 +8,7 @@ use App\Models\Expediente;
 use App\Models\Parte;
 use App\Models\Reglamento;
 use App\Models\Usuario;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -84,8 +85,9 @@ class NurejHijoService
         string $motivo,
         string $viaDestino,
         ?string $ipOrigen = null,
+        ?UploadedFile $adjunto = null,
     ): Expediente {
-        return DB::transaction(function () use ($padre, $encargada, $motivo, $viaDestino, $ipOrigen) {
+        return DB::transaction(function () use ($padre, $encargada, $motivo, $viaDestino, $ipOrigen, $adjunto) {
             $nurejHijo = $this->nurejGenerator->generarHijo($padre->id);
 
             $reglamentoDestino = $this->verificarDerivable($padre, $viaDestino);
@@ -120,6 +122,7 @@ class NurejHijoService
                     'reglamento_destino_id' => $reglamentoDestino->id,
                 ],
                 ipOrigen: $ipOrigen,
+                adjunto: $adjunto,
                 estadoNuevoIdExplicito: $padre->estado_actual_id,
             );
 
