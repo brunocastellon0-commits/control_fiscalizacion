@@ -175,7 +175,23 @@
     </table>
 
     <div class="seccion">Motivos del rechazo</div>
-    @if ($faltantes->isEmpty())
+    @if ($esSubsanacion)
+        <p class="descripcion">{{ $motivo ?: 'Rechazo de la subsanación presentada por el interesado.' }}</p>
+        @if ($requisitosSubsanacion->isNotEmpty())
+            <table class="datos">
+                <tr>
+                    <th style="width: 8%">#</th>
+                    <th>Requisito</th>
+                </tr>
+                @foreach ($requisitosSubsanacion as $indice => $requisito)
+                    <tr>
+                        <td>{{ $indice + 1 }}</td>
+                        <td>{{ $requisito->nombre ?? $requisito->codigo ?? 'Requisito #'.$requisito->id }}</td>
+                    </tr>
+                @endforeach
+            </table>
+        @endif
+    @elseif ($faltantes->isEmpty())
         <p class="descripcion">Sin requisitos faltantes registrados.</p>
     @else
         <table class="datos">
@@ -211,10 +227,6 @@
             <tr>
                 <th>Días hábiles otorgados</th>
                 <td>{{ $plazo->dias_habiles_otorgados }}</td>
-            </tr>
-            <tr>
-                <th>Estado del plazo</th>
-                <td>{{ $plazo->estado }}</td>
             </tr>
         </table>
         <p class="descripcion">Plazo de 1 día hábil para remitir la impugnación (RN-08).</p>

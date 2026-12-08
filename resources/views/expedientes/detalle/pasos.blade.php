@@ -26,13 +26,15 @@
                         class="group flex flex-col items-center px-1 pb-1 text-center focus:outline-none"
                         :class="paso.estado === 'bloqueado' ? 'cursor-not-allowed' : ''">
                         <span class="relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                            :class="paso.estado === 'activo'
-                                ? (paso.codigo === 'admisibilidad' && colorEvaluacion() === 'observacion'
-                                    ? 'bg-amber-100'
-                                    : (paso.codigo === 'admisibilidad' && colorEvaluacion() === 'rechazo'
-                                        ? 'bg-red-100'
-                                        : 'bg-[#dceaf6]'))
-                                : 'bg-transparent'">
+                            :class="pasoActivo === paso.codigo
+                                ? 'bg-verde-institucional/10 ring-2 ring-verde-institucional ring-offset-2 ring-offset-white'
+                                : (paso.estado === 'activo'
+                                    ? (paso.codigo === 'admisibilidad' && colorEvaluacion() === 'observacion'
+                                        ? 'bg-amber-100'
+                                        : (paso.codigo === 'admisibilidad' && colorEvaluacion() === 'rechazo'
+                                            ? 'bg-red-100'
+                                            : 'bg-[#dceaf6]'))
+                                    : 'bg-transparent')">
                             <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold"
                                 :class="paso.estado === 'completado'
                                     ? 'border-verde-institucional bg-verde-institucional text-white'
@@ -59,17 +61,20 @@
                         </span>
 
                         <span class="mt-1 block text-[11px] font-semibold leading-tight"
-                            :class="paso.estado === 'activo'
-                                ? (paso.codigo === 'admisibilidad' && colorEvaluacion() === 'observacion'
-                                    ? 'text-amber-800'
-                                    : (paso.codigo === 'admisibilidad' && colorEvaluacion() === 'rechazo'
-                                        ? 'text-red-700'
-                                        : 'text-azul-petroleo'))
-                                : (paso.estado === 'bloqueado' ? 'text-gris/60' : 'text-grafito')">
+                            :class="pasoActivo === paso.codigo
+                                ? 'text-verde-profundo underline decoration-2 underline-offset-4'
+                                : (paso.estado === 'activo'
+                                    ? (paso.codigo === 'admisibilidad' && colorEvaluacion() === 'observacion'
+                                        ? 'text-amber-800'
+                                        : (paso.codigo === 'admisibilidad' && colorEvaluacion() === 'rechazo'
+                                            ? 'text-red-700'
+                                            : 'text-azul-petroleo'))
+                                    : (paso.estado === 'bloqueado' ? 'text-gris/60' : 'text-grafito'))">
                             Paso <span x-text="paso.numero"></span>
                             <span class="mx-0.5 text-gris">|</span>
                             <span x-text="paso.nombre"></span>
                         </span>
+                        <span x-show="pasoActivo === paso.codigo" class="mt-1 inline-flex items-center rounded-full bg-verde-institucional/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-verde-profundo">Viendo</span>
 
                         <span class="mt-0.5 block text-[10px] font-normal leading-tight text-gris"
                             x-text="paso.descripcion || ''"></span>

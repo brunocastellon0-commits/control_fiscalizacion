@@ -88,7 +88,7 @@ class ReporteController extends Controller
     }
 
     /**
-     * Carátula oficial / Foja 0 del expediente (RF-R08).
+     * Carǭtula oficial / Foja 0 del expediente (RF-R08).
      */
     public function caratulaPdf(Request $request, Expediente $expediente): Response
     {
@@ -121,7 +121,13 @@ class ReporteController extends Controller
             'generadoEn' => now(),
         ])->setPaper('a4', 'portrait');
 
-        return $pdf->download('caratula-'.$expediente->nurej_code.'.pdf');
+        $nombre = 'caratula-'.$expediente->nurej_code.'.pdf';
+
+        if ($request->boolean('inline')) {
+            return $pdf->stream($nombre);
+        }
+
+        return $pdf->download($nombre);
     }
 
     /**

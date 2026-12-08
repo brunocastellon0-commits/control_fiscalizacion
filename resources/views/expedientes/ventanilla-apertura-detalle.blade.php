@@ -18,7 +18,13 @@
                         class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:opacity-90">
                         <i class="fa-solid fa-print"></i> Imprimir boleta
                     </button>
-                    <a x-show="expediente?.boleta_apertura" :href="expediente.boleta_apertura.url"
+                    <button type="button" x-show="expediente?.boleta_apertura" @click="verBoleta()"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gris-claro bg-white text-sm font-semibold text-grafito hover:bg-gris-claro/40"
+                        title="Ver boleta de apertura">
+                        <i class="fa-solid fa-eye"></i> Ver
+                    </button>
+                    <a x-show="expediente?.boleta_apertura" :href="expediente.boleta_apertura?.url_descarga || expediente.boleta_apertura?.url"
+                        target="_blank" rel="noopener"
                         class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gris-claro bg-white text-sm font-semibold text-grafito hover:bg-gris-claro/40"
                         title="Descargar boleta de apertura">
                         <i class="fa-solid fa-file-arrow-down"></i> Descargar
@@ -173,8 +179,16 @@
                     if (boleta?.url) {
                         window.imprimirPdf({
                             url: boleta.url,
-                            titulo: 'Boleta de recepción',
+                            titulo: 'Boleta de recepci��n',
                         });
+                    }
+                },
+
+                verBoleta() {
+                    const boleta = this.expediente?.boleta_apertura;
+                    const url = boleta?.url || boleta?.url_descarga;
+                    if (url) {
+                        window.open(url, '_blank', 'noopener');
                     }
                 },
 

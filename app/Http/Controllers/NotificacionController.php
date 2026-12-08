@@ -23,7 +23,8 @@ class NotificacionController extends Controller
                         'id' => $n->id,
                         'tipo' => $n->type,
                         'data' => $n->data,
-                        'adjunto_url' => $adjuntoId ? '/api/adjuntos/'.$adjuntoId.'/descargar' : null,
+                        'adjunto_url' => $adjuntoId ? '/api/adjuntos/'.$adjuntoId.'/descargar?inline=1' : null,
+                        'adjunto_url_descarga' => $adjuntoId ? '/api/adjuntos/'.$adjuntoId.'/descargar' : null,
                         'created_at' => optional($n->created_at)->toIso8601String(),
                         'read_at' => optional($n->read_at)->toIso8601String(),
                     ];

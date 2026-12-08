@@ -120,7 +120,8 @@ class EncargadaSupervisionController extends Controller
                     'adjuntos' => $actuado->adjuntos->map(fn ($adjunto) => [
                         'id' => $adjunto->id,
                         'nombre' => $adjunto->nombre_original,
-                        'url' => '/api/adjuntos/'.$adjunto->id.'/descargar',
+                        'url' => '/api/adjuntos/'.$adjunto->id.'/descargar?inline=1',
+                        'url_descarga' => '/api/adjuntos/'.$adjunto->id.'/descargar',
                     ])->values()->all(),
                     'revisado' => $actuado->revisado_en !== null,
                     'revisado_por' => $actuado->revisadoPor

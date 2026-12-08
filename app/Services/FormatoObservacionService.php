@@ -33,6 +33,13 @@ class FormatoObservacionService
             ->download($this->nombreFormato($expediente));
     }
 
+    public function mostrar(Expediente $expediente, Actuado $actuado): Response
+    {
+        return Pdf::loadView('expedientes.formato-observacion-pdf', $this->datos($expediente, $actuado))
+            ->setPaper('a4', 'portrait')
+            ->stream($this->nombreFormato($expediente));
+    }
+
     public function vistaImpresion(Expediente $expediente, Actuado $actuado): View
     {
         return view('expedientes.formato-observacion-pdf', $this->datos($expediente, $actuado));

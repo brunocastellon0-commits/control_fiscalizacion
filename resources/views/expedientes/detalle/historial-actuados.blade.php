@@ -69,6 +69,14 @@
                             class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-medium hover:bg-blue-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-blue-50">
                             <i class="fa-solid fa-eye"></i> Ver actuado
                         </button>
+                        <button type="button" @click="descargarAdjuntoActuado(actuado)"
+                            :disabled="!(actuado.adjuntos || []).length"
+                            :title="(actuado.adjuntos || []).length
+                                ? 'Descarga el PDF adjunto de este actuado'
+                                : 'Este actuado no tiene documento adjunto'"
+                            class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-white text-xs font-medium text-blue-700 hover:bg-blue-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white">
+                            <i class="fa-solid fa-download"></i> Descargar
+                        </button>
                         <button type="button" x-show="actuado.tipo_actuado?.codigo === 'ACT_OBSERVACION'"
                             @click="imprimirFormatoObservacion(actuado)"
                             title="Imprime el formato de observación entregado al interesado"

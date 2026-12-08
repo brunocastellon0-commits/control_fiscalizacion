@@ -31,7 +31,18 @@
                         </svg>
                         Imprimir
                     </button>
-                    <a x-show="expediente?.boleta_apertura" :href="expediente.boleta_apertura?.url"
+                    <button type="button" x-show="expediente?.boleta_apertura"
+                        @click="verDocumento(expediente.boleta_apertura)"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
+                        title="Ver carátula de apertura">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                        Ver
+                    </button>
+                    <a x-show="expediente?.boleta_apertura" :href="expediente.boleta_apertura?.url_descarga || expediente.boleta_apertura?.url"
+                        target="_blank" rel="noopener"
                         class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
                         title="Descargar carátula de apertura">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -56,7 +67,18 @@
                         </svg>
                         Imprimir
                     </button>
-                    <a x-show="expediente?.ficha_sorteo" :href="expediente.ficha_sorteo?.url"
+                    <button type="button" x-show="expediente?.ficha_sorteo"
+                        @click="verDocumento(expediente.ficha_sorteo)"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
+                        title="Ver ficha de sorteo">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                        Ver
+                    </button>
+                    <a x-show="expediente?.ficha_sorteo" :href="expediente.ficha_sorteo?.url_descarga || expediente.ficha_sorteo?.url"
+                        target="_blank" rel="noopener"
                         class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
                         title="Descargar ficha de sorteo">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -306,6 +328,14 @@
                                                 class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-medium hover:bg-blue-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-blue-50">
                                                 <i class="fa-solid fa-eye"></i> Ver actuado
                                             </button>
+                                            <button type="button" @click="descargarAdjuntoActuado(actuado)"
+                                                :disabled="!(actuado.adjuntos || []).length"
+                                                :title="(actuado.adjuntos || []).length
+                                                    ? 'Descarga el PDF adjunto de este actuado'
+                                                    : 'Este actuado no tiene documento adjunto'"
+                                                class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-white text-xs font-medium text-blue-700 hover:bg-blue-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white">
+                                                <i class="fa-solid fa-download"></i> Descargar
+                                            </button>
                                         </li>
                                     </template>
                                 </ul>
@@ -354,7 +384,15 @@
                     if (!adjunto?.id) {
                         return;
                     }
-                    window.open(`/api/adjuntos/${adjunto.id}/descargar?inline=1`, '_blank');
+                    window.open(`/api/adjuntos/${adjunto.id}/descargar?inline=1`, '_blank', 'noopener');
+                },
+
+                descargarAdjuntoActuado(actuado) {
+                    const adjunto = (actuado?.adjuntos || [])[0];
+                    if (!adjunto?.id) {
+                        return;
+                    }
+                    window.open(`/api/adjuntos/${adjunto.id}/descargar`, '_blank', 'noopener');
                 },
 
                 // Fichas de "Datos generales" (label, valor, icono SVG)
@@ -501,9 +539,18 @@
                 },
 
                 imprimirDocumento(documento, titulo) {
-                    if (documento?.url) {
-                        window.imprimirPdf({ url: documento.url, titulo });
+                    if (!documento?.url) {
+                        return;
                     }
+                    window.imprimirPdf({ url: documento.url, titulo });
+                },
+
+                verDocumento(documento) {
+                    const url = documento?.url || documento?.url_descarga;
+                    if (!url) {
+                        return;
+                    }
+                    window.open(url, '_blank', 'noopener');
                 },
 
                 async generarFicha() {

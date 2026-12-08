@@ -67,14 +67,26 @@
 
                         <template x-if="reporteActual.codigo === 'R08'">
                             <td class="px-4 py-3 text-right whitespace-nowrap">
-                                <a
-                                    :href="`/api/reportes/caratula/${fila.expediente_id}/pdf`"
-                                    class="inline-flex items-center gap-1.5 text-xs font-medium text-verde-profundo hover:text-verde-institucional"
-                                    title="Descargar la carátula oficial en PDF"
-                                >
-                                    <i class="fa-solid fa-file-pdf"></i>
-                                    Foja 0
-                                </a>
+                                <div class="inline-flex items-center gap-3">
+                                    <a
+                                        :href="`/api/reportes/caratula/${fila.expediente_id}/pdf?inline=1`"
+                                        target="_blank" rel="noopener"
+                                        class="inline-flex items-center gap-1.5 text-xs font-medium text-verde-profundo hover:text-verde-institucional"
+                                        title="Ver la carátula oficial en PDF"
+                                    >
+                                        <i class="fa-solid fa-eye"></i>
+                                        Ver
+                                    </a>
+                                    <a
+                                        :href="`/api/reportes/caratula/${fila.expediente_id}/pdf`"
+                                        target="_blank" rel="noopener"
+                                        class="inline-flex items-center gap-1.5 text-xs font-medium text-gris hover:text-grafito"
+                                        title="Descargar la carátula oficial en PDF"
+                                    >
+                                        <i class="fa-solid fa-download"></i>
+                                        Descargar
+                                    </a>
+                                </div>
                             </td>
                         </template>
 

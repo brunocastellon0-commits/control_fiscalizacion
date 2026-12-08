@@ -244,9 +244,14 @@
                                     class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white text-[#0F4C3A] text-sm font-semibold hover:bg-white/90 transition">
                                     <i class="fa-solid fa-print"></i> Imprimir carátula
                                 </button>
+                                <button type="button" x-show="expedienteMenu()?.boleta_apertura"
+                                    @click="verDocumento(expedienteMenu()?.boleta_apertura); menuAbierto = null"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/10 text-sm font-medium text-white hover:bg-white/20 transition">
+                                    <i class="fa-solid fa-eye"></i> Ver carátula
+                                </button>
                                 <a x-show="expedienteMenu()?.boleta_apertura"
-                                    :href="expedienteMenu()?.boleta_apertura?.url"
-                                    @click="menuAbierto = null"
+                                    :href="expedienteMenu()?.boleta_apertura?.url_descarga || expedienteMenu()?.boleta_apertura?.url"
+                                    @click="menuAbierto = null" target="_blank" rel="noopener"
                                     class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/10 text-sm font-medium text-white hover:bg-white/20 transition">
                                     <i class="fa-solid fa-download"></i> Descargar carátula
                                 </a>
@@ -265,9 +270,14 @@
                                     class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white text-[#0F4C3A] text-sm font-semibold hover:bg-white/90 transition">
                                     <i class="fa-solid fa-print"></i> Imprimir ficha
                                 </button>
+                                <button type="button" x-show="expedienteMenu()?.ficha_sorteo"
+                                    @click="verDocumento(expedienteMenu()?.ficha_sorteo); menuAbierto = null"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/10 text-sm font-medium text-white hover:bg-white/20 transition">
+                                    <i class="fa-solid fa-eye"></i> Ver ficha
+                                </button>
                                 <a x-show="expedienteMenu()?.ficha_sorteo"
-                                    :href="expedienteMenu()?.ficha_sorteo?.url"
-                                    @click="menuAbierto = null"
+                                    :href="expedienteMenu()?.ficha_sorteo?.url_descarga || expedienteMenu()?.ficha_sorteo?.url"
+                                    @click="menuAbierto = null" target="_blank" rel="noopener"
                                     class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/10 text-sm font-medium text-white hover:bg-white/20 transition">
                                     <i class="fa-solid fa-download"></i> Descargar ficha
                                 </a>
@@ -488,6 +498,13 @@
                             url: documento.url,
                             titulo,
                         });
+                    }
+                },
+
+                verDocumento(documento) {
+                    const url = documento?.url || documento?.url_descarga;
+                    if (url) {
+                        window.open(url, '_blank', 'noopener');
                     }
                 },
 

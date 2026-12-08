@@ -192,7 +192,7 @@
                                                     <i class="fa-solid fa-eye"></i> Ver
                                                 </button>
                                                 <a :href="urlDescarga(doc, false)"
-                                                    download
+                                                    target="_blank" rel="noopener"
                                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-verde-institucional bg-verde-institucional/10 text-xs font-semibold text-verde-profundo hover:bg-verde-institucional/20">
                                                     <i class="fa-solid fa-download"></i> Descargar
                                                 </a>
@@ -251,7 +251,7 @@
                                                                 <i class="fa-solid fa-file-pdf text-[#C62828]"></i>
                                                                 <span x-text="adj.nombre_original"></span>
                                                             </button>
-                                                            <a :href="urlDescarga(adj, false)" download
+                                                            <a :href="urlDescarga(adj, false)" target="_blank" rel="noopener"
                                                                 class="text-xs text-gris hover:text-grafito"
                                                                 title="Descargar">
                                                                 <i class="fa-solid fa-download"></i>
@@ -332,7 +332,7 @@
                                                             class="inline-flex items-center gap-1 text-xs font-semibold text-verde-profundo hover:underline">
                                                             <i class="fa-solid fa-eye"></i> Ver
                                                         </button>
-                                                        <a :href="urlDescarga(adjunto, false)" download
+                                                        <a :href="urlDescarga(adjunto, false)" target="_blank" rel="noopener"
                                                             class="inline-flex items-center gap-1 text-xs font-semibold text-gris hover:text-grafito">
                                                             <i class="fa-solid fa-download"></i> Descargar
                                                         </a>

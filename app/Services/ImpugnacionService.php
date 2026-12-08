@@ -63,7 +63,44 @@ class ImpugnacionService
         string $descripcion,
         UploadedFile $archivo,
     ): Impugnacion {
+        return $this->remitirCore($expediente, $emisor, $descripcion, $archivo);
+    }
+
+    /**
+     * Remisión automática tras el rechazo: el mismo PDF del rechazo se
+     * reutiliza como adjunto del actuado de remisión (cadena de custodia) en
+     * lugar de exigir un segundo PDF al operador. Se ejecuta dentro de la
+     * transacción del rechazo; el estado ya es RECHAZADO.
+     */
+    public function remitirAutomaticamente(
+        Expediente $expediente,
+        Usuario $emisor,
+        ?string $descripcion,
+        ?UploadedFile $archivo,
+    ): Impugnacion {
+        $descripcion = trim((string) $descripcion);
+
+        return $this->remitirCore(
+            $expediente,
+            $emisor,
+            $descripcion !== ''
+                ? $descripcion
+                : 'Remisión automática de la impugnación a la Encargada tras el rechazo.',
+            $archivo,
+        );
+    }
+
+    protected function remitirCore(
+        Expediente $expediente,
+        Usuario $emisor,
+        string $descripcion,
+        ?UploadedFile $archivo,
+    ): Impugnacion {
         return DB::transaction(function () use ($expediente, $emisor, $descripcion, $archivo) {
+            // El caller puede traer una instancia desactualizada (p. ej. el
+            // rechazo se emitió en la misma transacción con otra instancia).
+            $expediente->refresh();
+
             $this->validarEstado($expediente, static::ESTADO_RECHAZADO);
 
             $encargada = $this->resolverEncargada($expediente);

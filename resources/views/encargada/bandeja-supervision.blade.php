@@ -143,16 +143,22 @@
                                         <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
                                             <span x-show="n.fecha_hora"><i class="fa-regular fa-calendar mr-1.5"></i><span x-text="formatearFecha(n.fecha_hora)"></span></span>
                                         </div>
-                                        <template x-if="n.adjuntos && n.adjuntos.length > 0">
-                                            <div class="mt-2 flex flex-wrap gap-2">
-                                                <template x-for="adjunto in n.adjuntos" :key="adjunto.id">
-                                                    <a :href="adjunto.url" target="_blank" @click.stop
-                                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-gray-200 bg-gray-50 text-xs text-slate-700 hover:bg-gray-100">
-                                                        <i class="fa-solid fa-file-pdf text-red-500"></i><span x-text="adjunto.nombre || 'Ver PDF'"></span>
-                                                    </a>
-                                                </template>
-                                            </div>
-                                        </template>
+                                            <template x-if="n.adjuntos && n.adjuntos.length > 0">
+                                                <div class="mt-2 flex flex-wrap gap-2">
+                                                    <template x-for="adjunto in n.adjuntos" :key="adjunto.id">
+                                                        <div class="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-gray-50 overflow-hidden">
+                                                            <a :href="adjunto.url" target="_blank" rel="noopener" @click.stop
+                                                                class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs text-slate-700 hover:bg-gray-100">
+                                                                <i class="fa-solid fa-file-pdf text-red-500"></i><span x-text="adjunto.nombre || 'Ver PDF'"></span>
+                                                            </a>
+                                                            <a :href="adjunto.url_descarga || adjunto.url" target="_blank" rel="noopener" @click.stop
+                                                                class="inline-flex items-center px-2 py-1 text-xs text-slate-500 border-l border-gray-200 hover:bg-gray-100" title="Descargar">
+                                                                <i class="fa-solid fa-download"></i>
+                                                            </a>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
                                     </div>
                                     <div class="shrink-0 flex items-center gap-2 lg:pt-0.5">
                                         <a :href="`/expedientes/${item.expediente_id}`"

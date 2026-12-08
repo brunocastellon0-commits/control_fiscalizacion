@@ -113,7 +113,14 @@
                                         title="Imprimir boleta de apertura">
                                         <i class="fa-solid fa-print"></i> Boleta
                                     </button>
-                                    <a x-show="exp.boleta_apertura" :href="exp.boleta_apertura.url"
+                                    <button type="button" x-show="exp.boleta_apertura"
+                                        @click="verDocumento(exp.boleta_apertura)"
+                                        class="inline-flex items-center gap-1 text-xs font-semibold text-verde-profundo hover:underline ml-2"
+                                        title="Ver boleta de apertura">
+                                        <i class="fa-solid fa-eye"></i> Ver
+                                    </button>
+                                    <a x-show="exp.boleta_apertura" :href="exp.boleta_apertura?.url_descarga || exp.boleta_apertura?.url"
+                                        target="_blank" rel="noopener"
                                         class="inline-flex items-center gap-1 text-xs font-semibold text-verde-profundo hover:underline ml-2"
                                         title="Descargar boleta de apertura">
                                         <i class="fa-solid fa-file-arrow-down"></i> Descargar
@@ -246,6 +253,13 @@
                             url: documento.url,
                             titulo,
                         });
+                    }
+                },
+
+                verDocumento(documento) {
+                    const url = documento?.url || documento?.url_descarga;
+                    if (url) {
+                        window.open(url, '_blank', 'noopener');
                     }
                 },
 

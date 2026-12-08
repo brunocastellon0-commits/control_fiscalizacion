@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Actuado;
+use App\Models\CatalogoRequisito;
 use App\Models\EvaluacionAdmisibilidad;
 use App\Models\Expediente;
 use App\Models\Plazo;
@@ -23,6 +24,8 @@ class FormatoRechazoService
 {
     public const CODIGO_ACT_RECHAZO = 'ACT_RECHAZO';
 
+    public const CODIGO_ACT_SUBSANACION_RECHAZADA = 'ACT_SUBSANACION_RECHAZADA';
+
     public function __construct(
         protected DocumentoPdfService $documentoPdf,
     ) {}
@@ -32,6 +35,13 @@ class FormatoRechazoService
         return Pdf::loadView('expedientes.formato-rechazo-pdf', $this->datos($expediente, $actuado))
             ->setPaper('a4', 'portrait')
             ->download($this->nombreFormato($expediente));
+    }
+
+    public function mostrar(Expediente $expediente, Actuado $actuado): Response
+    {
+        return Pdf::loadView('expedientes.formato-rechazo-pdf', $this->datos($expediente, $actuado))
+            ->setPaper('a4', 'portrait')
+            ->stream($this->nombreFormato($expediente));
     }
 
     public function vistaImpresion(Expediente $expediente, Actuado $actuado): View
@@ -52,11 +62,23 @@ class FormatoRechazoService
         ]);
         $actuado->loadMissing(['tipoActuado', 'usuario.rol', 'adjuntos']);
 
-        $faltantes = EvaluacionAdmisibilidad::where('actuado_id', $actuado->id)
-            ->where('cumple', false)
-            ->with('requisito')
-            ->orderBy('id')
-            ->get();
+        $esSubsanacion = $actuado->tipoActuado?->codigo === self::CODIGO_ACT_SUBSANACION_RECHAZADA;
+
+        $faltantes = $esSubsanacion
+            ? collect()
+            : EvaluacionAdmisibilidad::where('actuado_id', $actuado->id)
+                ->where('cumple', false)
+                ->with('requisito')
+                ->orderBy('id')
+                ->get();
+
+        $motivo = $esSubsanacion ? ($actuado->contenido['motivo'] ?? null) : null;
+
+        $requisitosSubsanacion = $esSubsanacion
+            ? CatalogoRequisito::whereIn('id', (array) ($actuado->contenido['requisitos'] ?? []))
+                ->orderBy('orden')
+                ->get()
+            : collect();
 
         $plazo = Plazo::where('expediente_id', $expediente->id)
             ->where('actuado_disparador_id', $actuado->id)
@@ -68,6 +90,9 @@ class FormatoRechazoService
             'expediente' => $expediente,
             'actuado' => $actuado,
             'documentoAdjunto' => $actuado->adjuntos->first(),
+            'esSubsanacion' => $esSubsanacion,
+            'motivo' => $motivo,
+            'requisitosSubsanacion' => $requisitosSubsanacion,
             'faltantes' => $faltantes,
             'plazo' => $plazo,
             'sello' => $this->documentoPdf->sello($expediente, [
