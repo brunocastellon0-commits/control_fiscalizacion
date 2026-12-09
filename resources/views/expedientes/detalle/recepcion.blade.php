@@ -1,28 +1,32 @@
-<div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden" x-show="seccionActiva === 'resumen'" x-cloak>
+﻿<div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden" x-show="seccionActiva === 'resumen'" x-cloak>
     <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro">
         <h3 class="text-sm font-bold text-grafito uppercase"><i class="fa-solid fa-circle-info text-verde-institucional mr-2"></i> Información general</h3>
     </div>
     <dl class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
         <div>
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-gris">Área</dt>
+            <dd class="text-grafito" x-text="expediente.naturaleza || '—'"></dd>
+        </div>
+        <div>
             <dt class="text-[10px] font-bold uppercase tracking-wider text-gris">Reglamento</dt>
             <dd class="text-grafito" x-text="expediente.reglamento?.codigo || '—'"></dd>
         </div>
         <div>
-            <dt class="text-[10px] font-bold uppercase tracking-wider text-gris">Área</dt>
-            <dd class="text-grafito" x-text="expediente.naturaleza || '—'"></dd>
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-gris">Origen</dt>
+            <dd class="text-grafito" x-text="expediente.via === 'INGRESO_DISTRITAL' ? 'Ingreso desde distrital' : (expediente.via === 'INGRESO_VERBAL' ? 'Ingreso verbal' : (expediente.via || '—'))"></dd>
         </div>
+        <div>
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-gris">Fecha de ingreso</dt>
+            <dd class="text-grafito" x-text="formatDate(expediente.fecha_ingreso)"></dd>
+        </div>
+        <template x-if="expediente.numero_hoja_ruta">
+            <div>
+                <dt class="text-[10px] font-bold uppercase tracking-wider text-gris">N.° de hoja de ruta</dt>
+                <dd class="text-grafito" x-text="expediente.numero_hoja_ruta"></dd>
+            </div>
+        </template>
     </dl>
     <div class="px-4 pb-4 space-y-2">
-        <p class="rounded-lg bg-verde-institucional/10 border border-verde-institucional/30 px-3 py-2 text-xs text-verde-profundo">
-            <i class="fa-solid fa-circle-check mr-1"></i>
-            <span x-show="pasoActivo === 'recepcion'" class="font-semibold uppercase tracking-wider">Solo lectura. </span>
-            El expediente llegó a su bandeja mediante el sorteo de la Encargada. Este paso es informativo y no requiere ninguna acción adicional.
-        </p>
-        <p x-show="expediente?.recepcionado === false && pasoActivo === 'recepcion'"
-            class="rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-xs text-amber-800">
-            <i class="fa-solid fa-circle-info mr-1"></i>
-            Al abrirlo se marcará como recepcionado.
-        </p>
         <p x-show="expediente?.recepcionado === true"
             class="rounded-lg bg-verde-institucional/10 border border-verde-institucional/30 px-3 py-2 text-xs text-verde-profundo">
             <i class="fa-solid fa-stamp mr-1"></i>
@@ -73,10 +77,3 @@
     </template>
 </div>
 
-<div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden"
-    x-show="seccionActiva === 'resumen' || seccionActiva === 'hechos'" x-cloak>
-    <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro">
-        <h3 class="text-sm font-bold text-grafito uppercase"><i class="fa-solid fa-file-lines text-verde-institucional mr-2"></i> Hechos del caso</h3>
-    </div>
-    <div class="p-4 text-sm text-gris leading-relaxed whitespace-pre-line" x-text="expediente.resumen_hechos || 'Sin resumen registrado.'"></div>
-</div>

@@ -364,7 +364,7 @@
                                 break;
 
                             case 'ENCARGADA':
-                                destino = '/bandeja/sorteo';
+                                destino = '/encargada/dashboard';
                                 break;
 
                             case 'TECNICO':

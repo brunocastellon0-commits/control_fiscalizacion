@@ -54,6 +54,7 @@ class HistorialEncargadaController extends Controller
             [
                 'creador',
                 'plazos',
+                'partesVigentes',
                 'actuados.tipoActuado',
                 'actuados.estadoAnterior',
                 'actuados.estadoNuevo',

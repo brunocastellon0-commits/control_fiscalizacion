@@ -48,12 +48,12 @@
 
         <template x-if="usuario?.rol === 'ENCARGADA'">
             <div class="space-y-1 mt-1">
-                <a href="/bandeja/sorteo" title="Sorteo de expedientes"
-                    :class="activo('/bandeja/sorteo') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
+                <a href="/encargada/dashboard" title="Panel de encargada"
+                    :class="activo('/encargada/dashboard') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
                     class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
-                    <i class="fa-solid fa-shuffle w-5 text-center text-[15px]"
-                        :class="activo('/bandeja/sorteo') ? 'text-verde-profundo' : 'text-white/70'"></i>
-                    <span class="sidebar-label">Sorteo de expedientes</span>
+                    <i class="fa-solid fa-chart-line w-5 text-center text-[15px]"
+                        :class="activo('/encargada/dashboard') ? 'text-verde-profundo' : 'text-white/70'"></i>
+                    <span class="sidebar-label">Panel de encargada</span>
                 </a>
 
                 <a href="/encargada/bandeja-supervision" title="Bandeja de supervisión"
@@ -64,20 +64,20 @@
                     <span class="sidebar-label">Bandeja de supervisión</span>
                 </a>
 
+                <a href="/bandeja/sorteo" title="Sorteo de expedientes"
+                    :class="activo('/bandeja/sorteo') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
+                    class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
+                    <i class="fa-solid fa-shuffle w-5 text-center text-[15px]"
+                        :class="activo('/bandeja/sorteo') ? 'text-verde-profundo' : 'text-white/70'"></i>
+                    <span class="sidebar-label">Sorteo de expedientes</span>
+                </a>
+
                 <a href="/encargada/historial" title="Historial de expedientes"
                     :class="activo('/encargada/historial') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
                     class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
                     <i class="fa-solid fa-clock-rotate-left w-5 text-center text-[15px]"
                         :class="activo('/encargada/historial') ? 'text-verde-profundo' : 'text-white/70'"></i>
                     <span class="sidebar-label">Historial de expedientes</span>
-                </a>
-
-                <a href="/encargada/dashboard" title="Panel de encargada"
-                    :class="activo('/encargada/dashboard') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
-                    class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
-                    <i class="fa-solid fa-chart-line w-5 text-center text-[15px]"
-                        :class="activo('/encargada/dashboard') ? 'text-verde-profundo' : 'text-white/70'"></i>
-                    <span class="sidebar-label">Panel de encargada</span>
                 </a>
             </div>
         </template>

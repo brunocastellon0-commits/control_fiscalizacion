@@ -70,6 +70,7 @@ class HistorialEncargadaResource extends JsonResource
             'ficha_sorteo' => $this->documentoFichaSorteo($expediente),
             'puede_sortear' => $expediente->estadoActual?->codigo === 'PENDIENTE_SORTEO',
             'sem_plazo' => $this->whenLoaded('plazos', fn () => $this->semPlazoMasUrgente($expediente)),
+            'partes_vigentes' => ParteResource::collection($this->whenLoaded('partesVigentes')),
             'actuados' => ActuadoResource::collection($this->whenLoaded('actuados')),
         ];
     }

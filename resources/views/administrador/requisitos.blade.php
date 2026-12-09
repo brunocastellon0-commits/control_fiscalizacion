@@ -207,7 +207,7 @@
     </div>
 
     <!-- MODAL CREAR / EDITAR -->
-    <template x-if="modalAbierto">
+    <div x-show="modalAbierto" x-cloak>
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
 
             <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6" @click.outside="cerrarModal()">
@@ -442,6 +442,7 @@ function gestionRequisitos() {
         abrirCrear() {
             this.editando = null;
             this.errores = {};
+            this.error = null;
             this.formulario = {
                 reglamento_id: this.filtros.reglamento_id || '',
                 descripcion: '',
@@ -455,6 +456,7 @@ function gestionRequisitos() {
         abrirEditar(requisito) {
             this.editando = requisito;
             this.errores = {};
+            this.error = null;
             this.formulario = {
                 reglamento_id: requisito.reglamento?.id || '',
                 descripcion: requisito.descripcion,

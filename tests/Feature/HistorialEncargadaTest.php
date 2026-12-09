@@ -163,6 +163,14 @@ test('el detalle del historial general expone actuados en solo lectura y no expo
         'es_version_actual' => true,
     ]);
 
+    Parte::create([
+        'expediente_id' => $expediente->id,
+        'tipo' => 'DENUNCIADO',
+        'nombre_completo' => 'Juan Pérez',
+        'cargo_institucion' => 'Entidad Pública',
+        'es_version_actual' => true,
+    ]);
+
     Plazo::create([
         'expediente_id' => $expediente->id,
         'tipo_plazo' => 'EJECUCION',
@@ -184,13 +192,16 @@ test('el detalle del historial general expone actuados en solo lectura y no expo
         ->assertJsonPath('data.sem_plazo.codigo_color', 'VERDE')
         ->assertJsonCount(1, 'data.actuados')
         ->assertJsonPath('data.actuados.0.id', $actuado->id)
-        ->assertJsonPath('data.actuados.0.descripcion', 'Asignación de prueba');
+        ->assertJsonPath('data.actuados.0.descripcion', 'Asignación de prueba')
+        ->assertJsonCount(2, 'data.partes_vigentes')
+        ->assertJsonFragment(['tipo' => 'DENUNCIANTE', 'nombre_completo' => 'María Pérez'])
+        ->assertJsonFragment(['tipo' => 'DENUNCIADO', 'nombre_completo' => 'Juan Pérez']);
 
     expect($respuesta->json('data'))
         ->toHaveKey('actuados')
         ->not->toHaveKey('adjuntos')
         ->not->toHaveKey('pasos')
-        ->not->toHaveKey('partes_vigentes')
+        ->toHaveKey('partes_vigentes')
         ->not->toHaveKey('partes')
         ->not->toHaveKey('plazos')
         ->not->toHaveKey('movimientos');
@@ -281,7 +292,8 @@ test('carga las paginas web del historial general solo para la encargada', funct
     actingAs($encargada)
         ->get("/encargada/historial/{$expediente->id}")
         ->assertOk()
-        ->assertSee('Carátula');
+        ->assertSee('Carátula')
+        ->assertSee('Partes procesales');
 });
 
 test('niega las paginas web del historial general al tecnico', function () {
