@@ -55,7 +55,7 @@ function actuadoEnmiendaSemilla(TestCase $test): array
     $tecnicoAjeno = Usuario::factory()->create(['rol_id' => $rolTecnico->id, 'activo' => true]);
 
     $expediente = Expediente::create([
-        'nurej_code' => 'EXP-EA-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EXP-EA-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $ac022->id,
         'estado_actual_id' => $estado->id,
@@ -182,7 +182,7 @@ it('responde 404 al enmiendar un actuado de otro expediente', function () {
 
     $ac022 = Reglamento::where('codigo', 'AC_022_2018')->firstOrFail();
     $otroExpediente = Expediente::create([
-        'nurej_code' => 'EXP-EA2-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EXP-EA2-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $ac022->id,
         'estado_actual_id' => $s['estado']->id,

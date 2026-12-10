@@ -10,6 +10,7 @@ use App\Http\Controllers\Encargada\EncargadaBandejaController;
 use App\Http\Controllers\Encargada\EncargadaHistorialController;
 use App\Http\Controllers\Financiero\FinancieroDashboardController;
 use App\Http\Controllers\ReporteController;
+use App\Http\Controllers\VerificacionDocumentoController;
 use App\Http\Controllers\WorkstationController;
 use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,13 @@ use Illuminate\Support\Facades\Route;
 Route::get('/login', function () {
     return view('auth.login');
 })->name('login');
+
+// Verificación pública de las constancias impresas: la URL viaja firmada
+// dentro del QR y solo expone datos de identificación del documento.
+Route::get('/verificar/documento/{nured}/{tipo}', VerificacionDocumentoController::class)
+    ->whereIn('tipo', ['boleta', 'ficha'])
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('documentos.verificar');
 
 // Workstation (SPA stateful): protegida por sesión del guard `web`.
 // Cada ruta valida la autorización por rol mediante Policy.

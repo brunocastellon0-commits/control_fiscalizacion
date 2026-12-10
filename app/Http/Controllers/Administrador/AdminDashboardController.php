@@ -129,7 +129,9 @@ class AdminDashboardController extends Controller
 
                 return [
                     'id' => $expediente->id,
-                    'nurej_code' => $expediente->nurej_code,
+                    'nured_code' => $expediente->nured_code,
+                    // Alias temporal para las vistas existentes; siempre contiene NURED.
+                    'nurej_code' => $expediente->nured_code,
                     'asignado_a' => $expediente->asignacionActiva?->usuario
                         ? trim($expediente->asignacionActiva->usuario->nombres.' '.$expediente->asignacionActiva->usuario->apellidos)
                         : 'Sin asignar',
@@ -150,7 +152,9 @@ class AdminDashboardController extends Controller
             ->get()
             ->map(fn ($expediente) => [
                 'id' => $expediente->id,
-                'nurej_code' => $expediente->nurej_code,
+                'nured_code' => $expediente->nured_code,
+                // Alias temporal para las vistas existentes; siempre contiene NURED.
+                'nurej_code' => $expediente->nured_code,
                 'estado' => $expediente->estadoActual?->nombre,
                 'fecha_ingreso' => $expediente->fecha_ingreso?->format('Y-m-d H:i'),
                 'creador' => $expediente->creador

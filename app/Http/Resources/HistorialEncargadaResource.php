@@ -26,7 +26,9 @@ class HistorialEncargadaResource extends JsonResource
 
         return [
             'id' => $expediente->id,
-            'nurej_code' => $expediente->nurej_code,
+            'nured_code' => $expediente->nured_code,
+            // Alias temporal para las vistas existentes; siempre contiene NURED.
+            'nurej_code' => $expediente->nured_code,
             'via' => $expediente->via,
             'numero_hoja_ruta' => $expediente->numero_hoja_ruta,
             'naturaleza' => $expediente->naturaleza,
@@ -68,6 +70,7 @@ class HistorialEncargadaResource extends JsonResource
             'ficha_sorteo' => $this->documentoFichaSorteo($expediente),
             'puede_sortear' => $expediente->estadoActual?->codigo === 'PENDIENTE_SORTEO',
             'sem_plazo' => $this->whenLoaded('plazos', fn () => $this->semPlazoMasUrgente($expediente)),
+            'partes_vigentes' => ParteResource::collection($this->whenLoaded('partesVigentes')),
             'actuados' => ActuadoResource::collection($this->whenLoaded('actuados')),
         ];
     }

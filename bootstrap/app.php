@@ -1,6 +1,6 @@
 <?php
 
-use App\Exceptions\CannotDeriveNurejException;
+use App\Exceptions\CannotDeriveNuredException;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -24,15 +24,15 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         /*
-         * AUD-0038 (RN-10): derivar un NUREJ Hijo desde un expediente ya
+         * AUD-0038 (RN-10): derivar un NURED Hijo desde un expediente ya
          * derivado es una regla de negocio, no un error de servidor. El mismo
          * contrato 422 del endpoint recibe el rechazo con su mensaje.
          */
-        $exceptions->render(function (CannotDeriveNurejException $exception) {
+        $exceptions->render(function (CannotDeriveNuredException $exception) {
             return response()->json([
                 'message' => $exception->getMessage(),
             ], 422);
         });
 
-        $exceptions->dontReport(CannotDeriveNurejException::class);
+        $exceptions->dontReport(CannotDeriveNuredException::class);
     })->create();

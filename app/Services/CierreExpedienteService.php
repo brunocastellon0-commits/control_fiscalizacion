@@ -25,7 +25,7 @@ class CierreExpedienteService
 
     /**
      * Destinos externos contemplados por la norma (RN-09/RN-12): solo estos
-     * cuatro valores pueden cerrar el NUREJ vía reparto institucional.
+     * cuatro valores pueden cerrar el NURED vía reparto institucional.
      */
     public const DESTINOS_REPARTO = [
         'Juzgado Disciplinario',
@@ -139,7 +139,7 @@ class CierreExpedienteService
     }
 
     /**
-     * Cierra la bandeja activa del expediente: el NUREJ finalizado no debe
+     * Cierra la bandeja activa del expediente: el NURED finalizado no debe
      * aparecer en tableros operativos (asignacionActiva() queda vacía).
      */
     protected function cerrarBandejaActiva(Expediente $expediente): void

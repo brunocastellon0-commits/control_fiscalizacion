@@ -26,7 +26,7 @@ function ventanillaAperturaExpediente(
     string $resumen = 'Hechos denunciados ante la autoridad municipal.',
 ): Expediente {
     return Expediente::create([
-        'nurej_code' => '2026-VEN-'.str_pad((string) $secuencia, 5, '0', STR_PAD_LEFT),
+        'nured_code' => '2026-VEN-'.str_pad((string) $secuencia, 5, '0', STR_PAD_LEFT),
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $reglamento->id,
@@ -61,10 +61,10 @@ test('la ventanilla consulta solo sus aperturas, paginadas de quince en quince',
         ->assertJsonPath('meta.total', 17)
         ->assertJsonPath('meta.current_page', 1)
         ->assertJsonPath('meta.last_page', 2)
-        ->assertJsonPath('data.0.nurej_code', '2026-VEN-00001');
+        ->assertJsonPath('data.0.nured_code', '2026-VEN-00001');
 
-    expect(collect($primeraPagina->json('data.data'))->pluck('nurej_code'))
-        ->not->toContain($ajeno->nurej_code);
+    expect(collect($primeraPagina->json('data.data'))->pluck('nured_code'))
+        ->not->toContain($ajeno->nured_code);
 
     $this->getJson('/api/ventanilla/aperturas?page=2')
         ->assertOk()
@@ -91,7 +91,7 @@ test('la ventanilla ve el detalle de lectura de una causa que aperturó', functi
     $respuesta = $this->getJson("/api/ventanilla/aperturas/{$expediente->id}")
         ->assertOk()
         ->assertJsonPath('data.id', $expediente->id)
-        ->assertJsonPath('data.nurej_code', $expediente->nurej_code)
+        ->assertJsonPath('data.nured_code', $expediente->nured_code)
         ->assertJsonPath('data.naturaleza', Expediente::NATURALEZA_JURISDICCIONAL)
         ->assertJsonPath('data.reglamento.id', $reglamento->id)
         ->assertJsonPath('data.estado_actual.codigo', 'PENDIENTE_SORTEO')

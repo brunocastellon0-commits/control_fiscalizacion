@@ -50,7 +50,7 @@ function paso9SemillaCompartimentos(): array
 function paso9CrearExpedienteConEstado(int $estadoId, int $creadorId): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => Reglamento::factory()->create()->id,
         'estado_actual_id' => $estadoId,
@@ -223,7 +223,7 @@ it('permite a la encargada ver cualquier expediente por jerarquia', function () 
 
     $this->getJson('/api/expedientes/'.$expediente->id)
         ->assertOk()
-        ->assertJsonPath('data.nurej_code', $expediente->nurej_code);
+        ->assertJsonPath('data.nured_code', $expediente->nured_code);
 });
 
 it('bloquea a un usuario inactivo pese a tener una asignacion activa', function () {

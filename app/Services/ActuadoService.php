@@ -310,7 +310,7 @@ class ActuadoService
      * D-6g (AUD-0033): valida que el estado actual del expediente coincida
      * con el estado origen definido en el catálogo para el actuado. Un origen
      * null significa que el actuado es aplicable desde cualquier estado
-     * (actuados no-op como la creación de NUREJ Hijo o el registro de
+     * (actuados no-op como la creación de NURED Hijo o el registro de
      * digitalización). Debe invocarse siempre con el expediente bajo
      * lockForUpdate para que la validación sea atómica frente a concurrencia.
      *
@@ -456,7 +456,7 @@ class ActuadoService
 
         // B3.2 (RN-05 / AUD-0024): el subtipo del reloj de ejecución se
         // deriva de la naturaleza del expediente. Un expediente sin
-        // naturaleza (histórico o NUREJ hijo pendiente de decisión
+        // naturaleza (histórico o NURED hijo pendiente de decisión
         // institucional) no puede abrir EJECUCION con días parametrizados:
         // se rechaza con 422 en lugar de asumir 10/15 días en silencio.
         // El camino con fecha límite explícita (MPA de auditorías, AC054/055)

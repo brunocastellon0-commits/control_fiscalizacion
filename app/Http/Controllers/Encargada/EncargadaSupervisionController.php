@@ -64,7 +64,7 @@ class EncargadaSupervisionController extends Controller
             ->whereHas('actuados', $aplicarFiltroActuados);
 
         if ($busqueda !== '') {
-            $query->where('nurej_code', 'like', '%'.$busqueda.'%');
+            $query->where('nured_code', 'like', '%'.$busqueda.'%');
         }
 
         $expedientes = $query

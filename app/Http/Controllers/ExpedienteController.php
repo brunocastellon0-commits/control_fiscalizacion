@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\DerivarNurejHijoRequest;
+use App\Http\Requests\DerivarNuredHijoRequest;
 use App\Http\Requests\SortearExpedienteRequest;
 use App\Http\Requests\SortearTodosRequest;
 use App\Http\Requests\StoreExpedienteRequest;
@@ -11,7 +11,7 @@ use App\Http\Resources\ExpedienteResource;
 use App\Models\CatalogoEstado;
 use App\Models\Expediente;
 use App\Services\ExpedienteService;
-use App\Services\NurejHijoService;
+use App\Services\NuredHijoService;
 use App\Services\RecepcionBandejaService;
 use App\Services\TransferenciaUnidadService;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +23,7 @@ class ExpedienteController extends Controller
 {
     public function __construct(
         protected ExpedienteService $expedienteService,
-        protected NurejHijoService $nurejHijoService,
+        protected NuredHijoService $nuredHijoService,
         protected RecepcionBandejaService $recepcionBandejaService,
     ) {}
 
@@ -202,15 +202,14 @@ class ExpedienteController extends Controller
      * en cero: sin actuados, plazos ni asignaciones del padre. El padre
      * conserva su estado actual.
      */
-    public function derivarNurejHijo(DerivarNurejHijoRequest $request, Expediente $expediente): JsonResponse
+    public function derivarNuredHijo(DerivarNuredHijoRequest $request, Expediente $expediente): JsonResponse
     {
-        $hijo = $this->nurejHijoService->crearHijo(
+        $hijo = $this->nuredHijoService->crearHijo(
             padre: $expediente,
             encargada: $request->user(),
             motivo: $request->input('motivo') ?? '',
             viaDestino: $request->input('via_destino'),
             ipOrigen: $request->ip(),
-            adjunto: $request->file('adjunto'),
         );
 
         return (new ExpedienteResource($hijo->load([

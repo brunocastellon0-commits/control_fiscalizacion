@@ -4,9 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class NurejSequence extends Model
+class NuredSequence extends Model
 {
-    protected $table = 'nurej_sequences';
+    protected $table = 'nured_sequences';
 
     protected $primaryKey = 'anio';
 

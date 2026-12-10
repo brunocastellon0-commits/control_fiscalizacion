@@ -47,7 +47,7 @@ class UnidadExternaController extends Controller
             })
             ->when($filtros['busqueda'] ?? null, function ($consulta, string $busqueda): void {
                 $consulta->where(function ($consultaFiltro) use ($busqueda): void {
-                    $consultaFiltro->where('nurej_code', 'like', '%'.$busqueda.'%')
+                    $consultaFiltro->where('nured_code', 'like', '%'.$busqueda.'%')
                         ->orWhere('resumen_hechos', 'like', '%'.$busqueda.'%');
                 });
             })

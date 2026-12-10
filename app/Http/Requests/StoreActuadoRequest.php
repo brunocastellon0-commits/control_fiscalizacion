@@ -79,7 +79,7 @@ class StoreActuadoRequest extends FormRequest
      * confundir una restricción de negocio con una de autorización):
      *
      * 1. Bloqueo de Salida (RN-09): la emisión de un Informe Final de
-     *    auditoría financiera (AC055) exige que el NUREJ haya registrado
+     *    auditoría financiera (AC055) exige que el NURED haya registrado
      *    previamente la recepción de descargos.
      * 2. Divergencia 2 (aprobada): los tipos de flujo especializado solo
      *    pueden emitirse por sus endpoints dedicados o services internos.

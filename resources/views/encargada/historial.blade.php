@@ -24,7 +24,7 @@
                     <div class="relative sm:w-64 lg:w-72">
                         <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
                         <input type="text" x-model="filtros.busqueda" aria-label="Buscar"
-                            placeholder="Buscar por NUREJ o resumen..."
+                            placeholder="Buscar por NURED o resumen..."
                             class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm text-slate-800 focus:border-slate-500 focus:ring-slate-500">
                     </div>
 
@@ -83,7 +83,7 @@
                             <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap">
                                 <span class="inline-flex items-center gap-1.5">
                                     <svg class="w-3.5 h-3.5 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/></svg>
-                                    NUREJ
+                                    NURED
                                 </span>
                             </th>
                             <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap">

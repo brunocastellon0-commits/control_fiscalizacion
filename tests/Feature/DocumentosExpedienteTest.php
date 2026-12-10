@@ -5,12 +5,15 @@ use App\Models\Asignacion;
 use App\Models\CatalogoActuado;
 use App\Models\CatalogoEstado;
 use App\Models\Expediente;
+use App\Models\Parte;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\DocumentoPdfService;
 use App\Services\FichaSorteoService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\Sanctum;
 use Mockery\MockInterface;
 
@@ -90,7 +93,7 @@ function documentosPdfPayload(int $reglamentoId): array
 function documentosPdfCrearExpediente(int $estadoId, int $creadorId): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'DOC-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'DOC-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => 'JURISDICCIONAL',
         'reglamento_id' => Reglamento::where('codigo', Reglamento::CODIGO_AC_022)->value('id')
@@ -125,28 +128,42 @@ it('genera la boleta de apertura y la expone en la respuesta de Ventanilla', fun
     expect($expediente->boleta_apertura_path)->not->toBeNull()
         ->and(Storage::disk('local')->exists($expediente->boleta_apertura_path))->toBeTrue();
 
-    $html = view('expedientes.boleta-apertura-pdf', [
-        'expediente' => $expediente->load(['reglamento', 'estadoActual', 'creador', 'partesVigentes']),
-        'sello' => 'SELLO-DE-PRUEBA',
-        'logo' => null,
-        'generadoPor' => 'Ventanilla de prueba',
-        'generadoEn' => now(),
-    ])->render();
+    $expediente->load(['reglamento', 'estadoActual', 'creador', 'partesVigentes']);
+
+    $html = view('expedientes.boleta-apertura-pdf', array_merge(
+        app(DocumentoPdfService::class)->datosDocumento(
+            $expediente,
+            DocumentoPdfService::TIPO_BOLETA_APERTURA,
+            $expediente->fecha_ingreso,
+        ),
+        [
+            'expediente' => $expediente,
+            'sello' => 'SELLO-DE-PRUEBA',
+            'generadoPor' => 'Ventanilla de prueba',
+            'generadoEn' => now(),
+        ],
+    ))->render();
 
     expect($html)
         ->toContain('NURED')
-        ->toContain($expediente->nurej_code)
+        ->toContain($expediente->nured_code)
         ->toContain('RECEPCIÓN DE CAUSA')
         ->toContain('María Fernanda Quispe')
         ->toContain('Fecha de recepción')
         ->toContain('Hora de recepción')
+        ->toContain('CONSEJO DE LA MAGISTRATURA')
+        ->toContain('Unidad de Control y Fiscalización')
+        ->toContain('Código QR de verificación')
+        ->toContain('Verificación de autenticidad')
+        ->toContain('data:image/')
+        ->toContain('/verificar/documento/')
+        ->toContain('signature=')
+        ->toContain('#0f4c3a')
         ->not->toContain('Fecha y hora de recepción')
         ->not->toContain('>Vía<')
         ->not->toContain('>Naturaleza<')
         ->not->toContain('>Reglamento<')
         ->not->toContain('>Estado<')
-        ->not->toContain('CONSEJO DE LA MAGISTRATURA')
-        ->not->toContain('Unidad de Control y Fiscalización')
         ->not->toContain('Constancia de Ventanilla')
         ->not->toContain('Emitida:')
         ->not->toContain('SELLO DE VERIFICACIÓN')
@@ -216,16 +233,24 @@ it('genera la ficha de sorteo individual y solo la encargada puede descargarla',
     $actuado = Actuado::where('expediente_id', $expediente->id)->firstOrFail();
     $expediente->load('asignacionActiva.usuario.rol');
 
-    $htmlFicha = view('expedientes.ficha-sorteo-pdf', [
-        'expediente' => $expediente,
-        'ganador' => $expediente->asignacionActiva->usuario,
-        'encargada' => $encargada,
-        'descripcion' => 'Sorteo individual para ficha',
-        'actuado' => $actuado->loadMissing('tipoActuado'),
-        'sello' => 'SELLO-DE-PRUEBA',
-        'logo' => null,
-        'generadoEn' => now(),
-    ])->render();
+    $actuado->loadMissing('tipoActuado');
+
+    $htmlFicha = view('expedientes.ficha-sorteo-pdf', array_merge(
+        app(DocumentoPdfService::class)->datosDocumento(
+            $expediente,
+            DocumentoPdfService::TIPO_FICHA_SORTEO,
+            $actuado->fecha_hora,
+        ),
+        [
+            'expediente' => $expediente,
+            'ganador' => $expediente->asignacionActiva->usuario,
+            'encargada' => $encargada,
+            'descripcion' => 'Sorteo individual para ficha',
+            'actuado' => $actuado,
+            'sello' => 'SELLO-DE-PRUEBA',
+            'generadoEn' => now(),
+        ],
+    ))->render();
 
     expect($htmlFicha)
         ->toContain('FICHA DE ASIGNACIÓN POR SORTEO')
@@ -233,11 +258,18 @@ it('genera la ficha de sorteo individual y solo la encargada puede descargarla',
         ->toContain('Hora del sorteo')
         ->toContain($actuado->fecha_hora->format('d/m/Y'))
         ->toContain($actuado->fecha_hora->format('H:i'))
+        ->toContain('CONSEJO DE LA MAGISTRATURA')
+        ->toContain('Unidad de Control y Fiscalización')
+        ->toContain('Código QR de verificación')
+        ->toContain('Verificación de autenticidad')
+        ->toContain('data:image/')
+        ->toContain('/verificar/documento/')
+        ->toContain('signature=')
+        ->toContain('#0f4c3a')
         ->not->toContain('Sin registro')
         ->not->toContain('Estado del expediente')
         ->not->toContain('SELLO DE VERIFICACIÓN')
         ->not->toContain('SELLO-DE-PRUEBA')
-        ->not->toContain('CONSEJO DE LA MAGISTRATURA')
         ->not->toContain('Documento emitido el')
         ->not->toContain('#1b5e20');
 
@@ -278,9 +310,13 @@ it('muestra la ficha de sorteo inline para imprimir cuando se solicita', functio
 
     expect($respuesta->getContent())
         ->toContain('FICHA DE ASIGNACIÓN POR SORTEO')
-        ->toContain($expediente->nurej_code)
+        ->toContain($expediente->nured_code)
         ->toContain($expediente->asignacionActiva->usuario->nombres)
-        ->toContain($actuado->fecha_hora->format('d/m/Y'));
+        ->toContain($actuado->fecha_hora->format('d/m/Y'))
+        ->toContain('CONSEJO DE LA MAGISTRATURA')
+        ->toContain('Verificación de autenticidad')
+        ->toContain('/verificar/documento/')
+        ->toContain('data:image/svg+xml;base64,');
 
     $this->get('/api/expedientes/'.$expediente->id.'/ficha-sorteo')
         ->assertOk()
@@ -312,9 +348,13 @@ it('muestra la boleta de apertura inline para imprimir cuando se solicita', func
 
     expect($respuesta->getContent())
         ->toContain('RECEPCIÓN DE CAUSA')
-        ->toContain($expediente->nurej_code)
+        ->toContain($expediente->nured_code)
         ->toContain('María Fernanda Quispe')
-        ->toContain('Hechos denunciados para la constancia de recepción.');
+        ->toContain('Hechos denunciados para la constancia de recepción.')
+        ->toContain('CONSEJO DE LA MAGISTRATURA')
+        ->toContain('Verificación de autenticidad')
+        ->toContain('/verificar/documento/')
+        ->toContain('data:image/svg+xml;base64,');
 
     $this->get('/api/expedientes/'.$expediente->id.'/boleta-apertura')
         ->assertOk()
@@ -412,4 +452,114 @@ it('revierte el sorteo completo si falla la generación de la ficha', function (
         ->and($expediente->ficha_sorteo_path)->toBeNull()
         ->and(Actuado::where('expediente_id', $expediente->id)->count())->toBe(0)
         ->and(Asignacion::where('expediente_id', $expediente->id)->count())->toBe(0);
+});
+
+it('verifica un documento firmado sin exponer datos personales', function (string $tipo) {
+    [
+        'encargada' => $encargada,
+        'ventanilla' => $ventanilla,
+        'pendiente' => $pendiente,
+        'evaluacion' => $evaluacion,
+    ] = documentosPdfSemilla();
+
+    $expediente = documentosPdfCrearExpediente($pendiente->id, $ventanilla->id);
+
+    Parte::create([
+        'expediente_id' => $expediente->id,
+        'tipo' => 'DENUNCIANTE',
+        'nombre_completo' => 'Nombre Personal Reservado',
+        'documento_identidad' => 'DOC-RESERVADO-9911',
+        'cargo_institucion' => 'Cargo Reservado',
+        'vigente_desde' => now(),
+        'es_version_actual' => true,
+    ]);
+
+    if ($tipo === DocumentoPdfService::TIPO_FICHA_SORTEO) {
+        $catalogo = CatalogoActuado::where('codigo', 'ACT_SORTEO_INICIAL')->firstOrFail();
+
+        $actuado = Actuado::create([
+            'expediente_id' => $expediente->id,
+            'catalogo_actuado_id' => $catalogo->id,
+            'usuario_id' => $encargada->id,
+            'fecha_hora' => now()->subDay()->startOfMinute(),
+            'estado_anterior_id' => $pendiente->id,
+            'estado_nuevo_id' => $evaluacion->id,
+            'contenido' => ['descripcion' => 'Detalle reservado del sorteo'],
+        ]);
+
+        $fechaEmision = $actuado->fecha_hora;
+        $etiquetaTipo = 'Ficha de asignación por sorteo';
+    } else {
+        $fechaEmision = $expediente->fecha_ingreso;
+        $etiquetaTipo = 'Recepción de causa';
+    }
+
+    $url = URL::signedRoute('documentos.verificar', [
+        'nured' => $expediente->nured_code,
+        'tipo' => $tipo,
+    ]);
+
+    $this->get($url)
+        ->assertOk()
+        ->assertSee('Documento verificado')
+        ->assertSee($expediente->nured_code)
+        ->assertSee($etiquetaTipo)
+        ->assertSee($fechaEmision->format('d/m/Y H:i'))
+        ->assertDontSee('Nombre Personal Reservado')
+        ->assertDontSee('DOC-RESERVADO-9911')
+        ->assertDontSee($expediente->resumen_hechos);
+
+    $this->get('/verificar/documento/'.$expediente->nured_code.'/'.$tipo)
+        ->assertForbidden();
+})->with([
+    'boleta de apertura' => [DocumentoPdfService::TIPO_BOLETA_APERTURA],
+    'ficha de sorteo' => [DocumentoPdfService::TIPO_FICHA_SORTEO],
+]);
+
+it('responde no disponible para un documento inexistente con firma válida', function () {
+    $url = URL::signedRoute('documentos.verificar', [
+        'nured' => 'NURED-INEXISTENTE-9999',
+        'tipo' => DocumentoPdfService::TIPO_BOLETA_APERTURA,
+    ]);
+
+    $this->get($url)
+        ->assertNotFound()
+        ->assertSee('Documento no disponible')
+        ->assertDontSee('Documento verificado');
+});
+
+it('regenera las boletas y fichas existentes con el diseño actual', function () {
+    Storage::fake('local');
+
+    [
+        'encargada' => $encargada,
+        'ventanilla' => $ventanilla,
+        'pendiente' => $pendiente,
+    ] = documentosPdfSemilla();
+
+    $expedienteBoleta = documentosPdfCrearExpediente($pendiente->id, $ventanilla->id);
+    $rutaBoleta = 'boletas-apertura/'.$expedienteBoleta->id.'/boleta.pdf';
+    Storage::disk('local')->put($rutaBoleta, '%PDF-1.4 boleta antigua');
+    $expedienteBoleta->forceFill(['boleta_apertura_path' => $rutaBoleta])->save();
+
+    $expedienteFicha = documentosPdfCrearExpediente($pendiente->id, $encargada->id);
+
+    Sanctum::actingAs($encargada, ['*']);
+
+    $this->postJson('/api/expedientes/'.$expedienteFicha->id.'/sortear', [
+        'descripcion' => 'Sorteo para regeneración',
+    ])->assertStatus(201);
+
+    $expedienteFicha->refresh();
+    $rutaFicha = $expedienteFicha->ficha_sorteo_path;
+
+    expect($rutaFicha)->not->toBeNull();
+    Storage::disk('local')->put($rutaFicha, '%PDF-1.4 ficha antigua');
+
+    $this->artisan('documentos:regenerar')->assertSuccessful();
+
+    expect(Storage::disk('local')->get($rutaBoleta))->toStartWith('%PDF')
+        ->and(Storage::disk('local')->get($rutaFicha))->toStartWith('%PDF')
+        ->and(Storage::disk('local')->size($rutaBoleta))->toBeGreaterThan(1000)
+        ->and(Storage::disk('local')->size($rutaFicha))->toBeGreaterThan(1000);
 });

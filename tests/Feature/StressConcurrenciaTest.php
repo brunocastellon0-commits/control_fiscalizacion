@@ -20,11 +20,11 @@ use Symfony\Component\Process\Process;
  *    No borra nada existente.
  *
  * Escenarios:
- *  T1 NUREJ (secuencia existente): N procesos -> correlativo +N, códigos únicos.
+ *  T1 NURED (secuencia existente): N procesos -> correlativo +N, códigos únicos.
  *  T2 Cadena de custodia: N procesos x M inserts -> cadena íntegra.
  *  T3 Sorteo concurrente del MISMO expediente -> <=1 ACT_SORTEO_INICIAL y <=1 asignación activa.
- *  T4 Apertura masiva: N procesos x M aperturas -> NUREJ únicos y cadena íntegra.
- *  T5 sortearTodas vs aperturas concurrentes -> sin deadlocks ni NUREJ duplicados.
+ *  T4 Apertura masiva: N procesos x M aperturas -> NURED únicos y cadena íntegra.
+ *  T5 sortearTodas vs aperturas concurrentes -> sin deadlocks ni NURED duplicados.
  */
 
 /** Ejecuta un subproceso `artisan tinker` y devuelve su salida. */
@@ -144,33 +144,33 @@ function stressCodigoApertura(): string
                 ],
                 ventanilla: $ventanilla,
             );
-            $out[] = $exp->nurej_code;
+            $out[] = $exp->nured_code;
         }
 
         echo implode(',', $out);
         PHP;
 }
 
-it('T1: N subprocesos generan NUREJ padre únicos sobre una secuencia existente (correlativo +N)', function () {
+it('T1: N subprocesos generan NURED padre únicos sobre una secuencia existente (correlativo +N)', function () {
     $nProcesos = 8;
     $suf = 't1'.rand(10000, 99999);
 
     stressTinker(<<<'PHP'
-        Illuminate\Support\Facades\DB::table('nurej_sequences')->insertOrIgnore([
+        Illuminate\Support\Facades\DB::table('nured_sequences')->insertOrIgnore([
             'anio' => 2026,
             'correlativo' => 100,
         ]);
-        Illuminate\Support\Facades\DB::table('nurej_sequences')
+        Illuminate\Support\Facades\DB::table('nured_sequences')
             ->where('anio', 2026)->update(['correlativo' => 100]);
         echo 'OK';
         PHP);
 
     $antes = (int) json_decode(stressTinker(<<<'PHP'
-        echo Illuminate\Support\Facades\DB::table('nurej_sequences')->where('anio', 2026)->value('correlativo');
+        echo Illuminate\Support\Facades\DB::table('nured_sequences')->where('anio', 2026)->value('correlativo');
         PHP), true);
 
     $codigo = <<<'PHP'
-        $code = app(App\Services\NurejGeneratorService::class)->generarPadre();
+        $code = app(App\Services\NuredGeneratorService::class)->generarPadre();
         echo $code;
         PHP;
 
@@ -189,12 +189,12 @@ it('T1: N subprocesos generan NUREJ padre únicos sobre una secuencia existente 
     }
 
     $despues = (int) json_decode(stressTinker(<<<'PHP'
-        echo Illuminate\Support\Facades\DB::table('nurej_sequences')->where('anio', 2026)->value('correlativo');
+        echo Illuminate\Support\Facades\DB::table('nured_sequences')->where('anio', 2026)->value('correlativo');
         PHP), true);
 
     expect($despues)->toBe($antes + $nProcesos, 'La secuencia debe avanzar exactamente +N');
     $validos = array_filter($codigos, fn ($c) => preg_match('/^\d{4}-\d{5}$/', $c));
-    expect(count($validos))->toBe($nProcesos, 'Todos los procesos deben generar su NUREJ')
+    expect(count($validos))->toBe($nProcesos, 'Todos los procesos deben generar su NURED')
         ->and(collect($validos)->unique()->count())->toBe($nProcesos);
 })
     ->skip(! (bool) getenv('RUN_STRESS_TESTS'), 'Stress habilitado con RUN_STRESS_TESTS=1');
@@ -219,7 +219,7 @@ it('T2: cadena de custodia íntegra con N subprocesos x M inserts concurrentes',
             "requiere_adjunto" => false,
         ]);
         $expediente = App\Models\Expediente::create([
-            "nurej_code" => "2026-STR-'.$suf.'",
+            "nured_code" => "2026-STR-'.$suf.'",
             "via" => "INGRESO_VERBAL",
             "reglamento_id" => $reglamento->id,
             "estado_actual_id" => $estado->id,
@@ -313,7 +313,7 @@ it('T3: sorteo concurrente del mismo expediente produce a lo sumo 1 ACT_SORTEO_I
         $base = json_decode(getenv('STR_BASE'), true);
 
         $expediente = App\Models\Expediente::create([
-            'nurej_code' => '2026-CONC-'.getenv('STR_SUF'),
+            'nured_code' => '2026-CONC-'.getenv('STR_SUF'),
             'via' => 'INGRESO_VERBAL',
             'reglamento_id' => $base['reglamento'],
             'estado_actual_id' => $base['est_pendiente'],
@@ -384,7 +384,7 @@ it('T3: sorteo concurrente del mismo expediente produce a lo sumo 1 ACT_SORTEO_I
 })
     ->skip(! (bool) getenv('RUN_STRESS_TESTS'), 'Stress habilitado con RUN_STRESS_TESTS=1');
 
-it('T4: apertura masiva concurrente (N procesos x M aperturas) con NUREJ únicos y cadena íntegra', function () {
+it('T4: apertura masiva concurrente (N procesos x M aperturas) con NURED únicos y cadena íntegra', function () {
     $nProcesos = 8;
     $aperturasPorProceso = 3;
     $suf = 't4'.rand(10000, 99999);
@@ -412,8 +412,8 @@ it('T4: apertura masiva concurrente (N procesos x M aperturas) con NUREJ únicos
     $totalEsperado = $nProcesos * $aperturasPorProceso;
 
     $codigosValidos = array_filter($muestras, fn ($c) => preg_match('/^\d{4}-\d{5}$/', $c));
-    expect(count($codigosValidos))->toBe($totalEsperado, 'Debieron crearse '.$totalEsperado.' NUREJ (muestras: '.json_encode($muestras).')')
-        ->and(collect($codigosValidos)->unique()->count())->toBe($totalEsperado, 'NUREJ duplicados bajo apertura concurrente');
+    expect(count($codigosValidos))->toBe($totalEsperado, 'Debieron crearse '.$totalEsperado.' NURED (muestras: '.json_encode($muestras).')')
+        ->and(collect($codigosValidos)->unique()->count())->toBe($totalEsperado, 'NURED duplicados bajo apertura concurrente');
 
     $integridad = json_decode(stressTinker(<<<'PHP'
         $codigos = array_values(array_filter(array_map('trim', explode(',', getenv('STR_CODES')))));
@@ -421,7 +421,7 @@ it('T4: apertura masiva concurrente (N procesos x M aperturas) con NUREJ únicos
 
         $resumen = [];
         foreach ($codigos as $code) {
-            $exp = Illuminate\Support\Facades\DB::table('expedientes')->where('nurej_code', $code)->first();
+            $exp = Illuminate\Support\Facades\DB::table('expedientes')->where('nured_code', $code)->first();
             if (! $exp) {
                 $resumen[] = ['code' => $code, 'existe' => false];
                 continue;
@@ -468,7 +468,7 @@ it('T4: apertura masiva concurrente (N procesos x M aperturas) con NUREJ únicos
 })
     ->skip(! (bool) getenv('RUN_STRESS_TESTS'), 'Stress habilitado con RUN_STRESS_TESTS=1');
 
-it('T5: sortearTodas vs aperturas concurrentes sin deadlocks ni NUREJ duplicados', function () {
+it('T5: sortearTodas vs aperturas concurrentes sin deadlocks ni NURED duplicados', function () {
     $suf = 't5'.rand(10000, 99999);
     $base = json_decode(stressTinker(stressSeedBase(), ['STR_SUF' => $suf]), true);
 
@@ -479,7 +479,7 @@ it('T5: sortearTodas vs aperturas concurrentes sin deadlocks ni NUREJ duplicados
 
         for ($i = 0; $i < 5; $i++) {
             $exp = App\Models\Expediente::create([
-                'nurej_code' => '2026-T5-'.rand(100000, 999999),
+                'nured_code' => '2026-T5-'.rand(100000, 999999),
                 'via' => 'INGRESO_VERBAL',
                 'reglamento_id' => $base['reglamento'],
                 'estado_actual_id' => $base['est_pendiente'],
@@ -558,7 +558,7 @@ it('T5: sortearTodas vs aperturas concurrentes sin deadlocks ni NUREJ duplicados
         $duplicados = 0;
         $existentes = 0;
         foreach ($codigos as $code) {
-            $count = Illuminate\Support\Facades\DB::table('expedientes')->where('nurej_code', $code)->count();
+            $count = Illuminate\Support\Facades\DB::table('expedientes')->where('nured_code', $code)->count();
             $existentes += $count;
             if ($count !== 1) {
                 $duplicados += $count === 0 ? -1 : ($count - 1);
@@ -572,7 +572,7 @@ it('T5: sortearTodas vs aperturas concurrentes sin deadlocks ni NUREJ duplicados
         ]);
         PHP, ['STR_CODES' => implode(',', $codigosValidos)]), true);
 
-    expect($verificacion['existentes'])->toBe($verificacion['codigos'], 'NUREJ duplicados/faltantes en la BD (verif: '.json_encode($verificacion).')')
+    expect($verificacion['existentes'])->toBe($verificacion['codigos'], 'NURED duplicados/faltantes en la BD (verif: '.json_encode($verificacion).')')
         ->and($verificacion['duplicados'])->toBe(0);
 })
     ->skip(! (bool) getenv('RUN_STRESS_TESTS'), 'Stress habilitado con RUN_STRESS_TESTS=1');

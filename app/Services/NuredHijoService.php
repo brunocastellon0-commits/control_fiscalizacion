@@ -8,11 +8,10 @@ use App\Models\Expediente;
 use App\Models\Parte;
 use App\Models\Reglamento;
 use App\Models\Usuario;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-class NurejHijoService
+class NuredHijoService
 {
     /**
      * MATRIZ_DERIVACIONES §2 (filas M1-M4): actuados habilitantes de los
@@ -55,19 +54,19 @@ class NurejHijoService
     ];
 
     public function __construct(
-        protected NurejGeneratorService $nurejGenerator,
+        protected NuredGeneratorService $nuredGenerator,
         protected ActuadoService $actuadoService,
     ) {}
 
     /**
-     * E9-S1 (RN-10): crea un NUREJ Hijo derivado de un expediente padre.
+     * E9-S1 (RN-10): crea un NURED Hijo derivado de un expediente padre.
      *
      * Transaccional e indivisible:
      * 1. Guard RN-10 (AUD-0038): bloquea sub-derivar antes de cualquier
      *    otra validación, conservando su 422 con mensaje propio.
      * 2. Valida la combinación contra la MATRIZ_DERIVACIONES (D-P1:
      *    informe técnico habilitante previo; D-P2: whitelist estricta).
-     * 3. Genera el NUREJ Hijo (formato YYYY-NNNNN-X).
+     * 3. Genera el NURED Hijo (formato YYYY-NNNNN-X).
      * 4. Crea el expediente hijo con el reglamento de destino elegido y el
      *    mismo origen de ingreso que el padre (`via`). No hereda línea de
      *    tiempo: copia solo metadatos informativos (resumen_hechos, partes),
@@ -85,18 +84,17 @@ class NurejHijoService
         string $motivo,
         string $viaDestino,
         ?string $ipOrigen = null,
-        ?UploadedFile $adjunto = null,
     ): Expediente {
-        return DB::transaction(function () use ($padre, $encargada, $motivo, $viaDestino, $ipOrigen, $adjunto) {
-            $nurejHijo = $this->nurejGenerator->generarHijo($padre->id);
+        return DB::transaction(function () use ($padre, $encargada, $motivo, $viaDestino, $ipOrigen) {
+            $nuredHijo = $this->nuredGenerator->generarHijo($padre->id);
 
             $reglamentoDestino = $this->verificarDerivable($padre, $viaDestino);
 
             $estadoPendienteSorteo = CatalogoEstado::where('codigo', 'PENDIENTE_SORTEO')->firstOrFail();
 
             $hijo = Expediente::create([
-                'nurej_code' => $nurejHijo,
-                'nurej_padre_id' => $padre->id,
+                'nured_code' => $nuredHijo,
+                'expediente_padre_id' => $padre->id,
                 'via' => $padre->via,
                 'numero_hoja_ruta' => $padre->numero_hoja_ruta,
                 'reglamento_id' => $reglamentoDestino->id,
@@ -117,12 +115,11 @@ class NurejHijoService
                 descripcion: $motivo,
                 metadatos: [
                     'expediente_hijo_id' => $hijo->id,
-                    'nurej_hijo_code' => $nurejHijo,
+                    'nured_hijo_code' => $nuredHijo,
                     'via_destino' => $viaDestino,
                     'reglamento_destino_id' => $reglamentoDestino->id,
                 ],
                 ipOrigen: $ipOrigen,
-                adjunto: $adjunto,
                 estadoNuevoIdExplicito: $padre->estado_actual_id,
             );
 

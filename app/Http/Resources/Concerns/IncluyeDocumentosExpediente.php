@@ -18,9 +18,8 @@ trait IncluyeDocumentosExpediente
         $base = url('/api/expedientes/'.$expediente->id.'/boleta-apertura');
 
         return [
-            'url' => $base.'?inline=1',
-            'url_descarga' => $base,
-            'nombre' => 'boleta-apertura-'.$expediente->nurej_code.'.pdf',
+            'url' => url('/api/expedientes/'.$expediente->id.'/boleta-apertura'),
+            'nombre' => 'boleta-apertura-'.$expediente->nured_code.'.pdf',
         ];
     }
 
@@ -36,9 +35,8 @@ trait IncluyeDocumentosExpediente
         $base = url('/api/expedientes/'.$expediente->id.'/ficha-sorteo');
 
         return [
-            'url' => $base.'?inline=1',
-            'url_descarga' => $base,
-            'nombre' => 'ficha-sorteo-'.$expediente->nurej_code.'.pdf',
+            'url' => url('/api/expedientes/'.$expediente->id.'/ficha-sorteo'),
+            'nombre' => 'ficha-sorteo-'.$expediente->nured_code.'.pdf',
         ];
     }
 }

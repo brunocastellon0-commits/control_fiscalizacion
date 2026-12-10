@@ -62,7 +62,7 @@ function enmiendaSemilla(TestCase $test): array
     $admin = Usuario::factory()->create(['rol_id' => $rolAdmin->id, 'activo' => true]);
 
     $expediente = Expediente::create([
-        'nurej_code' => 'EXP-ENM-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EXP-ENM-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $ac022->id,
         'estado_actual_id' => $estado->id,
@@ -231,7 +231,7 @@ it('rechaza campos estructurales fuera de la whitelist', function (string $campo
     ])->assertStatus(422)->assertJsonValidationErrors('campo_modificado');
 })->with([
     'via',
-    'nurej_code',
+    'nured_code',
     'reglamento_id',
     'fecha_ingreso',
     'estado_actual_id',

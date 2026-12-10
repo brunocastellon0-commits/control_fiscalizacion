@@ -243,27 +243,61 @@
                             <h2 class="text-xs font-bold text-verde-profundo uppercase tracking-wide">Datos generales</h2>
                         </div>
 
-                        <div
-                            class="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5 overflow-y-auto">
-                            <template x-for="c in campos()" :key="c.label">
-                                <div
-                                    class="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2.5 flex items-start gap-2.5">
-                                    <span
-                                        class="w-8 h-8 rounded-lg bg-[#123A2D]/10 text-verde-profundo flex items-center justify-center shrink-0">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                            aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                :d="c.icono" />
-                                        </svg>
-                                    </span>
-                                    <div class="min-w-0">
-                                        <p class="text-[10px] font-semibold uppercase tracking-wide text-gray-500"
-                                            x-text="c.label"></p>
-                                        <p class="text-[13px] font-semibold text-gray-800 break-words"
-                                            :class="c.mono ? 'font-mono' : ''" x-text="c.valor"></p>
+                        <div class="p-3 overflow-y-auto">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5">
+                                <template x-for="c in campos()" :key="c.label">
+                                    <div
+                                        class="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2.5 flex items-start gap-2.5">
+                                        <span
+                                            class="w-8 h-8 rounded-lg bg-[#123A2D]/10 text-verde-profundo flex items-center justify-center shrink-0">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                                aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    :d="c.icono" />
+                                            </svg>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <p class="text-[10px] font-semibold uppercase tracking-wide text-gray-500"
+                                                x-text="c.label"></p>
+                                            <p class="text-[13px] font-semibold text-gray-800 break-words"
+                                                :class="c.mono ? 'font-mono' : ''" x-text="c.valor"></p>
+                                        </div>
                                     </div>
+                                </template>
+                            </div>
+
+                            <div class="mt-3 rounded-lg border border-gray-200 overflow-hidden">
+                                <div
+                                    class="px-3 py-2 bg-emerald-50/70 border-b border-emerald-100 flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa-solid fa-users text-verde-profundo text-xs"></i>
+                                        <h3 class="text-[11px] font-bold text-verde-profundo uppercase tracking-wide">
+                                            Partes procesales</h3>
+                                    </div>
+                                    <span class="text-[10px] font-semibold text-gray-500"
+                                        x-text="partesVigentes().length + ' registrada(s)'"></span>
                                 </div>
-                            </template>
+                                <div class="p-2.5 space-y-1.5">
+                                    <template x-for="parte in partesVigentes()" :key="parte.id || parte.nombre_completo">
+                                        <div class="flex items-center gap-2 rounded-md border px-3 py-2"
+                                            :class="parte.tipo === 'DENUNCIANTE'
+                                                ? 'bg-[#F4FBF6] border-[#BFE3CB]'
+                                                : 'bg-[#FFF7F7] border-[#F2C9C9]'">
+                                            <span
+                                                class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide shrink-0"
+                                                :class="parte.tipo === 'DENUNCIANTE'
+                                                    ? 'bg-[#DCEBDD] text-verde-profundo'
+                                                    : 'bg-[#FDE8E8] text-[#991B1B]'"
+                                                x-text="parte.tipo === 'DENUNCIANTE' ? 'Denunciante' : 'Denunciado'"></span>
+                                            <span class="text-[13px] font-semibold break-words"
+                                                :class="parte.tipo === 'DENUNCIANTE' ? 'text-verde-profundo' : 'text-[#991B1B]'"
+                                                x-text="parte.nombre_completo || '—'"></span>
+                                        </div>
+                                    </template>
+                                    <p x-show="partesVigentes().length === 0"
+                                        class="text-sm text-gray-500 text-center py-2">Sin partes registradas.</p>
+                                </div>
+                            </div>
                         </div>
                     </section>
 
@@ -377,6 +411,17 @@
 
                 actuadosDescendentes() {
                     return [...(this.expediente?.actuados || [])].sort((a, b) => (b.id || 0) - (a.id || 0));
+                },
+
+                partesVigentes() {
+                    const orden = { DENUNCIANTE: 0, DENUNCIADO: 1 };
+
+                    return [...(this.expediente?.partes_vigentes || [])].sort((a, b) => {
+                        const ordenA = orden[a.tipo] ?? 2;
+                        const ordenB = orden[b.tipo] ?? 2;
+
+                        return ordenA - ordenB || (a.id || 0) - (b.id || 0);
+                    });
                 },
 
                 abrirAdjuntoActuado(actuado) {

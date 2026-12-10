@@ -51,7 +51,7 @@ function concurrenciaSeed(): array
             'requiere_adjunto' => false,
         ]);
         $expediente = App\Models\Expediente::create([
-            'nurej_code' => '2026-'.rand(1000000, 9999999),
+            'nured_code' => '2026-'.rand(1000000, 9999999),
             'via' => 'INGRESO_VERBAL',
             'reglamento_id' => $reglamento->id,
             'estado_actual_id' => $estado->id,

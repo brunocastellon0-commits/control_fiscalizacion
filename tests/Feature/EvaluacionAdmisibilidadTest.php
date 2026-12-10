@@ -98,7 +98,7 @@ function evaluacionCrearCatalogo(string $codigo, Rol $rol, CatalogoEstado $orige
 function evaluacionCrearExpediente(int $estadoId, int $creadorId, int $reglamentoId): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamentoId,
         'estado_actual_id' => $estadoId,

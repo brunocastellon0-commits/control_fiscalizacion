@@ -75,7 +75,7 @@ function b23SemillaStrict(): array
 function b23CrearExpedienteStrict(int $estadoId, int $creadorId): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => Reglamento::factory()->create()->id,
         'estado_actual_id' => $estadoId,
@@ -191,7 +191,7 @@ it('mantiene la consulta de solo lectura de una causa remitida para el operador 
 
     $this->getJson('/api/expedientes/'.$expediente->id)
         ->assertOk()
-        ->assertJsonPath('data.nurej_code', $expediente->nurej_code);
+        ->assertJsonPath('data.nured_code', $expediente->nured_code);
 });
 
 it('conserva el acceso de solo lectura de ADMIN a los catalogos y bloquea su emision sobre causas', function () {

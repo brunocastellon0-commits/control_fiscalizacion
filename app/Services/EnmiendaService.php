@@ -26,7 +26,7 @@ use Illuminate\Validation\ValidationException;
  *  - `parte.DENUNCIANTE.{nombre_completo,documento_identidad,cargo_institucion}`
  *  - `parte.DENUNCIADO.{nombre_completo,documento_identidad,cargo_institucion}`
  *
- * Excluidos por decisión: `via`, `nurej_code`, `reglamento_id`,
+ * Excluidos por decisión: `via`, `nured_code`, `reglamento_id`,
  * `fecha_ingreso` y estado procesal (afectan plazos, reglamento o
  * identificadores de la causa).
  */

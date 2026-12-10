@@ -37,10 +37,10 @@ function bandejaSupervisionSemilla(): array
     return compact('encargada', 'tecnico', 'reglamento', 'planificacion', 'ejecucion', 'cronograma');
 }
 
-function bandejaSupervisionCrearCronograma(array $semilla, string $nurej): array
+function bandejaSupervisionCrearCronograma(array $semilla, string $nured): array
 {
     $expediente = Expediente::create([
-        'nurej_code' => $nurej,
+        'nured_code' => $nured,
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $semilla['reglamento']->id,
@@ -173,10 +173,10 @@ function bandejaSupervisionCrearCatalogoInformativo(array $semilla, string $codi
     ]);
 }
 
-function bandejaSupervisionCrearActuadoInformativo(array $semilla, CatalogoActuado $catalogo, string $nurej, string $descripcion): array
+function bandejaSupervisionCrearActuadoInformativo(array $semilla, CatalogoActuado $catalogo, string $nured, string $descripcion): array
 {
     $expediente = Expediente::create([
-        'nurej_code' => $nurej,
+        'nured_code' => $nured,
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $semilla['reglamento']->id,
@@ -296,7 +296,7 @@ function bandejaSupervisionCrearImpugnacionPendiente(array $semilla, string $nur
     ]);
 
     $expediente = Expediente::create([
-        'nurej_code' => $nurej,
+        'nured_code' => $nurej,
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $semilla['reglamento']->id,

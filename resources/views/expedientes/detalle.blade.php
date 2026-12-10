@@ -1,4 +1,4 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('titulo', 'Detalle de Expediente')
 
@@ -22,37 +22,27 @@
         <template x-if="!loading && !error && expediente">
             <div class="space-y-6">
                 <div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
-                    <div class="border-b border-gris-claro p-5">
-                        <p class="text-[10px] font-bold uppercase tracking-widest text-verde-institucional mb-1">Carátula del expediente</p>
+                    <div class="bg-[#0F4C3A] p-5">
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-200/80 mb-1">Carátula del expediente</p>
                         <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
                             <div class="flex flex-wrap items-center gap-2">
-                                <h1 class="text-2xl font-mono font-bold text-grafito" x-text="expediente.nurej_code"></h1>
+                                <h1 class="text-2xl font-mono font-bold text-white" x-text="expediente.nurej_code"></h1>
                                 <span class="px-3 py-1 text-xs font-bold rounded border"
                                     :class="claseBadgeEstadoCaratula()"
                                     x-text="expediente.estado_actual?.nombre || expediente.estado_actual?.codigo || 'Sin estado'"></span>
                             </div>
-                            <p class="text-sm text-gris">
-                                Origen:
-                                <span class="font-medium text-grafito" x-text="expediente.via === 'INGRESO_DISTRITAL' ? 'Ingreso desde distrital' : (expediente.via === 'INGRESO_VERBAL' ? 'Ingreso verbal' : (expediente.via || '—'))"></span>
-                                <template x-if="expediente.numero_hoja_ruta">
-                                    <span> (Hoja de ruta: <span class="font-medium text-grafito" x-text="expediente.numero_hoja_ruta"></span>)</span>
-                                </template>
-                                <span class="mx-1">|</span>
-                                Ingreso: <span x-text="formatDate(expediente.fecha_ingreso)"></span>
-                                <span class="mx-1">|</span>
-                                Reglamento: <span class="font-semibold text-grafito" x-text="expediente.reglamento?.codigo || '—'"></span>
-                            </p>
+
                             <template x-if="expediente.asignacion_activa?.usuario">
-                                <p class="text-xs text-gris">
-                                    Responsable:
-                                    <span class="font-semibold text-grafito" x-text="(expediente.asignacion_activa.usuario.nombres || '') + ' ' + (expediente.asignacion_activa.usuario.apellidos || '')"></span>
-                                    <span class="ml-1 px-2 py-0.5 rounded bg-gris-claro text-gris" x-text="expediente.asignacion_activa.rol?.nombre || expediente.asignacion_activa.rol?.codigo || ''"></span>
+                                <p class="text-xs text-emerald-50/90">
+                                    <span class="text-emerald-100/70">Responsable:</span>
+                                    <span class="font-semibold text-white" x-text="(expediente.asignacion_activa.usuario.nombres || '') + ' ' + (expediente.asignacion_activa.usuario.apellidos || '')"></span>
+                                    <span class="ml-1 px-2 py-0.5 rounded bg-white/15 text-white/90" x-text="expediente.asignacion_activa.rol?.nombre || expediente.asignacion_activa.rol?.codigo || ''"></span>
                                 </p>
                             </template>
                         </div>
                     </div>
 
-                    <div class="border-b border-gris-claro px-4 py-3 sm:px-5">
+                    <div class="border-b border-gris-claro px-4 py-3 sm:px-5 bg-white">
                         @include('expedientes.detalle.pasos')
                     </div>
 
@@ -68,23 +58,6 @@
                     </div>
                 </div>
 
-                <div class="bg-white rounded-xl border border-gris-claro shadow-sm" x-show="pasoActivo === 'recepcion'" x-cloak>
-                    <div class="flex gap-1 px-4 overflow-x-auto border-b border-gris-claro" role="tablist" aria-label="Secciones del expediente">
-                        <template x-for="seccion in secciones" :key="seccion.codigo">
-                            <button type="button" role="tab"
-                                @click="seleccionarSeccion(seccion.codigo)"
-                                :aria-selected="seccionActiva === seccion.codigo ? 'true' : 'false'"
-                                :title="seccion.titulo"
-                                class="px-4 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors whitespace-nowrap"
-                                :class="seccionActiva === seccion.codigo
-                                    ? 'border-verde-institucional text-verde-profundo'
-                                    : 'border-transparent text-gris hover:text-grafito hover:border-gris-claro'">
-                                <i class="fa-solid mr-1.5" :class="seccion.icono"></i>
-                                <span x-text="seccion.etiqueta"></span>
-                            </button>
-                        </template>
-                    </div>
-                </div>
 
                 <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
                     <div class="xl:col-span-2 flex flex-col gap-6">
@@ -125,17 +98,17 @@
 
                         <div>@include('expedientes.detalle.historial-actuados')</div>
 
-                        <template x-if="esAc022()">
-                            <div>@include('expedientes.detalle.ampliacion')</div>
-                        </template>
-
-                        <template x-if="(trazabilidadAbierta || seccionActiva === 'historial') && esAdmin()">
+                        <template x-if="esAdmin()">
                             <div>@include('expedientes.detalle.trazabilidad')</div>
                         </template>
                     </div>
 
                     <aside class="space-y-6">
                         @include('expedientes.detalle.estado-expediente')
+
+                        <template x-if="esAc022()">
+                            <div>@include('expedientes.detalle.ampliacion')</div>
+                        </template>
                     </aside>
                 </div>
 
@@ -147,6 +120,39 @@
         @include('expedientes.detalle.remision-unidad')
         @include('expedientes.detalle.modal-hash')
 
+        <div x-show="mostrarModalRecepcion" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4" x-cloak>
+            <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-white/20" @click.away="mostrarModalRecepcion = false">
+                <div class="px-6 py-4 flex items-center justify-between bg-[#0F4C3A]">
+                    <div class="flex items-center gap-3">
+                        <span class="w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-inbox"></i>
+                        </span>
+                        <div>
+                            <h3 class="font-bold text-base text-white">Recepción del expediente</h3>
+                            <p class="text-[11px] text-emerald-100/80">Primer ingreso a la bandeja</p>
+                        </div>
+                    </div>
+                    <button type="button" @click="mostrarModalRecepcion = false" class="text-white/70 hover:text-white transition" aria-label="Cerrar">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+                <div class="p-6 space-y-4">
+                    <p class="text-sm text-grafito/80 leading-relaxed">
+                        El expediente llegó a su bandeja mediante el sorteo de la Encargada. Este paso es informativo y no requiere ninguna acción adicional.
+                    </p>
+                    <div class="flex items-start gap-3 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
+                        <span class="mt-0.5 text-amber-600 shrink-0"><i class="fa-solid fa-circle-check"></i></span>
+                        <p class="text-sm font-medium text-amber-800">Al abrirlo se marcó como recepcionado.</p>
+                    </div>
+                    <div class="flex justify-end pt-1">
+                        <button type="button" @click="mostrarModalRecepcion = false"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:opacity-90 transition shadow-sm">
+                            Está bien
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
         <div x-show="modalRechazarIncompetenciaOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-grafito/60 p-4" x-cloak>
             <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-gris-claro" @click.away="modalRechazarIncompetenciaOpen = false">
                 <div class="bg-gris-claro px-5 py-3.5 flex justify-between items-center border-b border-gris-claro">
@@ -195,7 +201,7 @@
                 pasoActivo: 'recepcion',
                 seccionActiva: 'resumen',
                 avisoPaso: null,
-                pasoInicializado: false,
+                mostrarModalRecepcion: false,
                 trazabilidadAbierta: false,
                 seguimientoPestana: 'plazos',
 
@@ -301,14 +307,6 @@
                     return this.expediente?.pasos || [];
                 },
 
-                get secciones() {
-                    return [
-                        { codigo: 'resumen', etiqueta: 'Resumen', icono: 'fa-th-large', titulo: 'Muestra la carátula, las partes y los hechos del expediente' },
-                        { codigo: 'partes', etiqueta: 'Partes Procesales', icono: 'fa-users', titulo: 'Muestra denunciante y denunciado en una sola sección' },
-                        { codigo: 'hechos', etiqueta: 'Hechos', icono: 'fa-file-lines', titulo: 'Muestra el resumen de los hechos denunciados' },
-                        { codigo: 'historial', etiqueta: 'Historial', icono: 'fa-clock', titulo: 'Muestra plazos y línea de tiempo de actuados' },
-                    ];
-                },
 
                 async init() {
                     await this.cargarExpediente();
@@ -751,18 +749,6 @@
                         : null;
                 },
 
-                seleccionarSeccion(seccion) {
-                    if (this.pasoActivo === 'recepcion') {
-                        this.seccionActiva = seccion;
-                    }
-                    this.avisoPaso = null;
-                    if (seccion === 'historial') {
-                        this.trazabilidadAbierta = true;
-                        this.seguimientoPestana = 'trazabilidad';
-                    } else {
-                        this.trazabilidadAbierta = false;
-                    }
-                },
 
                 pasoSiguiente() {
                     const actual = this.pasoPorCodigo(this.pasoActivo);
@@ -889,12 +875,7 @@
                                 this.pasoActivo = 'recepcion';
                                 this.seccionActiva = 'resumen';
                                 this.avisoPaso = null;
-                                this.pasoInicializado = true;
-                            } else if (!this.pasoInicializado) {
-                                this.pasoActivo = 'recepcion';
-                                this.seccionActiva = 'resumen';
-                                this.avisoPaso = null;
-                                this.pasoInicializado = true;
+                                this.mostrarModalRecepcion = true;
                             } else {
                                 this.sincronizarPasoActivo({ forzar: true });
                             }
@@ -1911,3 +1892,16 @@
         }
     </script>
 @endsection
+
+
+
+
+
+
+
+
+
+
+
+
+

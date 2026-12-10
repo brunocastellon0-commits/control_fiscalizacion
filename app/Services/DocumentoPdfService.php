@@ -3,8 +3,17 @@
 namespace App\Services;
 
 use App\Models\Expediente;
+use BaconQrCode\Common\ErrorCorrectionLevel;
+use BaconQrCode\Encoder\Encoder;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Barryvdh\DomPDF\Facade\Pdf;
+use DateTimeInterface;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -17,6 +26,16 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class DocumentoPdfService
 {
     public const DISCO = 'local';
+
+    public const TIPO_BOLETA_APERTURA = 'boleta';
+
+    public const TIPO_FICHA_SORTEO = 'ficha';
+
+    /** @var array<string, string> */
+    private const ETIQUETAS_DOCUMENTO = [
+        self::TIPO_BOLETA_APERTURA => 'Recepción de causa',
+        self::TIPO_FICHA_SORTEO => 'Ficha de asignación por sorteo',
+    ];
 
     /**
      * Devuelve el emblema institucional embebido para DomPDF.
@@ -41,6 +60,108 @@ class DocumentoPdfService
     }
 
     /**
+     * Logo institucional usado en la recepción y en la ficha de sorteo.
+     *
+     * DomPDF sin GD solo puede incrustar JPEG; por eso se mantiene una copia
+     * JPEG del logo y se usa en servidores sin la extensión GD.
+     */
+    public function logoLoginBase64(): ?string
+    {
+        $usaGd = extension_loaded('gd');
+
+        $ruta = public_path($usaGd ? 'images/logo-login.png' : 'images/logo-login.jpg');
+
+        if (! is_file($ruta)) {
+            return null;
+        }
+
+        $mime = $usaGd ? 'image/png' : 'image/jpeg';
+
+        return 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($ruta));
+    }
+
+    /**
+     * Genera el QR de verificación como SVG embebible (sin GD ni Imagick).
+     */
+    public function qrBase64(string $contenido, int $tamano = 240): string
+    {
+        $renderer = new ImageRenderer(
+            new RendererStyle($tamano, 2),
+            new SvgImageBackEnd,
+        );
+
+        $svg = (new Writer($renderer))->writeString(
+            $contenido,
+            Encoder::DEFAULT_BYTE_MODE_ENCODING,
+            ErrorCorrectionLevel::M(),
+        );
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
+    }
+
+    /**
+     * URL pública firmada que permite verificar la constancia impresa.
+     */
+    public function urlVerificacion(Expediente $expediente, string $tipo): string
+    {
+        $this->etiquetaTipoDocumento($tipo);
+
+        return URL::signedRoute('documentos.verificar', [
+            'nured' => $expediente->nured_code,
+            'tipo' => $tipo,
+        ]);
+    }
+
+    /**
+     * Ruta privada del PDF según el tipo de documento.
+     */
+    public function rutaDocumento(Expediente $expediente, string $tipo): string
+    {
+        return match ($tipo) {
+            self::TIPO_BOLETA_APERTURA => $this->rutaBoletaApertura($expediente),
+            self::TIPO_FICHA_SORTEO => $this->rutaFichaSorteo($expediente),
+            default => throw new InvalidArgumentException("Tipo de documento no soportado: {$tipo}"),
+        };
+    }
+
+    public function etiquetaTipoDocumento(string $tipo): string
+    {
+        return self::ETIQUETAS_DOCUMENTO[$tipo]
+            ?? throw new InvalidArgumentException("Tipo de documento no soportado: {$tipo}");
+    }
+
+    /**
+     * @return array{institucion: string, unidad: string, sistema: string}
+     */
+    public function datosInstitucionales(): array
+    {
+        return [
+            'institucion' => 'CONSEJO DE LA MAGISTRATURA',
+            'unidad' => 'Unidad de Control y Fiscalización',
+            'sistema' => 'Sistema de Control y Fiscalización',
+        ];
+    }
+
+    /**
+     * Datos compartidos por el PDF descargable y la vista de impresión.
+     *
+     * @return array<string, mixed>
+     */
+    public function datosDocumento(Expediente $expediente, string $tipo, DateTimeInterface $fechaDocumento): array
+    {
+        $urlVerificacion = $this->urlVerificacion($expediente, $tipo);
+
+        return array_merge($this->datosInstitucionales(), [
+            'logo' => $this->logoLoginBase64(),
+            'qr' => $this->qrBase64($urlVerificacion),
+            'urlVerificacion' => $urlVerificacion,
+            'tipoDocumento' => $tipo,
+            'etiquetaTipoDocumento' => $this->etiquetaTipoDocumento($tipo),
+            'fechaDocumento' => $fechaDocumento,
+        ]);
+    }
+
+    /**
      * Sello de verificación del documento. No reemplaza la cadena de custodia
      * de los actuados; solo permite contrastar la constancia impresa.
      *
@@ -52,7 +173,7 @@ class DocumentoPdfService
 
         $partes = array_merge([
             $expediente->id,
-            $expediente->nurej_code,
+            $expediente->nured_code,
             $expediente->fecha_ingreso?->toIso8601String() ?? '',
         ], $partesAdicionales, [
             $ultimoHash ?? '',
@@ -132,6 +253,6 @@ class DocumentoPdfService
 
     protected function codigoSeguro(Expediente $expediente): string
     {
-        return (string) preg_replace('/[^A-Za-z0-9_-]/', '-', $expediente->nurej_code);
+        return (string) preg_replace('/[^A-Za-z0-9_-]/', '-', $expediente->nured_code);
     }
 }

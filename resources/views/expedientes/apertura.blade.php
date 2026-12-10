@@ -5,21 +5,16 @@
 @endphp
 
 @section('titulo', 'Apertura de causa')
+@section('subtitulo', 'Complete la información del expediente, las partes procesales y el documento de respaldo.')
 
 @section('contenido')
     <div class="min-h-screen bg-[#F6F8F6] p-4 sm:p-4 lg:p-5" x-data="aperturaCausa()" x-init="init()">
         <div class="mx-auto max-w-[1480px]">
-            <header class="mb-4">
-                <h1 class="text-2xl font-bold tracking-tight text-grafito sm:text-[28px]">Apertura de causa</h1>
-                <p class="mt-1 text-sm text-gris">
-                    Complete la información del expediente, las partes procesales y el documento de respaldo.
-                </p>
-            </header>
-
-            <form @submit.prevent="submit" class="grid grid-cols-1 gap-4 xl:grid-cols-12" x-show="!enviando">
-                {{-- Datos generales --}}
-                <section class="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E3E8E4] bg-white shadow-sm xl:col-span-8">
-                    <div class="sidebar-gradient flex items-start border-b border-white/10 px-6 py-3">
+            <form @submit.prevent="submit" class="flex flex-col gap-4" x-show="!enviando">
+                <div class="flex flex-col gap-4 md:flex-row md:items-stretch">
+                    {{-- Datos generales --}}
+                    <section class="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E3E8E4] bg-white shadow-sm">
+                    <div class="sidebar-gradient flex items-start border-b border-white/10 px-6 py-2">
                         <div>
                             <h2 class="flex items-center gap-2 text-base font-bold text-white">
                                 <i class="fa-solid fa-folder-open text-white/85"></i> Datos generales
@@ -27,7 +22,7 @@
                         </div>
                     </div>
 
-                    <div class="flex-1 space-y-3 px-6 py-3">
+                    <div class="flex-1 space-y-2 px-6 py-2">
                         <div>
                             <p class="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-verde-profundo">
                                 Clasificación
@@ -39,7 +34,7 @@
                                     </label>
                                     <select id="via" x-model="form.via" required
                                             @change="if (form.via !== viaDistrital) form.numero_hoja_ruta = ''"
-                                            class="mt-1.5 w-full min-w-0 rounded-lg border border-[#DDE5DF] bg-white px-3.5 py-2.5 text-sm text-grafito outline-none transition focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
+                                            class="mt-1.5 w-full min-w-0 rounded-lg border border-gray-400 bg-white px-3.5 py-2.5 text-sm text-grafito outline-none transition focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
                                         <option value="" disabled>-- Seleccione el origen --</option>
                                         <option value="{{ Expediente::VIA_INGRESO_VERBAL }}">Ingreso verbal</option>
                                         <option value="{{ Expediente::VIA_INGRESO_DISTRITAL }}">Ingreso desde distrital</option>
@@ -51,7 +46,7 @@
                                         Área <span class="text-[#B53F12]">*</span>
                                     </label>
                                     <select id="naturaleza" x-model="form.naturaleza" required
-                                        class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2.5 focus:border-verde-institucional focus:ring-verde-institucional">
+                                        class="mt-1.5 w-full min-w-0 rounded-lg border border-gray-400 bg-white px-3.5 py-2.5 text-sm text-grafito outline-none transition focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
                                         <option value="" disabled>-- Seleccione área --</option>
                                         <option value="JURISDICCIONAL">Jurisdiccional</option>
                                         <option value="ADMINISTRATIVA">Administrativa</option>
@@ -63,7 +58,7 @@
                                         Reglamento <span class="text-[#B53F12]">*</span>
                                     </label>
                                     <select id="reglamento_id" x-model="form.reglamento_id" required
-                                            class="mt-1.5 w-full min-w-0 rounded-lg border border-[#DDE5DF] bg-white px-3.5 py-2.5 text-sm text-grafito outline-none transition focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
+                                            class="mt-1.5 w-full min-w-0 rounded-lg border border-gray-400 bg-white px-3.5 py-2.5 text-sm text-grafito outline-none transition focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
                                         <option value="" disabled>-- Seleccione reglamento --</option>
                                         <template x-for="reg in reglamentos" :key="reg.id">
                                             <option :value="reg.id" x-text="reg.codigo + ' — ' + reg.nombre"></option>
@@ -76,7 +71,7 @@
                                 </div>
 
                                 <div x-show="form.via === viaDistrital" x-transition class="md:col-span-3">
-                                    <div class="rounded-xl border border-[#F2C9C9] bg-[#FFF7F7] p-2.5">
+                                    <div class="rounded-xl border px-3 py-2.5" :class="form.numero_hoja_ruta.trim().length > 0 ? 'border-[#BFE3CB] bg-[#F4FBF6]' : 'border-[#F2C9C9] bg-[#FFF7F7]'">
                                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                                             <div class="min-w-0">
                                                 <label for="numero_hoja_ruta" class="block text-xs font-semibold text-grafito">
@@ -101,8 +96,8 @@
                 </section>
 
                 {{-- Documento de respaldo --}}
-                <aside class="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E3E8E4] bg-white shadow-sm xl:col-span-4">
-                    <div class="sidebar-gradient flex items-start border-b border-white/10 px-6 py-3">
+                <aside class="flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-[#E3E8E4] bg-white shadow-sm md:w-72 lg:w-80">
+                    <div class="sidebar-gradient flex items-start border-b border-white/10 px-6 py-2">
                         <div>
                             <h2 class="flex items-center gap-2 text-base font-bold text-white">
                                 <i class="fa-solid fa-paperclip text-white/85"></i> Documento de respaldo
@@ -110,7 +105,7 @@
                         </div>
                     </div>
 
-                    <div class="flex-1 px-6 py-3">
+                    <div class="flex-1 px-6 py-2">
                         <label for="adjunto_pdf"
                                class="group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#F15A24]/40 bg-[#FFF7F3] px-5 py-4 text-center outline-none transition hover:border-[#F15A24] hover:bg-[#FFF1EA] focus-within:ring-2 focus-within:ring-[#F15A24]/20">
                             <span class="mb-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-[#F15A24]/15 text-[#B53F12] transition group-hover:bg-white">
@@ -145,10 +140,11 @@
                         </div>
                     </div>
                 </aside>
+                </div>
 
                 {{-- Partes procesales --}}
-                <section class="overflow-hidden rounded-2xl border border-[#E3E8E4] bg-white shadow-sm xl:col-span-12">
-                    <div class="sidebar-gradient flex flex-col gap-4 border-b border-white/10 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <section class="overflow-hidden rounded-2xl border border-[#E3E8E4] bg-white shadow-sm">
+                    <div class="sidebar-gradient flex flex-col gap-4 border-b border-white/10 px-6 py-2 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <h2 class="flex items-center gap-2 text-base font-bold text-white">
                                 <i class="fa-solid fa-users text-white/85"></i> Partes procesales
@@ -183,8 +179,6 @@
                                                   class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold"
                                                   x-text="String(idx + 1).padStart(2, '0')"></span>
                                             <div class="min-w-0">
-                                                <p class="text-[11px] font-semibold uppercase tracking-wide text-gris"
-                                                   x-text="'Parte ' + (idx + 1)"></p>
                                                 <p class="truncate text-sm font-bold"
                                                    :class="parte.tipo === 'DENUNCIANTE' ? 'text-verde-profundo' : 'text-[#991B1B]'"
                                                    x-text="parte.tipo === 'DENUNCIANTE' ? 'Denunciante' : 'Denunciado'"></p>
@@ -203,7 +197,7 @@
                                                 Tipo <span class="text-[#B53F12]">*</span>
                                             </label>
                                             <select :id="'parte-tipo-' + idx" x-model="parte.tipo" required
-                                                    class="mt-1 w-full min-w-0 rounded-lg border border-white/80 bg-white/90 px-3 py-2 text-sm text-grafito outline-none transition focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
+                                                    class="mt-1 w-full min-w-0 rounded-lg border border-gray-400 bg-white/90 px-3 py-2 text-sm text-grafito outline-none transition focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
                                                 <option value="DENUNCIANTE">Denunciante</option>
                                                 <option value="DENUNCIADO">Denunciado</option>
                                             </select>
@@ -213,21 +207,21 @@
                                                 Documento (CI/NIT)
                                             </label>
                                             <input :id="'parte-documento-' + idx" type="text" x-model="parte.documento_identidad" maxlength="30"
-                                                   class="mt-1 w-full min-w-0 rounded-lg border border-white/80 bg-white/90 px-3 py-2 text-sm text-grafito outline-none transition placeholder:text-[#9AA7A1] focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
+                                                   class="mt-1 w-full min-w-0 rounded-lg border border-gray-400 bg-white/90 px-3 py-2 text-sm text-grafito outline-none transition placeholder:text-[#9AA7A1] focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
                                         </div>
                                         <div class="min-w-0 sm:col-span-2">
                                             <label :for="'parte-nombre-' + idx" class="block text-[11px] font-semibold text-grafito">
                                                 Nombre completo <span class="text-[#B53F12]">*</span>
                                             </label>
                                             <input :id="'parte-nombre-' + idx" type="text" x-model="parte.nombre_completo" required maxlength="200"
-                                                   class="mt-1 w-full min-w-0 rounded-lg border border-white/80 bg-white/90 px-3 py-2 text-sm text-grafito outline-none transition placeholder:text-[#9AA7A1] focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
+                                                   class="mt-1 w-full min-w-0 rounded-lg border border-gray-400 bg-white/90 px-3 py-2 text-sm text-grafito outline-none transition placeholder:text-[#9AA7A1] focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
                                         </div>
                                         <div class="min-w-0 sm:col-span-2">
                                             <label :for="'parte-cargo-' + idx" class="block text-[11px] font-semibold text-grafito">
                                                 Cargo / Institución
                                             </label>
                                             <input :id="'parte-cargo-' + idx" type="text" x-model="parte.cargo_institucion" maxlength="150"
-                                                   class="mt-1 w-full min-w-0 rounded-lg border border-white/80 bg-white/90 px-3 py-2 text-sm text-grafito outline-none transition placeholder:text-[#9AA7A1] focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
+                                                   class="mt-1 w-full min-w-0 rounded-lg border border-gray-400 bg-white/90 px-3 py-2 text-sm text-grafito outline-none transition placeholder:text-[#9AA7A1] focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
                                         </div>
                                     </div>
                                 </article>
@@ -237,7 +231,7 @@
                 </section>
 
                 {{-- Acciones --}}
-                <div class="flex flex-col gap-2 rounded-xl border border-[#E3E8E4] bg-white px-5 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between xl:col-span-12">
+                <div class="flex flex-col gap-2 rounded-xl border border-[#E3E8E4] bg-white px-5 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
                     <p class="text-xs text-gris">Revise la información antes de registrar el expediente.</p>
                     <div class="flex justify-end">
                         <button type="submit"

@@ -25,7 +25,7 @@ function rptExpediente(array $atributos = []): Expediente
     $estado = CatalogoEstado::factory()->create(['codigo' => 'EN_EVALUACION', 'nombre' => 'En evaluación']);
 
     return Expediente::create(array_merge([
-        'nurej_code' => '2026-'.fake()->unique()->numerify('#####'),
+        'nured_code' => '2026-'.fake()->unique()->numerify('#####'),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,
@@ -98,7 +98,7 @@ it('rechaza filtros de fecha inválidos con 422', function () {
 
 it('devuelve las filas del reporte con la misma forma que la pantalla', function () {
     $usuario = rptUsuario(Rol::CODIGO_ENCARGADA);
-    $expediente = rptExpediente(['nurej_code' => '2026-00123']);
+    $expediente = rptExpediente(['nured_code' => '30101260123']);
 
     Sanctum::actingAs($usuario);
 
@@ -106,13 +106,13 @@ it('devuelve las filas del reporte con la misma forma que la pantalla', function
         ->assertOk()
         ->assertJsonPath('codigo', 'R02')
         ->assertJsonPath('meta.total', 1)
-        ->assertJsonPath('data.0.nurej', '2026-00123');
+        ->assertJsonPath('data.0.nurej', '30101260123');
 
     expect($respuesta->json('columnas'))->toHaveCount(7)
         ->and(array_column($respuesta->json('columnas'), 'clave'))->toContain('origen_ingreso')
         ->and(array_column($respuesta->json('columnas'), 'clave'))->toContain('numero_hoja_ruta')
         ->and($respuesta->json('filtros_aplicados.estado'))->toBe('EN_EVALUACION')
-        ->and($respuesta->json('data.0.nurej'))->toBe($expediente->nurej_code)
+        ->and($respuesta->json('data.0.nurej'))->toBe($expediente->nured_code)
         ->and($respuesta->json('data.0.origen_ingreso'))->toBe('Ingreso verbal');
 });
 

@@ -93,7 +93,7 @@ function ampliacionSemilla(): array
 function ampliacionCrearExpediente(int $estadoId, int $reglamentoId, string $via, int $creadoPor): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => $via,
         'reglamento_id' => $reglamentoId,
         'estado_actual_id' => $estadoId,

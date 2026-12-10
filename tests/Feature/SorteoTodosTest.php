@@ -30,7 +30,7 @@ function loteTestCrearUsuario(Rol $rol, string $username, bool $activo = true): 
 function loteTestCrearPendiente(string $via, int $reglamentoId, int $tecnicoId): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'NUREJ-'.strtoupper(Str::random(10)),
+        'nured_code' => 'NURED-'.strtoupper(Str::random(10)),
         'via' => $via,
         'reglamento_id' => $reglamentoId,
         'estado_actual_id' => CatalogoEstado::where('codigo', 'PENDIENTE_SORTEO')->value('id'),

@@ -34,7 +34,7 @@ function sorteoTestExpediente(string $via, int $reglamentoId, ?string $numeroHoj
     $creador = Usuario::factory()->create();
 
     return Expediente::create([
-        'nurej_code' => 'NUREJ-'.strtoupper(Str::random(10)),
+        'nured_code' => 'NURED-'.strtoupper(Str::random(10)),
         'via' => $via,
         'numero_hoja_ruta' => $numeroHojaRuta,
         'reglamento_id' => $reglamentoId,

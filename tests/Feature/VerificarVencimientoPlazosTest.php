@@ -58,7 +58,7 @@ function fvSemilla(): array
 function fvExpediente(array $semilla): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $semilla['reglamento']->id,
         'estado_actual_id' => $semilla['subsanacion']->id,

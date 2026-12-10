@@ -50,7 +50,7 @@ it('persiste expedientes, actuados y plazos sin corrimiento horario', function (
         ]);
 
         $expediente = Expediente::create([
-            'nurej_code' => 'TZ-'.fake()->unique()->numberBetween(100000, 999999),
+            'nured_code' => 'TZ-'.fake()->unique()->numberBetween(100000, 999999),
             'via' => 'INGRESO_VERBAL',
             'reglamento_id' => $reglamento->id,
             'estado_actual_id' => $estado->id,

@@ -1,48 +1,69 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('titulo', 'Detalle de apertura')
+@section('subtitulo', 'Información general de la causa registrada desde Ventanilla.')
 
 @section('contenido')
-    <div class="p-6" x-data="detalleAperturaVentanilla({{ (int) $expedienteId }})" x-init="cargar()" x-cloak>
-        <div class="flex flex-col gap-4 mb-5">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h1 class="text-2xl font-mono font-bold text-grafito" x-text="expediente?.nurej_code || 'Cargando...'"></h1>
-                        <span class="px-2 py-1 text-xs font-bold rounded bg-gris-claro text-gris">Solo lectura</span>
-                    </div>
-                    <p class="text-sm text-gris mt-1">Información general de la causa registrada desde Ventanilla.</p>
+    <div class="p-4 lg:p-5 flex flex-col gap-3 bg-[#E8EEEA] lg:h-[calc(100vh-4.5rem)]"
+        x-data="detalleAperturaVentanilla({{ (int) $expedienteId }})" x-init="cargar()" x-cloak>
+
+        {{-- ============ CABECERA (ancla visual) ============ --}}
+        <div
+            class="rounded-xl bg-[#0F4C3A] shadow-md px-5 py-4 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between shrink-0">
+            <div class="min-w-0">
+                <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/80">Expediente</p>
+                <div class="flex flex-wrap items-center gap-3 mt-0.5">
+                    <h1 class="text-2xl sm:text-3xl font-mono font-bold tracking-tight text-white"
+                        x-text="expediente?.nurej_code || 'Cargando...'"></h1>
+                    <span class="px-2 py-1 text-xs font-bold rounded bg-white/15 border border-white/20 text-white/90">Solo lectura</span>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 self-start">
-                    <button type="button" x-show="expediente?.boleta_apertura" @click="imprimirBoleta()"
-                        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:opacity-90">
-                        <i class="fa-solid fa-print"></i> Imprimir boleta
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                {{-- Carátula --}}
+                <div class="inline-flex items-center rounded-lg bg-white/10 border border-white/15 p-0.5 gap-0.5">
+                    <span class="px-2 text-[10px] font-semibold uppercase tracking-wide text-emerald-100/80">Carátula</span>
+                    <button type="button" x-show="expediente?.boleta_apertura"
+                        @click="imprimirDocumento(expediente.boleta_apertura, 'Carátula de apertura')"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                        </svg>
+                        Imprimir
                     </button>
-                    <button type="button" x-show="expediente?.boleta_apertura" @click="verBoleta()"
-                        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gris-claro bg-white text-sm font-semibold text-grafito hover:bg-gris-claro/40"
-                        title="Ver boleta de apertura">
-                        <i class="fa-solid fa-eye"></i> Ver
-                    </button>
-                    <a x-show="expediente?.boleta_apertura" :href="expediente.boleta_apertura?.url_descarga || expediente.boleta_apertura?.url"
-                        target="_blank" rel="noopener"
-                        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gris-claro bg-white text-sm font-semibold text-grafito hover:bg-gris-claro/40"
-                        title="Descargar boleta de apertura">
-                        <i class="fa-solid fa-file-arrow-down"></i> Descargar
+                    <a x-show="expediente?.boleta_apertura" :href="expediente.boleta_apertura?.url"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
+                        title="Descargar carátula de apertura">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        Descargar
                     </a>
-                    <button type="button" @click="volver()"
-                        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gris-claro bg-white text-sm font-semibold text-grafito hover:bg-gris-claro/40">
-                        <i class="fa-solid fa-arrow-left"></i> Volver a mis aperturas
-                    </button>
+                    <span x-show="!expediente?.boleta_apertura" class="px-2.5 py-1.5 text-xs text-white/50">No
+                        disponible</span>
                 </div>
+
+                <button type="button" @click="volver()"
+                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white text-sm font-semibold text-verde-profundo hover:bg-emerald-50 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                    Volver a mis aperturas
+                </button>
             </div>
         </div>
 
+        {{-- ============ CARGANDO ============ --}}
         <template x-if="cargando">
-            <div class="bg-white rounded-xl shadow-sm p-10 text-center text-gris">
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-10 text-center text-gray-500">
                 <i class="fa-solid fa-spinner fa-spin text-2xl mr-2"></i> Cargando información...
             </div>
         </template>
 
+        {{-- ============ ERROR ============ --}}
         <template x-if="!cargando && error">
             <div class="bg-[#F15A24]/10 border border-[#F15A24]/30 text-[#B53F12] rounded-xl p-5 text-sm">
                 <i class="fa-solid fa-triangle-exclamation mr-2"></i>
@@ -51,73 +72,76 @@
             </div>
         </template>
 
+        {{-- ============ CONTENIDO ============ --}}
         <template x-if="!cargando && !error && expediente">
-            <div class="grid grid-cols-1 gap-5">
-                <section class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
-                    <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro">
-                        <h2 class="text-sm font-bold text-grafito uppercase">
-                            <i class="fa-solid fa-circle-info text-verde-institucional mr-2"></i> Datos generales
-                        </h2>
+            <div class="flex flex-col gap-3 flex-1 min-h-0">
+                <section
+                    class="bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col min-h-0 overflow-hidden">
+                    <div
+                        class="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-100 flex items-center gap-2 shrink-0">
+                        <svg class="w-4 h-4 text-verde-profundo" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                            aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z" />
+                        </svg>
+                        <h2 class="text-xs font-bold text-verde-profundo uppercase tracking-wide">Datos generales</h2>
                     </div>
-                    <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">NURED</p>
-                            <p class="font-mono font-semibold text-grafito" x-text="expediente.nurej_code || '—'"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Fecha de apertura</p>
-                            <p class="text-grafito" x-text="formatoFecha(expediente.fecha_ingreso)"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Origen de ingreso</p>
-                            <p class="text-grafito" x-text="expediente.via === 'INGRESO_DISTRITAL' ? 'Ingreso desde distrital' : (expediente.via === 'INGRESO_VERBAL' ? 'Ingreso verbal' : (expediente.via || '—'))"></p>
-                        </div>
-                        <template x-if="expediente.numero_hoja_ruta">
-                            <div>
-                                <p class="text-xs text-gris uppercase tracking-wide">Número de hoja de ruta</p>
-                                <p class="text-grafito" x-text="expediente.numero_hoja_ruta"></p>
-                            </div>
-                        </template>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Área</p>
-                            <p class="text-grafito" x-text="etiquetaNaturaleza(expediente.naturaleza)"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Reglamento</p>
-                            <p class="text-grafito" x-text="expediente.reglamento?.nombre || expediente.reglamento?.codigo || '—'"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Estado actual</p>
-                            <p class="text-grafito" x-text="expediente.estado_actual?.nombre || expediente.estado_actual?.codigo || '—'"></p>
-                        </div>
-                        <div class="md:col-span-2">
-                            <p class="text-xs text-gris uppercase tracking-wide">Resumen de hechos</p>
-                            <p class="text-grafito whitespace-pre-line" x-text="expediente.resumen_hechos || '—'"></p>
-                        </div>
-                    </div>
-                </section>
 
-                <section class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
-                    <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro">
-                        <h2 class="text-sm font-bold text-grafito uppercase">
-                            <i class="fa-solid fa-users text-verde-institucional mr-2"></i> Partes procesales
-                        </h2>
-                    </div>
-                    <div class="p-4">
-                        <template x-if="(expediente.partes || []).length === 0">
-                            <p class="text-sm text-gris text-center py-2">No hay partes registradas.</p>
-                        </template>
-                        <template x-if="(expediente.partes || []).length > 0">
-                            <ul class="divide-y divide-gris-claro">
-                                <template x-for="parte in expediente.partes" :key="parte.id">
-                                    <li class="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-2">
-                                        <span class="text-sm font-medium text-grafito" x-text="parte.nombre_completo || '—'"></span>
-                                        <span class="px-2 py-0.5 rounded bg-gris-claro text-gris text-xs font-semibold"
-                                            x-text="parte.tipo || '—'"></span>
-                                    </li>
+                    <div class="p-3 overflow-y-auto">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                            <template x-for="c in campos()" :key="c.label">
+                                <div
+                                    class="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2.5 flex items-start gap-2.5">
+                                    <span
+                                        class="w-8 h-8 rounded-lg bg-[#123A2D]/10 text-verde-profundo flex items-center justify-center shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                            aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                :d="c.icono" />
+                                        </svg>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-[10px] font-semibold uppercase tracking-wide text-gray-500"
+                                            x-text="c.label"></p>
+                                        <p class="text-[13px] font-semibold text-gray-800 break-words"
+                                            :class="c.mono ? 'font-mono' : ''" x-text="c.valor"></p>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="mt-3 rounded-lg border border-gray-200 overflow-hidden">
+                            <div
+                                class="px-3 py-2 bg-emerald-50/70 border-b border-emerald-100 flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-users text-verde-profundo text-xs"></i>
+                                    <h3 class="text-[11px] font-bold text-verde-profundo uppercase tracking-wide">
+                                        Partes procesales</h3>
+                                </div>
+                                <span class="text-[10px] font-semibold text-gray-500"
+                                    x-text="partesOrdenadas().length + ' registrada(s)'"></span>
+                            </div>
+                            <div class="p-2.5 space-y-1.5">
+                                <template x-for="parte in partesOrdenadas()" :key="parte.id || parte.nombre_completo">
+                                    <div class="flex items-center gap-2 rounded-md border px-3 py-2"
+                                        :class="parte.tipo === 'DENUNCIANTE'
+                                            ? 'bg-[#F4FBF6] border-[#BFE3CB]'
+                                            : 'bg-[#FFF7F7] border-[#F2C9C9]'">
+                                        <span
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide shrink-0"
+                                            :class="parte.tipo === 'DENUNCIANTE'
+                                                ? 'bg-[#DCEBDD] text-verde-profundo'
+                                                : 'bg-[#FDE8E8] text-[#991B1B]'"
+                                            x-text="parte.tipo === 'DENUNCIANTE' ? 'Denunciante' : 'Denunciado'"></span>
+                                        <span class="text-[13px] font-semibold break-words"
+                                            :class="parte.tipo === 'DENUNCIANTE' ? 'text-verde-profundo' : 'text-[#991B1B]'"
+                                            x-text="parte.nombre_completo || '—'"></span>
+                                    </div>
                                 </template>
-                            </ul>
-                        </template>
+                                <p x-show="partesOrdenadas().length === 0"
+                                    class="text-sm text-gray-500 text-center py-2">No hay partes registradas.</p>
+                            </div>
+                        </div>
                     </div>
                 </section>
             </div>
@@ -149,13 +173,67 @@
                     }
                 },
 
+                campos() {
+                    const e = this.expediente || {};
+                    const lista = [
+                        {
+                            label: 'NURED', valor: e.nurej_code || '—', mono: true,
+                            icono: 'M7 20l4-16m2 16l4-16M6 9h14M4 15h14'
+                        },
+                        {
+                            label: 'Fecha de apertura', valor: this.formatoFecha(e.fecha_ingreso),
+                            icono: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'
+                        },
+                        {
+                            label: 'Vía', valor: this.etiquetaVia(e.via),
+                            icono: 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4'
+                        },
+                    ];
+
+                    if (e.numero_hoja_ruta) {
+                        lista.push({
+                            label: 'N.° de hoja de ruta', valor: e.numero_hoja_ruta, mono: true,
+                            icono: 'M9 12h6m-6 4h6M7 4h7l5 5v11a1 1 0 01-1 1H7a2 2 0 01-2-2V6a2 2 0 012-2z'
+                        });
+                    }
+
+                    lista.push(
+                        {
+                            label: 'Naturaleza', valor: this.etiquetaNaturaleza(e.naturaleza),
+                            icono: 'M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3'
+                        },
+                        {
+                            label: 'Reglamento', valor: e.reglamento?.nombre || e.reglamento?.codigo || '—',
+                            icono: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'
+                        },
+                    );
+
+                    return lista;
+                },
+
+                partesOrdenadas() {
+                    const orden = { DENUNCIANTE: 0, DENUNCIADO: 1 };
+
+                    return [...(this.expediente?.partes || [])].sort((a, b) => {
+                        const ordenA = orden[a.tipo] ?? 2;
+                        const ordenB = orden[b.tipo] ?? 2;
+
+                        return ordenA - ordenB || (a.id || 0) - (b.id || 0);
+                    });
+                },
+
+                etiquetaVia(via) {
+                    if (!via) return '—';
+                    const mapa = {
+                        INGRESO_VERBAL: 'Ingreso verbal',
+                        INGRESO_DISTRITAL: 'Ingreso desde distrital',
+                    };
+                    return mapa[via] || String(via).replace(/_/g, ' ');
+                },
+
                 etiquetaNaturaleza(naturaleza) {
-                    if (naturaleza === 'JURISDICCIONAL') {
-                        return 'Jurisdiccional';
-                    }
-                    if (naturaleza === 'ADMINISTRATIVA') {
-                        return 'Administrativa';
-                    }
+                    if (naturaleza === 'JURISDICCIONAL') return 'Jurisdiccional';
+                    if (naturaleza === 'ADMINISTRATIVA') return 'Administrativa';
                     return '—';
                 },
 
@@ -173,14 +251,9 @@
                     }).format(fecha);
                 },
 
-                imprimirBoleta() {
-                    const boleta = this.expediente?.boleta_apertura;
-
-                    if (boleta?.url) {
-                        window.imprimirPdf({
-                            url: boleta.url,
-                            titulo: 'Boleta de recepci��n',
-                        });
+                imprimirDocumento(documento, titulo) {
+                    if (documento?.url) {
+                        window.imprimirPdf({ url: documento.url, titulo });
                     }
                 },
 

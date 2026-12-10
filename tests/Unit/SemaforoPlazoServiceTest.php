@@ -38,7 +38,7 @@ function crearPlazoSemaforo(array $atributos = []): array
     ]);
 
     $expediente = Expediente::create([
-        'nurej_code' => '2026-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => '2026-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $reglamento->id,
         'estado_actual_id' => $estado->id,

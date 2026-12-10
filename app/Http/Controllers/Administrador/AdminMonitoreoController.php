@@ -42,7 +42,7 @@ class AdminMonitoreoController extends Controller
 
         /*
          * BUSCAR
-         * NUREJ o resumen/descripción.
+         * NURED o resumen/descripción.
          */
         if ($request->filled('buscar')) {
 
@@ -50,7 +50,7 @@ class AdminMonitoreoController extends Controller
 
             $query->where(function ($q) use ($buscar) {
 
-                $q->where('nurej_code', 'like', "%{$buscar}%")
+                $q->where('nured_code', 'like', "%{$buscar}%")
                     ->orWhere('resumen_hechos', 'like', "%{$buscar}%");
 
             });
@@ -230,7 +230,7 @@ class AdminMonitoreoController extends Controller
             return [
                 'id' => $expediente->id,
 
-                'nurej' => $expediente->nurej_code,
+                'nurej' => $expediente->nured_code,
 
                 'descripcion' => $expediente->resumen_hechos,
 

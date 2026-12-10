@@ -6,21 +6,21 @@ use App\Models\Expediente;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class DerivarNurejHijoRequest extends FormRequest
+class DerivarNuredHijoRequest extends FormRequest
 {
     /**
-     * E9-S1: solo la Encargada activa puede derivar un NUREJ Hijo.
+     * E9-S1: solo la Encargada activa puede derivar un NURED Hijo.
      */
     public function authorize(): bool
     {
         $expediente = $this->expedienteDeRuta();
 
-        return $expediente !== null && $this->user()->can('derivarNurejHijo', $expediente);
+        return $expediente !== null && $this->user()->can('derivarNuredHijo', $expediente);
     }
 
     /**
      * Sintaxis (R1 de la matriz): la semántica de la combinación
-     * origen/destino la valida NurejHijoService contra
+     * origen/destino la valida NuredHijoService contra
      * MATRIZ_DERIVACIONES (D-P1/D-P2).
      *
      * @return array<string, mixed>
@@ -28,9 +28,8 @@ class DerivarNurejHijoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'motivo' => ['nullable', 'string', 'max:5000'],
+            'motivo' => ['required', 'string', 'min:10', 'max:5000'],
             'via_destino' => ['required', 'string', Rule::in(['TECNICO', 'JURIDICO', 'FINANCIERO'])],
-            'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ];
     }
 

@@ -15,7 +15,7 @@ use Throwable;
 class ExpedienteService
 {
     public function __construct(
-        protected NurejGeneratorService $generadorNurej,
+        protected NuredGeneratorService $generadorNured,
         protected ActuadoService $actuadoService,
         protected SorteoAlgorithmService $sorteoService,
         protected BoletaAperturaService $boletaAperturaService,
@@ -25,7 +25,7 @@ class ExpedienteService
     /**
      * Apertura de causa por la Ventanilla (rol VENTANILLA).
      *
-     * En una única transacción: genera el NUREJ padre, crea el expediente en
+     * En una única transacción: genera el NURED padre, crea el expediente en
      * PENDIENTE_SORTEO, registra el actuado ACT_REGISTRO_DIGITALIZACION
      * (cadena de custodia resuelta por el trigger de MySQL) y registra las
      * partes involucradas. No crea ninguna asignación: la causa queda en
@@ -33,7 +33,7 @@ class ExpedienteService
      * (que se consulta por estado), y la primera asignación formal recién se
      * genera cuando la Encargada emite ACT_SORTEO_INICIAL.
      * Si algo falla, toda la operación se revierte (ni siquiera se quema un
-     * número de NUREJ, porque el correlativo vive dentro de la transacción).
+     * número de NURED, porque el correlativo vive dentro de la transacción).
      *
      * RN-06: `reglamento_id` se fija exclusivamente en este punto de creación;
      * cualquier intento de modificarlo posteriormente lo bloquea el guard de
@@ -48,13 +48,13 @@ class ExpedienteService
         ?UploadedFile $adjunto = null,
     ): Expediente {
         return DB::transaction(function () use ($datos, $ventanilla, $ipOrigen, $adjunto) {
-            $nurejCode = $this->generadorNurej->generarPadre();
+            $nuredCode = $this->generadorNured->generarPadre();
 
             $estadoPendiente = CatalogoEstado::where('codigo', 'PENDIENTE_SORTEO')->firstOrFail();
             $catalogoActuado = CatalogoActuado::where('codigo', 'ACT_REGISTRO_DIGITALIZACION')->firstOrFail();
 
             $expediente = Expediente::forceCreate([
-                'nurej_code' => $nurejCode,
+                'nured_code' => $nuredCode,
                 'via' => $datos['via'],
                 'numero_hoja_ruta' => $datos['numero_hoja_ruta'] ?? null,
                 'naturaleza' => $datos['naturaleza'],
@@ -70,7 +70,7 @@ class ExpedienteService
                 expediente: $expediente,
                 catalogoActuado: $catalogoActuado,
                 emisor: $ventanilla,
-                descripcion: 'Apertura de causa '.$nurejCode,
+                descripcion: 'Apertura de causa '.$nuredCode,
                 usuarioDestinoId: null,
                 metadatos: ['tipo' => 'APERTURA'],
                 ipOrigen: $ipOrigen,
@@ -154,6 +154,7 @@ class ExpedienteService
                 expediente: $expediente,
                 ganador: $ganador,
                 encargada: $encargada,
+                descripcion: 'Sorteo probabilístico inicial',
                 actuado: $actuado,
             );
 

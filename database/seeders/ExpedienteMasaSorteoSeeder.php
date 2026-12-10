@@ -81,7 +81,7 @@ class ExpedienteMasaSorteoSeeder extends Seeder
                     ventanilla: $ventanilla,
                     adjunto: $this->crearPdfDummy(),
                 );
-                $this->command->line("  - NUREJ: {$expediente->nurej_code} | {$codigoReglamento} | PENDIENTE_SORTEO");
+                $this->command->line("  - NURED: {$expediente->nured_code} | {$codigoReglamento} | PENDIENTE_SORTEO");
             }
         }
 

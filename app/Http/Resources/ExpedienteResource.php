@@ -28,8 +28,11 @@ class ExpedienteResource extends JsonResource
 
         return [
             'id' => $expediente->id,
-            'nurej_code' => $expediente->nurej_code,
-            'nurej_padre_id' => $expediente->nurej_padre_id,
+            'nured_code' => $expediente->nured_code,
+            // Alias temporal para las vistas existentes; siempre contiene NURED.
+            'nurej_code' => $expediente->nured_code,
+            'expediente_padre_id' => $expediente->expediente_padre_id,
+            'nurej_padre_id' => $expediente->expediente_padre_id,
             'via' => $expediente->via,
             'numero_hoja_ruta' => $expediente->numero_hoja_ruta,
             'reglamento' => $this->whenLoaded('reglamento', fn () => $expediente->reglamento ? [

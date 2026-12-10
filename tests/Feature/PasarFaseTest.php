@@ -61,7 +61,7 @@ function pasarFaseSemilla(TestCase $test): array
     $tecnicoAjeno = Usuario::factory()->create(['rol_id' => $rolTecnico->id, 'activo' => true]);
 
     $expediente = Expediente::create([
-        'nurej_code' => 'EXP-PF-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EXP-PF-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $ac022->id,

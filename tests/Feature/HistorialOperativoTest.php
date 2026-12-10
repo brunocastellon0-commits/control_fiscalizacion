@@ -50,7 +50,7 @@ function historialOperativoExpediente(
     string $resumen = 'Hechos denunciados ante la autoridad municipal.',
 ): Expediente {
     return Expediente::create([
-        'nurej_code' => '2026-HIS-'.str_pad((string) $secuencia, 5, '0', STR_PAD_LEFT),
+        'nured_code' => '2026-HIS-'.str_pad((string) $secuencia, 5, '0', STR_PAD_LEFT),
         'via' => 'INGRESO_VERBAL',
         'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
         'reglamento_id' => $reglamento->id,
@@ -177,10 +177,10 @@ test('el historial incluye asignaciones inactivas, pagina de quince en quince y 
         ->assertJsonCount(15, 'data')
         ->assertJsonPath('meta.total', 17)
         ->assertJsonPath('meta.last_page', 2)
-        ->assertJsonPath('data.0.nurej_code', '2026-HIS-00001');
+        ->assertJsonPath('data.0.nured_code', '2026-HIS-00001');
 
-    expect(collect($primeraPagina->json('data.data'))->pluck('nurej_code'))
-        ->not->toContain($ajeno->nurej_code);
+    expect(collect($primeraPagina->json('data.data'))->pluck('nured_code'))
+        ->not->toContain($ajeno->nured_code);
 
     $this->getJson('/api/operativo/historial?page=2')
         ->assertOk()
@@ -190,14 +190,14 @@ test('el historial incluye asignaciones inactivas, pagina de quince en quince y 
     $this->getJson('/api/operativo/historial?busqueda=2026-HIS-00009')
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.nurej_code', '2026-HIS-00009');
+        ->assertJsonPath('data.0.nured_code', '2026-HIS-00009');
 
     $filtrados = $this->getJson('/api/operativo/historial?estado=EN_EVALUACION')
         ->assertOk()
         ->assertJsonPath('meta.total', 16)
         ->assertJsonCount(15, 'data');
 
-    expect(collect($filtrados->json('data.data'))->pluck('nurej_code'))
+    expect(collect($filtrados->json('data.data'))->pluck('nured_code'))
         ->not->toContain('2026-HIS-00009');
 });
 

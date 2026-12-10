@@ -82,7 +82,7 @@ function paso7PayloadApertura(int $reglamentoId): array
 function paso7CrearExpedienteConEstado(int $estadoId, int $creadorId): Expediente
 {
     return Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => Reglamento::where('codigo', Reglamento::CODIGO_AC_022)->value('id')
             ?? Reglamento::factory()->create(['codigo' => Reglamento::CODIGO_AC_022])->id,
@@ -127,7 +127,7 @@ it('permite a la ventanilla abrir una causa y responde 201 con estructura', func
     ));
 
     $response->assertStatus(201)
-        ->assertJsonPath('data.nurej_code', fn ($code) => is_string($code) && $code !== '')
+        ->assertJsonPath('data.nured_code', fn ($code) => is_string($code) && $code !== '')
         ->assertJsonPath('data.estado_actual.codigo', 'PENDIENTE_SORTEO');
 
     $expediente = Expediente::first();
@@ -177,7 +177,7 @@ it('devuelve detalle a un operador con asignacion activa (RF-03)', function () {
 
     $this->getJson('/api/expedientes/'.$expediente->id)
         ->assertOk()
-        ->assertJsonPath('data.nurej_code', $expediente->nurej_code)
+        ->assertJsonPath('data.nured_code', $expediente->nured_code)
         ->assertJsonPath('data.asignacion_activa.usuario.id', $operador->id);
 });
 
@@ -209,7 +209,7 @@ it('permite a la encargada ver el detalle de cualquier expediente', function () 
 
     $this->getJson('/api/expedientes/'.$expediente->id)
         ->assertOk()
-        ->assertJsonPath('data.nurej_code', $expediente->nurej_code);
+        ->assertJsonPath('data.nured_code', $expediente->nured_code);
 });
 
 it('expone la bandeja de sorteo solo a la encargada', function () {
@@ -227,7 +227,7 @@ it('expone la bandeja de sorteo solo a la encargada', function () {
     Sanctum::actingAs($encargada, ['*']);
     $this->getJson('/api/bandeja/sorteo')
         ->assertOk()
-        ->assertJsonPath('data.0.nurej_code', $expediente->nurej_code);
+        ->assertJsonPath('data.0.nured_code', $expediente->nured_code);
 });
 
 it('devuelve la bandeja del operador solo con expedientes asignados', function () {
@@ -248,9 +248,9 @@ it('devuelve la bandeja del operador solo con expedientes asignados', function (
     $response = $this->getJson('/api/bandeja')->assertOk();
 
     $json = json_decode($response->getContent(), true);
-    $nurejs = array_column($json['data'], 'nurej_code');
-    expect($nurejs)->toContain($asignado->nurej_code)
-        ->and($nurejs)->not->toContain($ajeno->nurej_code);
+    $nureds = array_column($json['data'], 'nured_code');
+    expect($nureds)->toContain($asignado->nured_code)
+        ->and($nureds)->not->toContain($ajeno->nured_code);
 });
 
 it('sortea un expediente pendiente: lo asigna al ganador del algoritmo y avanza a EN_EVALUACION', function () {

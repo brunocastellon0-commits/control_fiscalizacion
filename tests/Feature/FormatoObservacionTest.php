@@ -55,7 +55,7 @@ function formatoSemilla(): array
 function formatoPrepararExpediente(array $semilla): Expediente
 {
     $expediente = Expediente::create([
-        'nurej_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
+        'nured_code' => 'EXP-'.fake()->unique()->numberBetween(10000, 99999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $semilla['reglamento']->id,
         'estado_actual_id' => $semilla['evaluacion']->id,
@@ -117,7 +117,7 @@ it('descarga el formato de observación en PDF', function () {
         ->assertHeader('content-type', 'application/pdf');
 });
 
-it('devuelve el HTML de impresión con el NUREJ y el detalle de la observación', function () {
+it('devuelve el HTML de impresión con el NURED y el detalle de la observación', function () {
     $semilla = formatoSemilla();
     $expediente = formatoPrepararExpediente($semilla);
     formatoEmitirObservacion($expediente, $semilla);
@@ -127,7 +127,7 @@ it('devuelve el HTML de impresión con el NUREJ y el detalle de la observación'
 
     $this->get('/api/expedientes/'.$expediente->id.'/actuados/'.$actuado->id.'/formato-observacion?impresion=1')
         ->assertOk()
-        ->assertSee($expediente->nurej_code)
+        ->assertSee($expediente->nured_code)
         ->assertSee('Falta presentar el documento de identidad del denunciante original.');
 });
 
