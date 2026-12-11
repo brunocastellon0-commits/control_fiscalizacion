@@ -234,6 +234,10 @@ class ActuadoService
                 && $estadoNuevoId === $this->estadoAdmitidoId()) {
                 $this->registrarPasoPlanificacion($expediente, $emisor);
             }
+            // Derivación automática: si el informe técnico recomienda auditoría (AC_022),
+            // se crea el NURED hijo en PENDIENTE_SORTEO para sorteo por la Encargada
+            // (destino Auditoría Jurídica / AC_054). Actor = quien registró el informe.
+            $this->crearHijoPorRecomendacionSiAplica($expediente, $catalogoActuado, $emisor, $ipOrigen);
 
             return $actuado;
         }, 3);
@@ -559,6 +563,41 @@ class ActuadoService
      * fecha explícita. La ampliación (+5, ambas naturalezas) usa
      * EJECUCION_AMPLIADA sin subtipo.
      */
+    /**
+     * Derivacion automatica de NURED hijo cuando el tecnico registra un informe
+     * final con recomendacion de auditoria (AC_022). Crea el hijo en
+     * PENDIENTE_SORTEO (destino Auditoria Juridica / AC_054) para que la
+     * Encargada lo sortee. El actor registrado es quien emitio el informe.
+     */
+    protected function crearHijoPorRecomendacionSiAplica(
+        Expediente $expediente,
+        CatalogoActuado $catalogoActuado,
+        Usuario $emisor,
+        ?string $ipOrigen = null,
+    ): void {
+        $codigosRecomendacion = [
+            'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION',
+            'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION',
+        ];
+
+        if (! in_array($catalogoActuado->codigo, $codigosRecomendacion, true)) {
+            return;
+        }
+
+        // Evitar duplicado si ya se genero un hijo para este expediente.
+        $yaTieneHijo = Expediente::where('expediente_padre_id', $expediente->id)->exists();
+        if ($yaTieneHijo) {
+            return;
+        }
+
+        app(\App\Services\NuredHijoService::class)->crearHijo(
+            padre: $expediente,
+            actor: $emisor,
+            motivo: 'Derivacion automatica por recomendacion de auditoria (informe tecnico).',
+            viaDestino: 'JURIDICO',
+            ipOrigen: $ipOrigen,
+        );
+    }
     protected function resolveSubtipoEjecucion(Expediente $expediente): ?string
     {
         return $expediente->naturaleza;

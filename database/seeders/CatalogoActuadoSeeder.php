@@ -62,6 +62,7 @@ class CatalogoActuadoSeeder extends Seeder
             // Ampliación de plazo en ejecución (US-2.6, solo AC022)
             ['codigo' => 'ACT_SOLICITAR_AMPLIACION', 'nombre' => 'Solicitud de Ampliación de Plazo', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteAprobacionAmpliacion->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'El Técnico solicita la única ampliación de 5 días hábiles del plazo de ejecución (AC022)'],
             ['codigo' => 'ACT_APROBAR_AMPLIACION', 'nombre' => 'Aprobación de Ampliación de Plazo', 'fase' => 'INVESTIGACION', 'rol_id' => $encargada->id, 'reglamento_id' => null, 'estado_origen_id' => $pendienteAprobacionAmpliacion->id, 'estado_destino_id' => $ejecucion->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'La Encargada aprueba la ampliación; cierra el plazo original y abre EJECUCION_AMPLIADA por 5 días hábiles'],
+            ['codigo' => 'ACT_ACTIVIDAD_CONTROL', 'nombre' => 'Actividad de control', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $ejecucion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Registro libre de actividad de control/investigacion con PDF de respaldo durante la ejecucion (AC022)'],
             ['codigo' => 'ACT_ARCHIVO_POR_ABANDONO', 'nombre' => 'Archivo por Abandono', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $admin->id, 'reglamento_id' => null, 'estado_origen_id' => $subsanacion->id, 'estado_destino_id' => $archivoAbandono->id, 'es_automatico' => true, 'requiere_adjunto' => false, 'descripcion' => 'Evento automático del sistema: archiva el expediente por caducidad del plazo de subsanación sin respuesta (RN-03)'],
             // Salida de éxito de subsanación (RN-03 / AUD-0032, B1.4): única
             // alternativa al archivo por abandono; cierra su reloj vía
@@ -175,6 +176,9 @@ class CatalogoActuadoSeeder extends Seeder
                 ['rol_id' => $audJuridico->id, 'reglamento_id' => null],
             ],
             'ACT_SOLICITAR_AMPLIACION' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+            ],
+            'ACT_ACTIVIDAD_CONTROL' => [
                 ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
             ],
             'ACT_APROBAR_AMPLIACION' => [

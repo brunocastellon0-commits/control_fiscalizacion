@@ -31,6 +31,12 @@
                         :class="activo('/expedientes') ? 'text-verde-profundo' : 'text-white/70'"></i>
                     <span class="sidebar-label">Bandeja de entrada</span>
                 </a>
+                <a x-show="window.location.pathname.startsWith('/expedientes/') && window.location.pathname !== '/expedientes/nuevo'"
+                    :href="window.location.pathname" title="Detalle del expediente"
+                    class="sidebar-item flex items-center gap-3 ml-4 px-3.5 py-2 rounded-lg text-[12px] font-medium bg-white/15 text-white border border-white/15">
+                    <i class="fa-solid fa-file-lines w-4 text-center text-[13px] text-white/80"></i>
+                    <span class="sidebar-label truncate">Detalle del expediente</span>
+                </a>
             </div>
         </template>
 
@@ -57,11 +63,17 @@
                 </a>
 
                 <a href="/encargada/bandeja-supervision" title="Bandeja de supervisión"
-                    :class="activo('/encargada/bandeja-supervision') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
+                    :class="(activo('/encargada/bandeja-supervision') || (window.location.pathname.startsWith('/expedientes/') && window.location.pathname !== '/expedientes/nuevo')) ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
                     class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
                     <i class="fa-solid fa-list-check w-5 text-center text-[15px]"
-                        :class="activo('/encargada/bandeja-supervision') ? 'text-verde-profundo' : 'text-white/70'"></i>
+                        :class="(activo('/encargada/bandeja-supervision') || (window.location.pathname.startsWith('/expedientes/') && window.location.pathname !== '/expedientes/nuevo')) ? 'text-verde-profundo' : 'text-white/70'"></i>
                     <span class="sidebar-label">Bandeja de supervisión</span>
+                </a>
+                <a x-show="window.location.pathname.startsWith('/expedientes/') && window.location.pathname !== '/expedientes/nuevo'"
+                    :href="window.location.pathname" title="Detalle del expediente"
+                    class="sidebar-item flex items-center gap-3 ml-4 px-3.5 py-2 rounded-lg text-[12px] font-medium bg-white/15 text-white border border-white/15">
+                    <i class="fa-solid fa-file-lines w-4 text-center text-[13px] text-white/80"></i>
+                    <span class="sidebar-label truncate">Detalle del expediente</span>
                 </a>
 
                 <a href="/bandeja/sorteo" title="Sorteo de expedientes"
@@ -78,6 +90,12 @@
                     <i class="fa-solid fa-clock-rotate-left w-5 text-center text-[15px]"
                         :class="activo('/encargada/historial') ? 'text-verde-profundo' : 'text-white/70'"></i>
                     <span class="sidebar-label">Historial de expedientes</span>
+                </a>
+                <a x-show="window.location.pathname.startsWith('/encargada/historial/')"
+                    :href="window.location.pathname" title="Detalle del expediente"
+                    class="sidebar-item flex items-center gap-3 ml-4 px-3.5 py-2 rounded-lg text-[12px] font-medium bg-white/15 text-white border border-white/15">
+                    <i class="fa-solid fa-file-lines w-4 text-center text-[13px] text-white/80"></i>
+                    <span class="sidebar-label truncate">Detalle del expediente</span>
                 </a>
             </div>
         </template>
@@ -110,6 +128,12 @@
                     <i class="fa-solid fa-clock-rotate-left w-5 text-center text-[15px]"
                         :class="activo('/operativo/historial') ? 'text-verde-profundo' : 'text-white/70'"></i>
                     <span class="sidebar-label">Historial de expedientes</span>
+                </a>
+                <a x-show="window.location.pathname.startsWith('/operativo/historial/')"
+                    :href="window.location.pathname" title="Detalle del expediente"
+                    class="sidebar-item flex items-center gap-3 ml-4 px-3.5 py-2 rounded-lg text-[12px] font-medium bg-white/15 text-white border border-white/15">
+                    <i class="fa-solid fa-file-lines w-4 text-center text-[13px] text-white/80"></i>
+                    <span class="sidebar-label truncate">Detalle del expediente</span>
                 </a>
             </div>
         </template>

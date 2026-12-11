@@ -1,4 +1,4 @@
-﻿<div class="bg-white rounded-xl border border-[#2A5F6F]/20 shadow-sm overflow-hidden" x-data="{ abierto: false }">
+<div class="bg-white rounded-xl border border-[#2A5F6F]/20 shadow-sm overflow-hidden" x-data="{ abierto: false }">
     <button type="button" @click="abierto = !abierto"
         class="w-full bg-[#2A5F6F]/10 px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#2A5F6F]/20 transition-colors"
         :class="abierto ? 'border-b border-[#2A5F6F]/20' : ''">

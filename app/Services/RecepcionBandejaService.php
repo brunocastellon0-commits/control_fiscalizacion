@@ -6,6 +6,7 @@ use App\Models\Actuado;
 use App\Models\Asignacion;
 use App\Models\CatalogoActuado;
 use App\Models\Expediente;
+use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -37,6 +38,12 @@ class RecepcionBandejaService
         $asignacion = $this->asignacionActiva($expediente);
 
         if ($asignacion === null || (int) $asignacion->usuario_id !== (int) $usuario->id) {
+            return null;
+        }
+
+        $usuario->loadMissing('rol');
+        $rolesRecepcion = [Rol::CODIGO_TECNICO, Rol::CODIGO_AUD_JURIDICO, Rol::CODIGO_AUD_FINANCIERO];
+        if (! in_array($usuario->rol?->codigo, $rolesRecepcion, true)) {
             return null;
         }
 

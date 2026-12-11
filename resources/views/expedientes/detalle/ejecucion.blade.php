@@ -14,6 +14,40 @@
             <p class="text-xs text-gris">
                 Acciones disponibles para el registro de diligencias y gestión de la investigación. El plazo de ejecución corre desde que la Encargada aprueba el cronograma o MPA.
             </p>
+            <div class="border border-gris-claro rounded-lg overflow-hidden">
+                <div class="bg-gris-claro/40 px-3 py-2 border-b border-gris-claro flex items-center justify-between gap-2">
+                    <p class="text-xs font-bold text-grafito uppercase tracking-wide">Actividades de control registradas</p>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white text-verde-profundo border border-gris-claro"
+                        x-text="((expediente.actuados || []).filter(a => a.tipo_actuado?.codigo === 'ACT_ACTIVIDAD_CONTROL').length) + ' registro(s)'"></span>
+                </div>
+                <div class="p-3">
+                    <template x-if="(expediente.actuados || []).filter(a => a.tipo_actuado?.codigo === 'ACT_ACTIVIDAD_CONTROL').length > 0">
+                        <ul class="space-y-2">
+                            <template x-for="actuado in [...(expediente.actuados || [])].filter(a => a.tipo_actuado?.codigo === 'ACT_ACTIVIDAD_CONTROL').sort((a,b)=>(b.id||0)-(a.id||0))" :key="actuado.id">
+                                <li class="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-gris-claro bg-white">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                            <span class="text-[11px] font-extrabold uppercase tracking-wide text-[#065F46] bg-[#065F46]/10 px-2 py-0.5 rounded"
+                                                x-text="formatDate(actuado.fecha_hora || actuado.created_at)"></span>
+                                            <span class="text-sm font-semibold text-grafito">Actividad de control</span>
+                                        </div>
+                                        <p class="text-xs text-gris mt-0.5 break-words" x-show="actuado.descripcion" x-text="actuado.descripcion || ''"></p>
+                                    </div>
+                                    <button type="button" @click="abrirAdjuntoActuado(actuado)"
+                                        :disabled="!(actuado.adjuntos || []).length"
+                                        :title="(actuado.adjuntos || []).length ? 'Abre el PDF adjunto de este actuado' : 'Este actuado no tiene documento adjunto'"
+                                        class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-medium hover:bg-blue-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-blue-50">
+                                        <i class="fa-solid fa-eye"></i> Ver actuado
+                                    </button>
+                                </li>
+                            </template>
+                        </ul>
+                    </template>
+                    <template x-if="(expediente.actuados || []).filter(a => a.tipo_actuado?.codigo === 'ACT_ACTIVIDAD_CONTROL').length === 0">
+                        <p class="text-xs text-gris">A&uacute;n no se han registrado actividades de control.</p>
+                    </template>
+                </div>
+            </div>
             <template x-if="estadoCodigo() === 'PENDIENTE_APROBACION_AMPLIACION'">
                 <p class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                     <i class="fa-solid fa-hourglass-half mr-1"></i> Solicitud de ampliación enviada. En espera de aprobación de la Encargada.
@@ -24,12 +58,12 @@
                 <div class="space-y-3 border-t border-gris-claro pt-4">
                     <div class="flex flex-wrap items-center gap-2.5">
                         <template x-if="catalogoCargado && catalogoActuados.length > 0">
-                            <button type="button" @click="abrirModalActuado()"
+                            <button type="button" @click="abrirModalActividadControl()"
                                 :disabled="!pasoEditable()"
                                 @mouseenter="accionHover = 'actuado'" @mouseleave="accionHover = null"
                                 @focus="accionHover = 'actuado'" @blur="accionHover = null"
                                 class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-verde-profundo text-white text-xs font-semibold hover:bg-verde-institucional transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
-                                <i class="fa-solid fa-file-circle-plus"></i> Emitir actuado
+                                <i class="fa-solid fa-file-circle-plus"></i> Emitir actuado de actividad de control
                             </button>
                         </template>
 
@@ -64,41 +98,6 @@
                         </template>
                     </div>
 
-                    <div class="rounded-xl border-2 px-4 py-3.5 transition-all duration-200 flex items-start gap-3"
-                        :class="{
-                            'border-gris-claro bg-gris-claro/30 text-gris': !accionHover,
-                            'border-verde-institucional/40 bg-verde-institucional/10 text-grafito': accionHover === 'actuado' || accionHover === 'siguiente',
-                            'border-azul-petroleo/40 bg-azul-petroleo/10 text-grafito': accionHover === 'incompetencia',
-                            'border-amber-400/60 bg-amber-50 text-grafito': accionHover === 'fase'
-                        }">
-                        <i class="fa-solid mt-0.5 text-base"
-                            :class="{
-                                'fa-circle-info text-verde-institucional': !accionHover || accionHover === 'actuado' || accionHover === 'siguiente',
-                                'fa-share-from-square text-azul-petroleo': accionHover === 'incompetencia',
-                                'fa-forward-step text-amber-600': accionHover === 'fase'
-                            }"></i>
-                        <div class="text-sm leading-relaxed">
-                            <template x-if="!accionHover">
-                                <p><span class="font-bold text-grafito">Panel de acciones guiado:</span> Pase el cursor sobre cualquier botón superior para ver una breve explicación de lo que realiza antes de ejecutarlo.</p>
-                            </template>
-                            <template x-if="accionHover === 'actuado'">
-                                <p><span class="font-bold text-verde-profundo">Emitir actuado:</span> Registra una diligencia o actuado formal de la investigación con respaldo PDF inmutable. No edita ni borra el historial.</p>
-                            </template>
-                            <template x-if="accionHover === 'incompetencia'">
-                                <p><span class="font-bold text-azul-petroleo">Derivación a Transparencia:</span> Solicita derivar el expediente a la Unidad de Transparencia (Ley N° 974). Congela los plazos y pide visto bueno de la Encargada.</p>
-                            </template>
-                            <template x-if="accionHover === 'fase'">
-                                <p><span class="font-bold text-amber-800">Pasar de fase:</span> Aplica la transición de fase pendiente registrada en el último actuado del expediente.</p>
-                            </template>
-                            <template x-if="accionHover === 'siguiente'">
-                                <p>
-                                    <span class="font-bold text-verde-profundo" x-text="etiquetaSiguientePaso() + ':'"></span>
-                                    <span x-show="puedeAvanzarPaso()">Avanza al siguiente paso del trámite una vez concluidas las diligencias de esta etapa.</span>
-                                    <span x-show="!puedeAvanzarPaso()">Complete y guarde el trabajo de esta etapa para habilitar el avance.</span>
-                                </p>
-                            </template>
-                        </div>
-                    </div>
                 </div>
             </template>
         </div>
@@ -151,3 +150,4 @@
         </div>
     </div>
 </div>
+

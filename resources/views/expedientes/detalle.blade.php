@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('titulo', 'Detalle de Expediente')
 
@@ -22,30 +22,31 @@
         <template x-if="!loading && !error && expediente">
             <div class="space-y-6">
                 <div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
-                    <div class="bg-[#0F4C3A] p-5">
-                        <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-200/80 mb-1">Carátula del expediente</p>
-                        <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <h1 class="text-2xl font-mono font-bold text-white" x-text="expediente.nurej_code"></h1>
-                                <span class="px-3 py-1 text-xs font-bold rounded border"
-                                    :class="claseBadgeEstadoCaratula()"
-                                    x-text="expediente.estado_actual?.nombre || expediente.estado_actual?.codigo || 'Sin estado'"></span>
-                            </div>
+                    <div class="bg-[#0F4C3A] px-5 py-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/80 mr-1">Expediente</p>
+                                    <h1 class="text-xl sm:text-2xl font-mono font-bold text-white" x-text="expediente.nurej_code"></h1>
+                                    <span class="px-2.5 py-1 text-[11px] font-bold rounded border"
+                                        :class="claseBadgeEstadoCaratula()"
+                                        x-text="expediente.estado_actual?.nombre || expediente.estado_actual?.codigo || 'Sin estado'"></span>
+                                </div>
 
-                            <template x-if="expediente.asignacion_activa?.usuario">
-                                <p class="text-xs text-emerald-50/90">
-                                    <span class="text-emerald-100/70">Responsable:</span>
-                                    <span class="font-semibold text-white" x-text="(expediente.asignacion_activa.usuario.nombres || '') + ' ' + (expediente.asignacion_activa.usuario.apellidos || '')"></span>
-                                    <span class="ml-1 px-2 py-0.5 rounded bg-white/15 text-white/90" x-text="expediente.asignacion_activa.rol?.nombre || expediente.asignacion_activa.rol?.codigo || ''"></span>
-                                </p>
-                            </template>
+                                <template x-if="expediente.asignacion_activa?.usuario">
+                                    <p class="text-xs text-emerald-50/90">
+                                        <span class="text-emerald-100/70">Responsable:</span>
+                                        <span class="font-semibold text-white" x-text="(expediente.asignacion_activa.usuario.nombres || '') + ' ' + (expediente.asignacion_activa.usuario.apellidos || '')"></span>
+                                        <span class="ml-1 px-2 py-0.5 rounded bg-white/15 text-white/90" x-text="expediente.asignacion_activa.rol?.nombre || expediente.asignacion_activa.rol?.codigo || ''"></span>
+                                    </p>
+                                </template>
+                            </div>
                         </div>
                     </div>
 
                     <div class="border-b border-gris-claro px-4 py-3 sm:px-5 bg-white">
                         @include('expedientes.detalle.pasos')
                     </div>
-
                     <div x-show="avisoPaso" x-cloak class="border-t border-amber-300 bg-amber-50 px-5 py-3 flex items-start gap-3 text-sm text-amber-900">
                         <i class="fa-solid fa-circle-info mt-0.5 shrink-0"></i>
                         <div class="flex-1">
@@ -212,6 +213,7 @@
                 catalogoActuados: [],
                 catalogoCargado: false,
                 cargandoCatalogoActuados: false,
+                modalActuadoFijo: false,
                 requiereAdjunto: false,
                 archivoSeleccionado: null,
                 submittingActuado: false,
@@ -531,7 +533,7 @@
                         return 'bg-emerald-50 text-emerald-800 border-emerald-300';
                     }
                     if (['EN_CIERRE', 'PENDIENTE_VISTO_BUENO_FINAL', 'CONCLUIDO', 'CONCLUIDO_REMITIDO'].includes(estado)) {
-                        return 'bg-verde-institucional/15 text-verde-profundo border-verde-institucional/30';
+                        return 'bg-emerald-50 text-emerald-800 border-emerald-300';
                     }
                     if (['REMITIDO_UNIDAD_EXTERNA', 'DERIVADO_TRANSPARENCIA', 'PENDIENTE_APROBACION_INCOMPETENCIA'].includes(estado)) {
                         return 'bg-orange-50 text-orange-800 border-orange-200';
@@ -753,12 +755,25 @@
                     return indice >= 0 && indice + 1 < this.pasos.length ? this.pasos[indice + 1] : null;
                 },
 
+                tieneActividadControl() {
+                    return (this.expediente?.actuados || []).some(a => a.tipo_actuado?.codigo === 'ACT_ACTIVIDAD_CONTROL');
+                },
+
+                puedeAvanzarPorActividadControl() {
+                    const actual = this.pasoPorCodigo(this.pasoActivo);
+                    return !!actual
+                        && actual.codigo === 'ejecucion'
+                        && actual.estado === 'activo'
+                        && !!this.pasoSiguiente()
+                        && this.tieneActividadControl();
+                },
+
                 puedeAvanzarPaso() {
                     const actual = this.pasoPorCodigo(this.pasoActivo);
 
                     return !!actual
                         && !!this.pasoSiguiente()
-                        && actual.estado === 'completado';
+                        && (actual.estado === 'completado' || this.puedeAvanzarPorActividadControl());
                 },
 
                 etiquetaSiguientePaso() {
@@ -771,10 +786,23 @@
                         return;
                     }
 
+                    const actual = this.pasoPorCodigo(this.pasoActivo);
                     const siguiente = this.pasoSiguiente();
                     if (!siguiente) {
                         return;
                     }
+
+                    // Ejecución: subir la primera actividad de control habilita "Siguiente paso",
+                    // pero el paso 4 se marca completado recién al hacer clic aquí.
+                    if (actual && actual.codigo === 'ejecucion' && actual.estado === 'activo' && this.tieneActividadControl()) {
+                        actual.estado = 'completado';
+                        actual.mensaje_bloqueo = null;
+                        if (siguiente.estado === 'bloqueado') {
+                            siguiente.estado = 'activo';
+                            siguiente.mensaje_bloqueo = null;
+                        }
+                    }
+
                     this.seleccionarPaso(siguiente);
                     if (siguiente.estado === 'bloqueado') {
                         this.$nextTick(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -913,8 +941,9 @@
                     }
                 },
 
-                async abrirModalActuado(catalogoId = null) {
+                async abrirModalActuado(catalogoId = null, fijo = false) {
                     this.modalActuadoOpen = true;
+                    this.modalActuadoFijo = !!fijo;
                     this.confirmarFaseModalOpen = false;
                     this.errorActuado = null;
                     this.formActuado = { catalogo_actuado_id: catalogoId ? String(catalogoId) : '', descripcion: '' };
@@ -925,13 +954,34 @@
                     await this.cargarCatalogoActuados();
                     if (catalogoId) this.verificarRequisitoAdjunto();
                 },
+                async abrirModalActividadControl() {
+                    await this.cargarCatalogoActuados();
+                    const cat = (this.catalogoActuados || []).find(c => c.codigo === 'ACT_ACTIVIDAD_CONTROL');
+                    if (!cat) {
+                        window.apiToast('error', 'No se encontró el tipo \"Actividad de control\". Ejecute el seeder de catálogo.');
+                        return;
+                    }
+                    await this.abrirModalActuado(cat.id, true);
+                },
                 cerrarModalActuado() {
                     this.confirmarFaseModalOpen = false;
                     this.modalActuadoOpen = false;
+                    this.modalActuadoFijo = false;
                 },
 
                 actuadoSeleccionado() {
                     return this.catalogoActuados.find(c => String(c.id) === String(this.formActuado.catalogo_actuado_id)) || null;
+                },
+
+                catalogoActuadosFiltrados() {
+                    const lista = this.catalogoActuados || [];
+                    if (this.modalActuadoFijo) {
+                        return lista.filter(c => String(c.id) === String(this.formActuado.catalogo_actuado_id));
+                    }
+                    if (this.pasoActivo === 'cierre') {
+                        return lista.filter(c => (c.codigo || '').startsWith('ACT_INFORME'));
+                    }
+                    return lista.filter(c => !(c.codigo || '').startsWith('ACT_INFORME'));
                 },
 
                 estadoActualEtiqueta() {
@@ -1947,6 +1997,8 @@
         }
     </script>
 @endsection
+
+
 
 
 

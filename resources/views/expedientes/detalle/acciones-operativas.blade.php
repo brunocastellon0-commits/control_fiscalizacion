@@ -19,10 +19,10 @@
             </span>
         </template>
 
-        <template x-if="!esEncargada() && catalogoCargado && catalogoActuados.length > 0">
+        <template x-if="!esEncargada() && catalogoCargado && catalogoActuados.length > 0 && pasoActivo !== 'cierre'">
             <span class="relative inline-flex group">
                 <button type="button" @click="abrirModalActuado()"
-                    :disabled="!pasoEditable()"
+                    :disabled="!puedeEmitirActuado()"
                     title="Registra un actuado formal según la etapa; no edita ni borra el historial"
                     class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-verde-profundo text-white text-xs font-medium hover:bg-verde-institucional transition disabled:opacity-50 disabled:cursor-not-allowed">
                     <i class="fa-solid fa-file-circle-plus"></i> Emitir actuado
