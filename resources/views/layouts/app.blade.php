@@ -263,8 +263,6 @@
 
                     <div class="flex-1 min-w-0"></div>
 
-                    @include('layouts.buscador')
-
                     <div class="hidden xl:block text-xs text-gris text-right whitespace-nowrap">
                         Consejo de la Magistratura <span class="text-gris/50">·</span> Control y Fiscalización
                     </div>

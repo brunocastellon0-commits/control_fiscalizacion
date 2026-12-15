@@ -1,7 +1,7 @@
 <div x-show="modalActuadoOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-grafito/60 p-4" x-cloak>
     <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-gris-claro" @click.away="cerrarModalActuado()">
         <div class="bg-verde-profundo text-white px-6 py-4 flex justify-between items-center">
-            <h3 class="font-bold text-base"><i class="fa-solid fa-file-signature text-verde-institucional mr-2"></i> Emitir actuado</h3>
+            <h3 class="font-bold text-base"><i class="fa-solid fa-file-signature text-verde-institucional mr-2"></i> <span x-text="modalActuadoFijo ? 'Emitir actuado de actividad de control' : 'Emitir actuado'"></span></h3>
             <button type="button" @click="cerrarModalActuado()" class="text-white/70 hover:text-white" aria-label="Cerrar">
                 <i class="fa-solid fa-xmark"></i>
             </button>
@@ -11,15 +11,16 @@
             <div>
                 <label class="block text-xs font-semibold text-grafito uppercase mb-1">Tipo de actuado <span class="text-[#F15A24]">*</span></label>
                 <select x-model="formActuado.catalogo_actuado_id" required @change="verificarRequisitoAdjunto()"
+                    :disabled="modalActuadoFijo"
                     title="Solo aparecen las actuaciones permitidas desde el estado actual del expediente."
-                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2.5 focus:border-verde-institucional focus:ring-verde-institucional text-grafito bg-white">
+                    class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2.5 focus:border-verde-institucional focus:ring-verde-institucional text-grafito bg-white disabled:bg-gris-claro/40 disabled:text-gris disabled:cursor-not-allowed">
                     <option value="">-- Seleccione una acción permitida --</option>
-                    <template x-for="cat in catalogoActuados" :key="cat.id">
+                    <template x-for="cat in catalogoActuadosFiltrados()" :key="cat.id">
                         <option :value="cat.id" x-text="cat.nombre + (cat.codigo ? ' (' + cat.codigo + ')' : '')"></option>
                     </template>
                 </select>
                 <p x-show="cargandoCatalogoActuados" class="text-xs text-gris mt-1"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Cargando actuaciones disponibles...</p>
-                <p x-show="!cargandoCatalogoActuados && catalogoActuados.length === 0" class="text-xs text-amber-700 mt-1">
+                <p x-show="!cargandoCatalogoActuados && catalogoActuadosFiltrados().length === 0" class="text-xs text-amber-700 mt-1">
                     No hay actuaciones disponibles para este expediente o su estado actual.
                 </p>
             </div>
@@ -81,3 +82,5 @@
         </div>
     </div>
 </div>
+
+

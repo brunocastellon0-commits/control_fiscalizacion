@@ -1,28 +1,41 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('titulo', 'Consulta del historial')
+@section('subtitulo', 'Información completa del expediente. Vista de solo lectura.')
 
 @section('contenido')
-    <div class="p-6" x-data="detalleHistorialOperativo({{ (int) $expedienteId }})" x-init="cargar()" x-cloak>
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
-            <div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <h1 class="text-2xl font-mono font-bold text-grafito" x-text="expediente?.nurej_code || 'Cargando...'"></h1>
-                    <span class="px-2 py-1 text-xs font-bold rounded bg-gris-claro text-gris">Solo consulta</span>
+    <div class="p-4 lg:p-5 flex flex-col gap-3 bg-[#E8EEEA] lg:h-[calc(100vh-4.5rem)]"
+        x-data="detalleHistorialOperativo({{ (int) $expedienteId }})" x-init="cargar()" x-cloak>
+
+        {{-- Cabecera --}}
+        <div
+            class="rounded-xl bg-[#0F4C3A] shadow-md px-5 py-4 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between shrink-0">
+            <div class="min-w-0">
+                <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/80">Expediente</p>
+                <div class="flex flex-wrap items-center gap-3 mt-0.5">
+                    <h1 class="text-2xl sm:text-3xl font-mono font-bold tracking-tight text-white"
+                        x-text="expediente?.nurej_code || 'Cargando...'"></h1>
+                    <span class="px-2.5 py-1 rounded-full bg-white/15 text-white text-[11px] font-semibold border border-white/20">
+                        Solo consulta
+                    </span>
                     <template x-if="expediente?.es_final">
-                        <span class="px-2 py-1 text-xs font-bold rounded bg-verde-institucional/10 text-verde-profundo">Expediente finalizado</span>
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-200/20 text-emerald-50 text-[11px] font-semibold border border-emerald-100/30">
+                            Expediente finalizado
+                        </span>
                     </template>
                 </div>
-                <p class="text-sm text-gris mt-1">Información completa del expediente. Esta vista no permite modificarlo ni descargar adjuntos.</p>
             </div>
-            <button type="button" @click="volver()"
-                class="inline-flex items-center gap-2 self-start px-4 py-2 rounded-lg border border-gris-claro bg-white text-sm font-semibold text-grafito hover:bg-gris-claro/40">
-                <i class="fa-solid fa-arrow-left"></i> Volver al historial
-            </button>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" @click="volver()"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-white text-sm font-medium hover:bg-white/20 transition">
+                    <i class="fa-solid fa-arrow-left"></i> Volver al historial
+                </button>
+            </div>
         </div>
 
         <template x-if="cargando">
-            <div class="bg-white rounded-xl shadow-sm p-10 text-center text-gris">
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-10 text-center text-gray-500">
                 <i class="fa-solid fa-spinner fa-spin text-2xl mr-2"></i> Cargando información...
             </div>
         </template>
@@ -36,166 +49,154 @@
         </template>
 
         <template x-if="!cargando && !error && expediente">
-            <div class="space-y-5">
+            <div class="flex-1 min-h-0 flex flex-col gap-3">
                 <template x-if="!expediente.es_final">
-                    <section class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
-                        <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro">
-                            <h2 class="text-sm font-bold text-grafito uppercase">
-                                <i class="fa-solid fa-list-check text-verde-institucional mr-2"></i> Etapa del expediente
-                            </h2>
+                    <section class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden shrink-0">
+                        <div class="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-100 flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-verde-profundo text-sm"></i>
+                            <h2 class="text-xs font-bold text-verde-profundo uppercase tracking-wide">Etapa del expediente</h2>
                         </div>
-                        <div class="p-4">
+                        <div class="p-3">
                             <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
                                 <template x-for="paso in expediente.pasos || []" :key="paso.codigo">
                                     <button type="button" @click="pasoSeleccionado = paso.codigo"
                                         class="rounded-lg border px-3 py-2 text-left text-xs transition"
                                         :class="pasoSeleccionado === paso.codigo
-                                            ? 'border-verde-institucional bg-verde-institucional/10 text-verde-profundo'
-                                            : 'border-gris-claro text-gris hover:border-verde-institucional/50'">
+                                            ? 'border-[#0F4C3A] bg-[#0F4C3A]/10 text-verde-profundo ring-1 ring-[#0F4C3A]/20'
+                                            : 'border-gray-200 text-gray-600 hover:border-[#0F4C3A]/40 hover:bg-gray-50'">
                                         <span class="block font-bold" x-text="`Paso ${paso.numero}: ${paso.nombre}`"></span>
                                         <span class="block mt-0.5" x-text="etiquetaPaso(paso.estado)"></span>
                                     </button>
                                 </template>
                             </div>
-                            <template x-if="pasoActual()">
-                                <div class="mt-4 rounded-lg bg-gris-claro/60 px-4 py-3 text-sm text-grafito">
-                                    <p class="font-semibold" x-text="`${pasoActual().nombre}: ${etiquetaPaso(pasoActual().estado)}`"></p>
-                                    <p class="text-xs text-gris mt-0.5" x-text="pasoActual().descripcion"></p>
-                                </div>
-                            </template>
                         </div>
                     </section>
                 </template>
 
-                <section class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
-                    <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro">
-                        <h2 class="text-sm font-bold text-grafito uppercase">
-                            <i class="fa-solid fa-circle-info text-verde-institucional mr-2"></i> Datos generales
-                        </h2>
-                    </div>
-                    <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">NURED</p>
-                            <p class="font-mono font-semibold text-grafito" x-text="expediente.nurej_code || '—'"></p>
+                <div class="grid grid-cols-1 lg:grid-cols-5 gap-3 flex-1 min-h-0">
+                    <section class="lg:col-span-2 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col min-h-0 overflow-hidden">
+                        <div class="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-100 flex items-center gap-2 shrink-0">
+                            <svg class="w-4 h-4 text-verde-profundo" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z" />
+                            </svg>
+                            <h2 class="text-xs font-bold text-verde-profundo uppercase tracking-wide">Datos generales</h2>
                         </div>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Fecha de ingreso</p>
-                            <p class="text-grafito" x-text="formatoFecha(expediente.fecha_ingreso)"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Origen de ingreso</p>
-                            <p class="text-grafito" x-text="expediente.via === 'INGRESO_DISTRITAL' ? 'Ingreso desde distrital' : (expediente.via === 'INGRESO_VERBAL' ? 'Ingreso verbal' : (expediente.via || '—'))"></p>
-                        </div>
-                        <template x-if="expediente.numero_hoja_ruta">
-                            <div>
-                                <p class="text-xs text-gris uppercase tracking-wide">Número de hoja de ruta</p>
-                                <p class="text-grafito" x-text="expediente.numero_hoja_ruta"></p>
-                            </div>
-                        </template>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Área</p>
-                            <p class="text-grafito" x-text="etiquetaNaturaleza(expediente.naturaleza)"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Reglamento</p>
-                            <p class="text-grafito" x-text="expediente.reglamento?.nombre || expediente.reglamento?.codigo || '—'"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Estado actual</p>
-                            <p class="text-grafito" x-text="expediente.estado_actual?.nombre || expediente.estado_actual?.codigo || '—'"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Responsable actual</p>
-                            <p class="text-grafito" x-text="nombreResponsable(expediente.asignacion_activa)"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gris uppercase tracking-wide">Registrado por</p>
-                            <p class="text-grafito" x-text="nombreResponsable(expediente.creador)"></p>
-                        </div>
-                        <div class="md:col-span-2">
-                            <p class="text-xs text-gris uppercase tracking-wide">Resumen de hechos</p>
-                            <p class="text-grafito whitespace-pre-line" x-text="expediente.resumen_hechos || '—'"></p>
-                        </div>
-                    </div>
-                </section>
 
-                <section class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
-                    <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro">
-                        <h2 class="text-sm font-bold text-grafito uppercase">
-                            <i class="fa-solid fa-users text-verde-institucional mr-2"></i> Partes procesales
-                        </h2>
-                    </div>
-                    <div class="p-4">
-                        <template x-if="(expediente.partes_vigentes || []).length === 0">
-                            <p class="text-sm text-gris text-center py-2">No hay partes registradas.</p>
-                        </template>
-                        <template x-if="(expediente.partes_vigentes || []).length > 0">
-                            <ul class="divide-y divide-gris-claro">
-                                <template x-for="parte in expediente.partes_vigentes" :key="parte.id">
-                                    <li class="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-2">
-                                        <span class="text-sm font-medium text-grafito" x-text="parte.nombre_completo || '—'"></span>
-                                        <span class="px-2 py-0.5 rounded bg-gris-claro text-gris text-xs font-semibold" x-text="parte.tipo || '—'"></span>
-                                    </li>
-                                </template>
-                            </ul>
-                        </template>
-                    </div>
-                </section>
-
-                <section class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
-                    <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro">
-                        <h2 class="text-sm font-bold text-grafito uppercase">
-                            <i class="fa-solid fa-hourglass-half text-verde-institucional mr-2"></i> Plazos
-                        </h2>
-                    </div>
-                    <div class="p-4">
-                        <template x-if="(expediente.plazos || []).length === 0">
-                            <p class="text-sm text-gris text-center py-2">No hay plazos registrados.</p>
-                        </template>
-                        <template x-if="(expediente.plazos || []).length > 0">
-                            <ul class="divide-y divide-gris-claro">
-                                <template x-for="plazo in expediente.plazos" :key="plazo.id">
-                                    <li class="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-2 text-sm">
-                                        <span class="font-medium text-grafito" x-text="plazo.tipo_plazo || 'Plazo'"></span>
-                                        <span class="text-gris" x-text="`${formatoFecha(plazo.fecha_inicio)} al ${formatoFecha(plazo.fecha_limite)}`"></span>
-                                        <span class="px-2 py-0.5 rounded bg-gris-claro text-gris text-xs font-semibold" x-text="plazo.estado || '—'"></span>
-                                    </li>
-                                </template>
-                            </ul>
-                        </template>
-                    </div>
-                </section>
-
-                <section class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
-                    <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro">
-                        <h2 class="text-sm font-bold text-grafito uppercase">
-                            <i class="fa-solid fa-clock text-verde-institucional mr-2"></i> Línea de tiempo de actuados
-                        </h2>
-                    </div>
-                    <div class="p-4">
-                        <template x-if="(expediente.actuados || []).length === 0">
-                            <p class="text-sm text-gris text-center py-2">Aún no hay actuados registrados.</p>
-                        </template>
-                        <template x-if="(expediente.actuados || []).length > 0">
-                            <ol class="space-y-4">
-                                <template x-for="actuado in expediente.actuados" :key="actuado.id">
-                                    <li class="flex items-start gap-3">
-                                        <span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-verde-profundo ring-2 ring-white"></span>
+                        <div class="p-3 overflow-y-auto">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <template x-for="c in campos()" :key="c.label">
+                                    <div class="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2.5 flex items-start gap-2.5">
+                                        <span class="w-8 h-8 rounded-lg bg-[#123A2D]/10 text-verde-profundo flex items-center justify-center shrink-0">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="c.icono" />
+                                            </svg>
+                                        </span>
                                         <div class="min-w-0">
-                                            <p class="text-sm font-semibold text-grafito"
-                                                x-text="actuado.tipo_actuado?.nombre || actuado.tipo_actuado?.codigo || 'Actuado'"></p>
-                                            <p class="text-xs text-gris" x-text="formatoFecha(actuado.fecha_hora)"></p>
-                                            <p class="text-sm text-grafito mt-0.5" x-text="actuado.descripcion || '—'"></p>
-                                            <p class="text-xs text-gris mt-0.5"
-                                                x-show="actuado.estado_nuevo?.nombre || actuado.estado_nuevo?.codigo"
-                                                x-text="'Estado: ' + (actuado.estado_nuevo?.nombre || actuado.estado_nuevo?.codigo || '')"></p>
+                                            <p class="text-[10px] font-semibold uppercase tracking-wide text-gray-500" x-text="c.label"></p>
+                                            <p class="text-[13px] font-semibold text-gray-800 break-words" :class="c.mono ? 'font-mono' : ''" x-text="c.valor"></p>
                                         </div>
-                                    </li>
+                                    </div>
                                 </template>
-                            </ol>
-                        </template>
-                    </div>
-                </section>
+                            </div>
+
+                            <div class="mt-3 rounded-lg border border-gray-200 overflow-hidden">
+                                <div class="px-3 py-2 bg-emerald-50/70 border-b border-emerald-100 flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa-solid fa-users text-verde-profundo text-xs"></i>
+                                        <h3 class="text-[11px] font-bold text-verde-profundo uppercase tracking-wide">Partes procesales</h3>
+                                    </div>
+                                    <span class="text-[10px] font-semibold text-gray-500" x-text="(expediente.partes_vigentes || []).length + ' registrada(s)'"></span>
+                                </div>
+                                <div class="p-2.5 space-y-1.5">
+                                    <template x-for="parte in (expediente.partes_vigentes || [])" :key="parte.id">
+                                        <div class="flex items-center gap-2 rounded-md border px-3 py-2"
+                                            :class="parte.tipo === 'DENUNCIANTE' ? 'bg-[#F4FBF6] border-[#BFE3CB]' : 'bg-[#FFF7F7] border-[#F2C9C9]'">
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide shrink-0"
+                                                :class="parte.tipo === 'DENUNCIANTE' ? 'bg-[#DCEBDD] text-verde-profundo' : 'bg-[#FDE8E8] text-[#991B1B]'"
+                                                x-text="parte.tipo === 'DENUNCIANTE' ? 'Denunciante' : 'Denunciado'"></span>
+                                            <span class="text-[13px] font-semibold break-words"
+                                                :class="parte.tipo === 'DENUNCIANTE' ? 'text-verde-profundo' : 'text-[#991B1B]'"
+                                                x-text="parte.nombre_completo || '-'"></span>
+                                        </div>
+                                    </template>
+                                    <p x-show="(expediente.partes_vigentes || []).length === 0" class="text-sm text-gray-500 text-center py-2">No hay partes registradas.</p>
+                                </div>
+                            </div>
+
+                            <div class="mt-3 rounded-lg border border-gray-200 overflow-hidden">
+                                <div class="px-3 py-2 bg-emerald-50/70 border-b border-emerald-100 flex items-center gap-2">
+                                    <i class="fa-solid fa-hourglass-half text-verde-profundo text-xs"></i>
+                                    <h3 class="text-[11px] font-bold text-verde-profundo uppercase tracking-wide">Plazos</h3>
+                                </div>
+                                <div class="p-2.5 space-y-1.5">
+                                    <template x-if="(expediente.plazos || []).length === 0">
+                                        <p class="text-sm text-gray-500 text-center py-2">No hay plazos registrados.</p>
+                                    </template>
+                                    <template x-for="plazo in (expediente.plazos || [])" :key="plazo.id">
+                                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
+                                            <span class="font-semibold text-gray-800" x-text="plazo.tipo_plazo || 'Plazo'"></span>
+                                            <span class="text-gray-600 text-xs" x-text="`${formatoFecha(plazo.fecha_inicio)} al ${formatoFecha(plazo.fecha_limite)}`"></span>
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-white text-gray-700 border border-gray-200 text-[10px] font-semibold" x-text="plazo.estado || '-'"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="lg:col-span-3 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col min-h-0 overflow-hidden">
+                        <div class="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-100 flex items-center justify-between gap-2 shrink-0">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-verde-profundo" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                <h2 class="text-xs font-bold text-verde-profundo uppercase tracking-wide">Historial de actuados</h2>
+                            </div>
+                            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white text-verde-profundo border border-emerald-100"
+                                x-text="(expediente.actuados || []).length + ' registro(s)'"></span>
+                        </div>
+                        <div class="flex-1 min-h-0 overflow-y-auto p-4">
+                            <template x-if="actuadosDescendentes().length === 0">
+                                <p class="text-sm text-gray-500 text-center py-4">Aún no hay actuados registrados en este expediente.</p>
+                            </template>
+                            <template x-if="actuadosDescendentes().length > 0">
+                                <ul class="space-y-2">
+                                    <template x-for="actuado in actuadosDescendentes()" :key="actuado.id">
+                                        <li class="p-3 rounded-lg border border-gray-200 border-l-[3px] flex items-start gap-3"
+                                            :class="(actuado.estado_anterior_id && actuado.estado_nuevo_id && actuado.estado_anterior_id !== actuado.estado_nuevo_id)
+                                                ? 'bg-verde-institucional/[0.04] border-l-verde-institucional'
+                                                : 'bg-azul-petroleo/[0.03] border-l-azul-petroleo'">
+                                            <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                                                :class="(actuado.estado_anterior_id && actuado.estado_nuevo_id && actuado.estado_anterior_id !== actuado.estado_nuevo_id)
+                                                    ? 'bg-verde-institucional/10 text-verde-profundo'
+                                                    : 'bg-azul-petroleo/10 text-azul-petroleo'">
+                                                <i class="fa-solid text-xs"
+                                                    :class="(actuado.estado_anterior_id && actuado.estado_nuevo_id && actuado.estado_anterior_id !== actuado.estado_nuevo_id)
+                                                        ? 'fa-arrow-right-arrow-left'
+                                                        : 'fa-file-signature'"></i>
+                                            </span>
+                                            <div class="min-w-0 flex-1">
+                                                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                                    <span class="text-[11px] font-extrabold uppercase tracking-wide text-[#065F46] bg-[#065F46]/15 px-2 py-0.5 rounded"
+                                                        x-text="formatoFecha(actuado.fecha_hora || actuado.created_at)"></span>
+                                                    <span class="text-sm font-semibold text-grafito"
+                                                        x-text="actuado.tipo_actuado?.nombre || actuado.tipo_actuado?.codigo || 'Actuado'"></span>
+                                                    <span x-show="actuado.estado_anterior_id && actuado.estado_nuevo_id && actuado.estado_anterior_id !== actuado.estado_nuevo_id"
+                                                        class="text-[10px] px-2 py-0.5 rounded-full bg-verde-institucional/10 text-verde-profundo font-bold uppercase">Cambio de fase</span>
+                                                </div>
+                                                <p class="text-xs text-gray-600 mt-0.5 break-words" x-text="actuado.descripcion || '-'"></p>
+                                                <p class="text-xs text-gray-500 mt-0.5" x-show="actuado.estado_nuevo?.nombre || actuado.estado_nuevo?.codigo"
+                                                    x-text="'Estado: ' + (actuado.estado_nuevo?.nombre || actuado.estado_nuevo?.codigo || '')"></p>
+                                            </div>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </template>
+                        </div>
+                    </section>
+                </div>
             </div>
         </template>
     </div>
@@ -235,7 +236,31 @@
 
                 etiquetaPaso(estado) {
                     const etiquetas = { completado: 'Completado', activo: 'En curso', bloqueado: 'Bloqueado' };
-                    return etiquetas[estado] || '—';
+                    return etiquetas[estado] || '-';
+                },
+
+                campos() {
+                    const exp = this.expediente || {};
+                    return [
+                        { label: 'NURED', valor: exp.nurej_code || '-', icono: 'M7 20l4-16m2 16l4-16M6 9h14M4 15h14', mono: true },
+                        { label: 'Fecha de ingreso', valor: this.formatoFecha(exp.fecha_ingreso), icono: 'M8 7V3m8 4V3M5 11h14M5 20h14a1 1 0 001-1V7a1 1 0 00-1-1H5a1 1 0 00-1 1v12a1 1 0 001 1z' },
+                        { label: 'Origen de ingreso', valor: exp.via === 'INGRESO_DISTRITAL' ? 'Ingreso desde distrital' : (exp.via === 'INGRESO_VERBAL' ? 'Ingreso verbal' : (exp.via || '-')), icono: 'M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z M15 11a3 3 0 11-6 0 3 3 0 016 0z' },
+                        { label: 'N.° de hoja de ruta', valor: exp.numero_hoja_ruta || '-', icono: 'M9 12h6m-6 4h6M7 4h7l5 5v11a1 1 0 01-1 1H7a2 2 0 01-2-2V6a2 2 0 012-2z' },
+                        { label: 'Área', valor: this.etiquetaNaturaleza(exp.naturaleza), icono: 'M3 7h18M3 12h18M3 17h18' },
+                        { label: 'Reglamento', valor: exp.reglamento?.nombre || exp.reglamento?.codigo || '-', icono: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253' },
+                        { label: 'Estado actual', valor: exp.estado_actual?.nombre || exp.estado_actual?.codigo || '-', icono: 'M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z' },
+                        { label: 'Responsable actual', valor: this.nombreResponsable(exp.asignacion_activa), icono: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM4 20a8 8 0 0116 0' },
+                        { label: 'Registrado por', valor: this.nombreResponsable(exp.creador), icono: 'M5.121 17.804A9 9 0 1118.88 17.8M15 11a3 3 0 11-6 0 3 3 0 016 0z' },
+                        { label: 'Resumen de hechos', valor: exp.resumen_hechos || '-', icono: 'M9 12h6m-6 4h6M7 4h7l5 5v11a1 1 0 01-1 1H7a2 2 0 01-2-2V6a2 2 0 012-2z' },
+                    ];
+                },
+
+                actuadosDescendentes() {
+                    return [...(this.expediente?.actuados || [])].sort((a, b) => {
+                        const fa = new Date(a.fecha_hora || a.created_at || 0).getTime();
+                        const fb = new Date(b.fecha_hora || b.created_at || 0).getTime();
+                        return fb - fa;
+                    });
                 },
 
                 etiquetaNaturaleza(naturaleza) {
@@ -245,7 +270,7 @@
                     if (naturaleza === 'ADMINISTRATIVA') {
                         return 'Administrativa';
                     }
-                    return '—';
+                    return '-';
                 },
 
                 nombreResponsable(dato) {
@@ -258,7 +283,7 @@
 
                 formatoFecha(valor) {
                     if (!valor) {
-                        return '—';
+                        return '-';
                     }
                     const fecha = new Date(valor);
                     if (Number.isNaN(fecha.getTime())) {

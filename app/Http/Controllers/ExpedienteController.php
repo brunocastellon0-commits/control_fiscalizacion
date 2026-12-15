@@ -206,7 +206,7 @@ class ExpedienteController extends Controller
     {
         $hijo = $this->nuredHijoService->crearHijo(
             padre: $expediente,
-            encargada: $request->user(),
+            actor: $request->user(),
             motivo: $request->input('motivo') ?? '',
             viaDestino: $request->input('via_destino'),
             ipOrigen: $request->ip(),

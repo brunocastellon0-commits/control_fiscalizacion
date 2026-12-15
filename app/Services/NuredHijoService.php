@@ -80,12 +80,12 @@ class NuredHijoService
      */
     public function crearHijo(
         Expediente $padre,
-        Usuario $encargada,
+        Usuario $actor,
         string $motivo,
         string $viaDestino,
         ?string $ipOrigen = null,
     ): Expediente {
-        return DB::transaction(function () use ($padre, $encargada, $motivo, $viaDestino, $ipOrigen) {
+        return DB::transaction(function () use ($padre, $actor, $motivo, $viaDestino, $ipOrigen) {
             $nuredHijo = $this->nuredGenerator->generarHijo($padre->id);
 
             $reglamentoDestino = $this->verificarDerivable($padre, $viaDestino);
@@ -101,7 +101,7 @@ class NuredHijoService
                 'estado_actual_id' => $estadoPendienteSorteo->id,
                 'resumen_hechos' => $padre->resumen_hechos,
                 'fecha_ingreso' => now(),
-                'creado_por' => $encargada->id,
+                'creado_por' => $actor->id,
             ]);
 
             $this->copiarPartesVigentes($padre, $hijo);
@@ -111,7 +111,7 @@ class NuredHijoService
             $this->actuadoService->registerActuado(
                 expediente: $padre,
                 catalogoActuado: $catalogoActuado,
-                emisor: $encargada,
+                emisor: $actor,
                 descripcion: $motivo,
                 metadatos: [
                     'expediente_hijo_id' => $hijo->id,
