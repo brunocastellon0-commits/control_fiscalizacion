@@ -130,6 +130,7 @@ class ExpedienteDemoSeeder extends Seeder
             $expediente = $expedienteService->aperturaCausa(
                 datos: [
                     'via' => Expediente::VIA_INGRESO_VERBAL,
+                    'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
                     'reglamento_id' => $reglamento->id,
                     'resumen_hechos' => static::TAG_DEMO.' '.$caso['resumen'],
                     'partes' => $caso['partes'],
@@ -153,6 +154,7 @@ class ExpedienteDemoSeeder extends Seeder
         $expediente = $expedienteService->aperturaCausa(
             datos: [
                 'via' => Expediente::VIA_INGRESO_VERBAL,
+                'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
                 'reglamento_id' => $reglamento->id,
                 'resumen_hechos' => static::TAG_DEMO.' Expediente en evaluacion: expediente con plazos abiertos para revisar documentacion.',
                 'partes' => [
@@ -189,6 +191,7 @@ class ExpedienteDemoSeeder extends Seeder
         $expediente = $expedienteService->aperturaCausa(
             datos: [
                 'via' => Expediente::VIA_INGRESO_VERBAL,
+                'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
                 'reglamento_id' => $reglamento->id,
                 'resumen_hechos' => static::TAG_DEMO.' Expediente con cadena de custodia completa: registro, sorteo y observacion.',
                 'partes' => [
@@ -237,6 +240,7 @@ class ExpedienteDemoSeeder extends Seeder
         $expediente = $expedienteService->aperturaCausa(
             datos: [
                 'via' => Expediente::VIA_INGRESO_VERBAL,
+                'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
                 'reglamento_id' => $reglamento->id,
                 'resumen_hechos' => static::TAG_PLAZOS.' Expediente de demostracion para validar la tarjeta de plazos y el semaforo.',
                 'partes' => [

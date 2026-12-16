@@ -40,66 +40,10 @@ class ActuadoService
     ) {}
 
     /**
-     * Mapea cada código de actuado del catálogo con el tipo de plazo que abre.
-     * Fuera de este mapa, el actuado no dispara ningún plazo.
-     *
-     * El reloj de investigación (EJECUCION) NO arranca con la admisión. En el
-     * Acuerdo 022 arranca al registrar el Cronograma de Trabajo; en los
-     * Acuerdos 054/055 arranca con el Visto Bueno a la Planificación
-     * (RN-04/RN-05). La admisión solo abre el plazo de planificación del
-     * Técnico (2 días hábiles para cargar el Cronograma).
+     * La configuración de plazos (qué abre/cierra) se administra en BD
+     * (`catalogo_actuados.abre_tipo_plazo` / `cierra_tipos_plazo`). Los flujos
+     * con reglas especiales siguen identificándose por código en este servicio.
      */
-    protected const MAPA_TIPO_PLAZO = [
-        'ACT_SORTEO_INICIAL' => 'EVALUACION',
-        'ACT_OBSERVACION' => 'SUBSANACION',
-        'ACT_ADMISION' => 'PLANIFICACION',
-        'ACT_CRONOGRAMA_TRABAJO' => 'EJECUCION',
-        'ACT_VISTO_BUENO_PLANIFICACION' => 'EJECUCION',
-        // Impugnaciones (RN-08)
-        'ACT_RECHAZO' => 'IMPUGNACION_REMITIR',                  // 1 día: el operador remite la impugnación
-        'ACT_SUBSANACION_RECHAZADA' => 'IMPUGNACION_REMITIR',    // Rechazo de subsanación: mismo reloj de impugnación
-        'ACT_SUBSANACION_ACEPTADA' => 'PLANIFICACION',           // 2 días: el operador planifica tras subsanar
-        'ACT_REMITIR_IMPUGNACION' => 'IMPUGNACION_RESOLVER',     // 3 días: el operador asignado resuelve
-        'ACT_RESOLUCION_REVOCA_RECHAZO' => 'PLANIFICACION',  // Revocación: retorna a planificación del operador
-        'ACT_DEVOLUCION_OBSERVACION' => 'PLANIFICACION',     // Devolución de la Encargada: reabre el plazo del operador
-    ];
-
-    /**
-     * B1.3 (AUD-0030): mapea cada código de actuado con los tipos de plazo que
-     * DEBE cerrar al emitirse, es decir, los relojes de la fase que el actuado
-     * concluye. Fuera de este mapa ningún plazo se cierra automáticamente: las
-     * pausas de descargos, las congelaciones por transparencia (SUSPENDIDO) y
-     * los relojes de fases todavía vivas quedan intactos.
-     *
-     * B1.4 (AUD-0031/0032): SUBSANACION se cierra con la aceptación de la
-     * subsanación (su salida de éxito). El archivo por abandono no figura
-     * aquí: transiciona el reloj a VENCIDO por sí mismo. Los relojes huérfanos
-     * de SUBSANACION fuera de la fase quedan fuera de alcance de B1.4
-     * (higiene documentada como hallazgo residual).
-     */
-    protected const MAPA_CIERRA_PLAZO = [
-        // Admisibilidad: salir de EN_EVALUACION concluye su reloj.
-        'ACT_ADMISION' => ['EVALUACION'],
-        'ACT_OBSERVACION' => ['EVALUACION'],
-        // Subsanación aceptada: concluye el reloj de la fase (B1.4, RN-03).
-        self::CODIGO_ACEPTACION_SUBSANACION => ['SUBSANACION'],
-        // Subsanación rechazada: cierra el reloj de la fase antes de abrir
-        // IMPUGNACION_REMITIR (RN-03 → RN-08).
-        'ACT_SUBSANACION_RECHAZADA' => ['SUBSANACION'],
-        // Investigación: el informe final concluye la ejecución.
-        'ACT_INFORME_FINAL' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
-        'ACT_INFORME_AUDITORIA_FINANCIERA_CON_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
-        'ACT_INFORME_AUDITORIA_FINANCIERA_SIN_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
-        'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
-        'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
-        'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
-        'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
-        'ACT_INFORME_AUDITORIA_JURIDICA_CON_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
-        'ACT_INFORME_AUDITORIA_JURIDICA_SIN_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
-        // Cierre jerárquico y formal: red de seguridad del reloj de ejecución.
-        'ACT_VISTO_BUENO_FINAL' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
-        'ACT_REPARTO_INSTITUCIONAL' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
-    ];
 
     /**
      * Registra un actuado de forma inmutable (append-only), transiciona el
@@ -445,6 +389,7 @@ class ActuadoService
      * Cuando se recibe una fecha límite explícita (MPA de AC054/055) esta
      * prevalece sobre el cálculo por días hábiles: el plazo pasa a límite
      * fijo, sin parámetro y con dias_habiles_otorgados 0 (informativo, RN-05).
+     * El inicio del reloj es el día hábil siguiente a la presentación.
      */
     protected function abrirPlazoSiAplica(
         Expediente $expediente,
@@ -495,20 +440,36 @@ class ActuadoService
 
         if ($fechaLimiteExplicita !== null) {
             $fechaLimite = $fechaLimiteExplicita->copy()->endOfDay();
+            $fechaInicio = $this->calculadoraPlazo->nextBusinessDay(now());
             $diasOtorgados = $parametro?->dias_habiles ?? 0;
         } else {
             $fechaLimite = $this->calculadoraPlazo->calculateDueDate(now(), $parametro->dias_habiles);
+            $fechaInicio = now();
             $diasOtorgados = $parametro->dias_habiles;
         }
+
+        $snapshot = [
+            'reglamento_id' => $expediente->reglamento_id,
+            'reglamento_codigo' => $expediente->reglamento?->codigo,
+            'reglamento_version' => $expediente->reglamento?->version,
+            'tipo_plazo' => $tipoPlazo,
+            'subtipo' => $parametro?->subtipo ?? $subtipo,
+            'modo_calculo' => $parametro?->modo_calculo ?? ($fechaLimiteExplicita !== null ? ParametroPlazo::MODO_FECHA_MPA : ParametroPlazo::MODO_DIAS_HABILES),
+            'dias_habiles' => $parametro?->dias_habiles,
+            'base_legal' => $parametro?->base_legal,
+        ];
 
         Plazo::create([
             'expediente_id' => $expediente->id,
             'tipo_plazo' => $tipoPlazo,
             'parametro_plazo_id' => $parametro?->id,
+            'reglamento_version_id' => $expediente->reglamento_id,
             'dias_habiles_otorgados' => $diasOtorgados,
-            'fecha_inicio' => now(),
+            'fecha_inicio' => $fechaInicio,
             'fecha_limite' => $fechaLimite,
+            'fecha_limite_origen' => $fechaLimiteExplicita !== null ? 'MPA' : 'CALCULADO',
             'estado' => 'VIGENTE',
+            'config_snapshot' => $snapshot,
             'actuado_disparador_id' => $actuado->id,
         ]);
     }
@@ -518,7 +479,7 @@ class ActuadoService
      */
     protected function resolveTipoPlazo(CatalogoActuado $catalogoActuado): ?string
     {
-        return static::MAPA_TIPO_PLAZO[$catalogoActuado->codigo] ?? null;
+        return $catalogoActuado->abre_tipo_plazo;
     }
 
     /**
@@ -538,7 +499,7 @@ class ActuadoService
         CatalogoActuado $catalogoActuado,
         Actuado $actuado,
     ): void {
-        $tipos = static::MAPA_CIERRA_PLAZO[$catalogoActuado->codigo] ?? [];
+        $tipos = is_array($catalogoActuado->cierra_tipos_plazo) ? $catalogoActuado->cierra_tipos_plazo : [];
 
         if ($tipos === []) {
             return;
@@ -590,7 +551,7 @@ class ActuadoService
             return;
         }
 
-        app(\App\Services\NuredHijoService::class)->crearHijo(
+        app(NuredHijoService::class)->crearHijo(
             padre: $expediente,
             actor: $emisor,
             motivo: 'Derivacion automatica por recomendacion de auditoria (informe tecnico).',
@@ -598,6 +559,7 @@ class ActuadoService
             ipOrigen: $ipOrigen,
         );
     }
+
     protected function resolveSubtipoEjecucion(Expediente $expediente): ?string
     {
         return $expediente->naturaleza;

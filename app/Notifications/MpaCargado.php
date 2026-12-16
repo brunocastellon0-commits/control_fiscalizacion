@@ -33,17 +33,17 @@ class MpaCargado extends Notification
     public function toArray(object $notifiable): array
     {
         return [
-            'titulo' => 'MPA cargado, pendiente de Visto Bueno',
+            'titulo' => 'MPA cargado',
             'detalle' => sprintf(
-                'El expediente %s tiene un MPA cargado. Requiere su Visto Bueno para iniciar la investigación.',
-                $this->expediente->nurej_code,
+                'El expediente %s tiene un MPA cargado. El auditor continúa trabajando; puede revisarlo y dar el Visto Bueno desde la bandeja de supervisión.',
+                $this->expediente->nured_code,
             ),
             'tipo' => 'MPA_CARGADO',
             'expediente_id' => $this->expediente->id,
             'actuado_id' => $this->actuado->id,
             'descripcion' => $this->descripcion,
             'adjunto_id' => $this->adjunto?->id,
-            'requiere_accion' => true,
+            'requiere_accion' => false,
         ];
     }
 }

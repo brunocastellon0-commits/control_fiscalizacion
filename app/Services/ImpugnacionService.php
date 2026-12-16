@@ -300,7 +300,7 @@ class ImpugnacionService
             titulo: 'Impugnación pendiente de resolución',
             detalle: sprintf(
                 'El expediente %s fue remitido por impugnación. Debe resolverla (ratificar o revocar el rechazo) dentro del plazo.',
-                $expediente->nurej_code,
+                $expediente->nured_code,
             ),
             categoria: 'impugnacion',
             adjunto: $adjunto,

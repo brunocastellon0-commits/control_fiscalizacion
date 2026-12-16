@@ -20,10 +20,14 @@ class CatalogoEstado extends Model
         'nombre',
         'estado_padre_id',
         'es_final',
+        'activo',
+        'es_critico',
     ];
 
     protected $casts = [
         'es_final' => 'boolean',
+        'activo' => 'boolean',
+        'es_critico' => 'boolean',
     ];
 
     public function padre(): BelongsTo
@@ -39,5 +43,15 @@ class CatalogoEstado extends Model
     public function expedientes(): HasMany
     {
         return $this->hasMany(Expediente::class, 'estado_actual_id');
+    }
+
+    public function actuadosOrigen(): HasMany
+    {
+        return $this->hasMany(CatalogoActuado::class, 'estado_origen_id');
+    }
+
+    public function actuadosDestino(): HasMany
+    {
+        return $this->hasMany(CatalogoActuado::class, 'estado_destino_id');
     }
 }

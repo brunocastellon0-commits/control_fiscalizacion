@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="utf-8">
-    <title>Carátula oficial — {{ $expediente->nurej_code }}</title>
+    <title>Carátula oficial — {{ $expediente->nured_code }}</title>
 
     <style>
         @page {
@@ -242,7 +242,7 @@
 
     <div class="nurej">
         <small>NURED</small>
-        {{ $expediente->nurej_code }}
+        {{ $expediente->nured_code }}
     </div>
 
     <div class="seccion">Identificación procesal</div>
@@ -250,7 +250,7 @@
     <table class="datos">
         <tr>
             <th>NURED padre</th>
-            <td>{{ $expediente->padre?->nurej_code ?? 'Sin NURED padre' }}</td>
+            <td>{{ $expediente->padre?->nured_code ?? 'Sin NURED padre' }}</td>
         </tr>
         <tr>
             <th>NURED derivados</th>
@@ -258,7 +258,7 @@
                 @if ($expediente->hijos->isEmpty())
                     Sin derivaciones registradas
                 @else
-                    {{ $expediente->hijos->pluck('nurej_code')->implode(', ') }}
+                    {{ $expediente->hijos->pluck('nured_code')->implode(', ') }}
                 @endif
             </td>
         </tr>
@@ -361,7 +361,7 @@
 
     <div class="pie">
         Documento emitido el {{ $generadoEn->format('d/m/Y \a \l\a\s H:i') }}.
-        La información consignada proviene del expediente {{ $expediente->nurej_code }} y se encuentra
+        La información consignada proviene del expediente {{ $expediente->nured_code }} y se encuentra
         respaldada por la cadena de actuados inmutables del sistema.
     </div>
 

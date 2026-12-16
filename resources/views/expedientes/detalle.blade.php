@@ -741,6 +741,7 @@
                         return;
                     }
                     this.pasoActivo = paso.codigo;
+                    this.guardarPasoActivo();
                     this.seccionActiva = 'resumen';
                     this.trazabilidadAbierta = false;
                     this.avisoPaso = paso.estado === 'completado' && paso.codigo !== 'recepcion'
@@ -863,13 +864,23 @@
                     const activo = this.pasoActivoServicio();
                     if (activo) {
                         this.pasoActivo = activo.codigo;
+                        this.guardarPasoActivo();
                         this.avisoPaso = null;
                         return;
                     }
                     const completados = this.pasos.filter(paso => paso.estado === 'completado');
                     if (completados.length > 0) {
                         this.pasoActivo = completados[completados.length - 1].codigo;
+                        this.guardarPasoActivo();
                         this.avisoPaso = null;
+                    }
+                },
+
+                guardarPasoActivo() {
+                    try {
+                        sessionStorage.setItem(`paso-activo-${this.expedienteId}`, this.pasoActivo);
+                    } catch (e) {
+                        return;
                     }
                 },
 
@@ -897,15 +908,20 @@
                         if (ok) {
                             this.expediente = data.data || data;
 
-                            // Primera apertura de un expediente aún no recepcionado:
-                            // se emitió el actuado de recepción y se abre en el Paso 1.
+                            const pasosValidos = ['recepcion', 'admisibilidad', 'planificacion', 'ejecucion', 'cierre'];
+                            let pasoGuardado = null;
+                            try {
+                                pasoGuardado = sessionStorage.getItem(`paso-activo-${this.expedienteId}`);
+                            } catch (e) {
+                                pasoGuardado = null;
+                            }
+                            this.pasoActivo = pasosValidos.includes(pasoGuardado)
+                                ? pasoGuardado
+                                : (data?.meta?.paso_activo_inicial || 'recepcion');
+                            this.seccionActiva = 'resumen';
+                            this.avisoPaso = null;
                             if (data?.meta?.recepcion_registrada === true) {
-                                this.pasoActivo = 'recepcion';
-                                this.seccionActiva = 'resumen';
-                                this.avisoPaso = null;
                                 this.mostrarModalRecepcion = true;
-                            } else {
-                                this.sincronizarPasoActivo({ forzar: true });
                             }
                         } else if (status === 403) {
                             window.apiToast('error', data?.message || 'No tiene permisos para ver este expediente.');

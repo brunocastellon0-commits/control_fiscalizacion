@@ -45,7 +45,7 @@ function planificacionSemilla(): array
         'rol_id' => $rolTecnico->id,
         'reglamento_id' => null,
         'estado_origen_id' => $planificacion->id,
-        'estado_destino_id' => $pendienteVb->id,
+        'estado_destino_id' => $ejecucion->id,
         'es_automatico' => false,
         'requiere_adjunto' => true,
     ]);
@@ -57,7 +57,7 @@ function planificacionSemilla(): array
         'rol_id' => $rolAudJuridico->id,
         'reglamento_id' => null,
         'estado_origen_id' => $planificacion->id,
-        'estado_destino_id' => $pendienteVb->id,
+        'estado_destino_id' => $ejecucion->id,
         'es_automatico' => false,
         'requiere_adjunto' => true,
     ]);
@@ -68,8 +68,8 @@ function planificacionSemilla(): array
         'fase' => 'PLANIFICACION',
         'rol_id' => $rolEncargada->id,
         'reglamento_id' => null,
-        'estado_origen_id' => $pendienteVb->id,
-        'estado_destino_id' => $ejecucion->id,
+        'estado_origen_id' => null,
+        'estado_destino_id' => null,
         'es_automatico' => false,
         'requiere_adjunto' => false,
     ]);
@@ -249,13 +249,21 @@ it('el Auditor Jurídico de AC054 carga el MPA con la fecha límite dinámica en
 
     $expediente->refresh();
 
-    expect($expediente->estado_actual_id)->toBe($semilla['pendienteVb']->id);
+    expect($expediente->estado_actual_id)->toBe($semilla['ejecucion']->id);
 
     $asignacionActiva = $expediente->asignacionActiva()->first();
     expect($asignacionActiva)->not->toBeNull()
-        ->and($asignacionActiva->usuario_id)->toBe($semilla['encargada']->id);
+        ->and($asignacionActiva->usuario_id)->toBe($semilla['audJuridico']->id);
 
     expect($actuado->contenido[PlanificacionService::METADATO_FECHA_LIMITE])->toBe('2026-10-15');
+
+    $plazoEjecucion = $expediente->plazos()->where('tipo_plazo', 'EJECUCION')->first();
+    expect($plazoEjecucion)->not->toBeNull()
+        ->and($plazoEjecucion->estado)->toBe('VIGENTE')
+        ->and($plazoEjecucion->fecha_inicio->toDateString())->toBe('2026-09-11')
+        ->and($plazoEjecucion->fecha_limite->toDateString())->toBe('2026-10-15')
+        ->and($plazoEjecucion->dias_habiles_otorgados)->toBe(0)
+        ->and($plazoEjecucion->parametro_plazo_id)->toBeNull();
 
     Notification::assertSentTo($semilla['encargada'], MpaCargado::class);
     Notification::assertNotSentTo($semilla['audJuridico'], MpaCargado::class);
@@ -389,7 +397,7 @@ it('el Cronograma de AC022 ya no requiere Visto Bueno: la Encargada no puede apr
     Carbon::setTestNow();
 });
 
-it('el Visto Bueno sobre MPA abre EJECUCION con la fecha límite dinámica exacta', function () {
+it('el Visto Bueno sobre MPA solo registra la revisión sin alterar estado, bandeja ni reloj', function () {
     Carbon::setTestNow('2026-09-10 10:00:00');
     Storage::fake('local');
 
@@ -399,32 +407,43 @@ it('el Visto Bueno sobre MPA abre EJECUCION con la fecha límite dinámica exact
 
     Sanctum::actingAs($semilla['audJuridico'], ['*']);
 
-    $this->postJson("/api/expedientes/{$expediente->id}/planificacion", [
+    $mpa = Actuado::findOrFail((int) $this->postJson("/api/expedientes/{$expediente->id}/planificacion", [
         'descripcion' => 'MPA con el alcance de la auditoria y su cronograma (test).',
         'fecha_limite_propuesta' => '2026-10-15',
         'adjunto' => UploadedFile::fake()->create('mpa.pdf', 100, 'application/pdf'),
-    ])->assertCreated();
+    ])->assertCreated()->json('data.id'));
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->post("/api/expedientes/{$expediente->id}/planificacion/visto-bueno", [
-        'adjunto' => UploadedFile::fake()->create('visto-bueno.pdf', 100, 'application/pdf'),
-    ], ['Accept' => 'application/json'])->assertCreated()
-        ->assertJsonPath('data.estado_nuevo.codigo', 'EN_EJECUCION');
+    $this->postJson("/api/expedientes/{$expediente->id}/planificacion/visto-bueno", [
+        'descripcion' => 'Visto Bueno de control sobre el MPA (test).',
+    ])->assertCreated()
+        ->assertJsonPath('data.tipo_actuado.codigo', PlanificacionService::CODIGO_ACT_VISTO_BUENO)
+        ->assertJsonPath('data.estado_nuevo.codigo', PlanificacionService::ESTADO_EJECUCION);
 
     $expediente->refresh();
 
     expect($expediente->estado_actual_id)->toBe($semilla['ejecucion']->id);
 
     $asignacionActiva = $expediente->asignacionActiva()->first();
-    expect($asignacionActiva->usuario_id)->toBe($semilla['audJuridico']->id);
+    expect($asignacionActiva)->not->toBeNull()
+        ->and($asignacionActiva->usuario_id)->toBe($semilla['audJuridico']->id);
 
-    $plazoEjecucion = $expediente->plazos()->where('tipo_plazo', 'EJECUCION')->first();
-    expect($plazoEjecucion)->not->toBeNull()
-        ->and($plazoEjecucion->estado)->toBe('VIGENTE')
-        ->and($plazoEjecucion->fecha_limite->toDateString())->toBe('2026-10-15')
-        ->and($plazoEjecucion->dias_habiles_otorgados)->toBe(0)
-        ->and($plazoEjecucion->parametro_plazo_id)->toBeNull();
+    $plazosEjecucion = $expediente->plazos()->where('tipo_plazo', 'EJECUCION')->get();
+    expect($plazosEjecucion)->toHaveCount(1)
+        ->and($plazosEjecucion->first()->estado)->toBe('VIGENTE')
+        ->and($plazosEjecucion->first()->fecha_inicio->toDateString())->toBe('2026-09-11')
+        ->and($plazosEjecucion->first()->fecha_limite->toDateString())->toBe('2026-10-15')
+        ->and($plazosEjecucion->first()->dias_habiles_otorgados)->toBe(0)
+        ->and($plazosEjecucion->first()->parametro_plazo_id)->toBeNull();
+
+    $mpa->refresh();
+    expect($mpa->revisado_por)->toBe($semilla['encargada']->id)
+        ->and($mpa->revisado_en)->not->toBeNull();
+
+    $this->postJson("/api/expedientes/{$expediente->id}/planificacion/visto-bueno", [
+        'descripcion' => 'Segundo Visto Bueno sobre el mismo MPA (test).',
+    ])->assertForbidden();
 
     Carbon::setTestNow();
 });
@@ -500,7 +519,7 @@ it('la Encargada no puede devolver un Cronograma de AC022 porque ya está en Eje
     Carbon::setTestNow();
 });
 
-it('la Encargada devuelve el MPA de AC054 y la bandeja vuelve al Auditor Jurídico', function () {
+it('la Encargada no devuelve el MPA de AC054: la revisión es solo Visto Bueno', function () {
     Carbon::setTestNow('2026-09-10 10:00:00');
     Storage::fake('local');
 
@@ -518,23 +537,27 @@ it('la Encargada devuelve el MPA de AC054 y la bandeja vuelve al Auditor Jurídi
 
     Sanctum::actingAs($semilla['encargada'], ['*']);
 
-    $this->post("/api/expedientes/{$expediente->id}/planificacion/devolver", [
-        'adjunto' => UploadedFile::fake()->create('devolucion.pdf', 100, 'application/pdf'),
-    ], ['Accept' => 'application/json'])->assertCreated()
-        ->assertJsonPath('data.tipo_actuado.codigo', PlanificacionService::CODIGO_ACT_DEVOLUCION)
-        ->assertJsonPath('data.estado_nuevo.codigo', 'EN_PLANIFICACION');
+    $this->postJson("/api/expedientes/{$expediente->id}/planificacion/devolver", [
+        'justificacion' => 'Intento de devolución de un MPA que ya está en ejecución (test).',
+    ])->assertForbidden();
 
     $expediente->refresh();
 
-    expect($expediente->estado_actual_id)->toBe($semilla['planificacion']->id);
+    expect($expediente->estado_actual_id)->toBe($semilla['ejecucion']->id);
 
     $asignacionActiva = $expediente->asignacionActiva()->first();
     expect($asignacionActiva)->not->toBeNull()
         ->and($asignacionActiva->usuario_id)->toBe($semilla['audJuridico']->id);
 
-    $plazoPlanificacion = $expediente->plazos()->where('tipo_plazo', 'PLANIFICACION')->where('estado', 'VIGENTE')->first();
-    expect($plazoPlanificacion)->not->toBeNull()
-        ->and($plazoPlanificacion->dias_habiles_otorgados)->toBe(2);
+    $actuadosDevolucion = $expediente->actuados()
+        ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', PlanificacionService::CODIGO_ACT_DEVOLUCION))
+        ->count();
+
+    expect($actuadosDevolucion)->toBe(0);
+
+    $plazoEjecucion = $expediente->plazos()->where('tipo_plazo', 'EJECUCION')->first();
+    expect($plazoEjecucion)->not->toBeNull()
+        ->and($plazoEjecucion->fecha_limite->toDateString())->toBe('2026-10-15');
 
     Carbon::setTestNow();
 });

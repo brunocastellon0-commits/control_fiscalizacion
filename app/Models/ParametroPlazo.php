@@ -8,6 +8,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ParametroPlazo extends Model
 {
+    public const MODO_DIAS_HABILES = 'DIAS_HABILES';
+
+    public const MODO_FECHA_MPA = 'FECHA_MPA';
+
+    public const MODOS = [
+        self::MODO_DIAS_HABILES,
+        self::MODO_FECHA_MPA,
+    ];
+
     protected $table = 'parametros_plazo';
 
     public $timestamps = false;
@@ -16,14 +25,17 @@ class ParametroPlazo extends Model
         'reglamento_id',
         'tipo_plazo',
         'subtipo',
+        'modo_calculo',
         'dias_habiles',
         'base_legal',
+        'config',
         'activo',
     ];
 
     protected $casts = [
         'dias_habiles' => 'integer',
         'activo' => 'boolean',
+        'config' => 'array',
     ];
 
     public function reglamento(): BelongsTo

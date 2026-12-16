@@ -71,6 +71,7 @@ class ExpedienteMasaSorteoSeeder extends Seeder
                 $expediente = $expedienteService->aperturaCausa(
                     datos: [
                         'via' => Expediente::VIA_INGRESO_VERBAL,
+                        'naturaleza' => Expediente::NATURALEZA_JURISDICCIONAL,
                         'reglamento_id' => $reglamento->id,
                         'resumen_hechos' => static::TAG_DEMO_MASA.' '.$resumen,
                         'partes' => [

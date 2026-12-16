@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Sorteo probabilístico no predictivo basado en pesos por especialidad.
  *
- * Modelo SIREJ (Órgano Judicial de Bolivia) adaptado: la Encargada ya no
+ * Modelo SIREJ (órgano Judicial de Bolivia) adaptado: la Encargada ya no
  * elige destinatario; el sistema balancea la carga por reglamento usando la
  * tabla `sorteo_pesos` (desacoplada del COUNT de expedientes).
  *
@@ -26,8 +26,7 @@ use Illuminate\Validation\ValidationException;
 class SorteoAlgorithmService
 {
     /**
-     * Mapeo reglamento -> rol que participa del sorteo. La vía del
-     * expediente registra solo el origen del ingreso y no interviene aquí.
+     * Mapeo reglamento -> rol (fallback legacy cuando el reglamento no tiene rol_sorteo_id configurado).
      */
     protected const MAPA_REGLAMENTO_ROL = [
         Reglamento::CODIGO_AC_022 => Rol::CODIGO_TECNICO,
@@ -72,9 +71,16 @@ class SorteoAlgorithmService
      */
     public function rolParaReglamento(Reglamento $reglamento): string
     {
-        return static::MAPA_REGLAMENTO_ROL[$reglamento->codigo] ?? throw ValidationException::withMessages([
-            'reglamento' => 'Reglamento no soportado para el sorteo: '.$reglamento->codigo,
-        ]);
+        $rolSorteo = $reglamento->relationLoaded('rolSorteo') ? $reglamento->rolSorteo : $reglamento->rolSorteo()->first();
+        $codigo = $rolSorteo?->codigo ?? (static::MAPA_REGLAMENTO_ROL[$reglamento->codigo] ?? null);
+
+        if (! in_array($codigo, [Rol::CODIGO_TECNICO, Rol::CODIGO_AUD_JURIDICO, Rol::CODIGO_AUD_FINANCIERO], true)) {
+            throw ValidationException::withMessages([
+                'reglamento' => 'El reglamento no tiene un rol de sorteo válido configurado (Técnico, Auditor Jurídico o Auditor Financiero).',
+            ]);
+        }
+
+        return $codigo;
     }
 
     /**
@@ -119,84 +125,53 @@ class SorteoAlgorithmService
             fn (Usuario $usuario) => (int) $pesos->get($usuario->id, 0),
         );
 
-        $entradas = [];
-
-        foreach ($candidatos as $candidato) {
-            $pesoCandidato = (int) $pesos->get($candidato->id, 0);
-
-            $entradas[] = [
-                'usuario' => $candidato,
-                'peso' => $pesoCandidato,
-                'tickets' => ($pesoMaximo - $pesoCandidato) + 1,
-            ];
-        }
-
-        return $entradas;
+        return $candidatos
+            ->map(fn (Usuario $usuario) => [
+                'usuario' => $usuario,
+                'peso' => (int) $pesos->get($usuario->id, 0),
+                'tickets' => ($pesoMaximo - (int) $pesos->get($usuario->id, 0)) + 1,
+            ])
+            ->values()
+            ->all();
     }
 
     /**
-     * Incrementa en +1 el peso del ganador para el reglamento (upsert).
-     *
-     * Usa ON DUPLICATE KEY UPDATE de MySQL para que el contador sea atómico
-     * ante sorteos concurrentes sobre el mismo candidato (DB::raw justificado
-     * por atomicidad; valores controlados, sin input de usuario).
-     */
-    protected function incrementarPeso(Usuario $ganador, int $reglamentoId): void
-    {
-        $ahora = now();
-
-        SorteoPeso::query()->upsert(
-            values: [
-                'usuario_id' => $ganador->id,
-                'reglamento_id' => $reglamentoId,
-                'peso' => 1,
-                'created_at' => $ahora,
-                'updated_at' => $ahora,
-            ],
-            uniqueBy: ['usuario_id', 'reglamento_id'],
-            update: [
-                'peso' => DB::raw('peso + 1'),
-                'updated_at' => $ahora,
-            ],
-        );
-    }
-
-    /**
-     * Selecciona el ganador mediante ruleta ponderada por tickets.
+     * Selecciona un ganador al azar ponderado por tickets.
      *
      * @param  array<int, array{usuario: Usuario, peso: int, tickets: int}>  $entradas
      */
     protected function seleccionarGanador(array $entradas): Usuario
     {
         $totalTickets = array_sum(array_column($entradas, 'tickets'));
-        $tiro = $this->lanzarDado($totalTickets);
+        $random = $this->randomInt
+            ? ($this->randomInt)($totalTickets)
+            : random_int(1, $totalTickets);
 
         $acumulado = 0;
 
         foreach ($entradas as $entrada) {
             $acumulado += $entrada['tickets'];
 
-            if ($tiro <= $acumulado) {
+            if ($random <= $acumulado) {
                 return $entrada['usuario'];
             }
         }
 
-        $ultima = $entradas[array_key_last($entradas)];
-
-        return $ultima['usuario'];
+        return $entradas[array_key_last($entradas)]['usuario'];
     }
 
     /**
-     * Devuelve un entero aleatorio en [1, $max]. Con RNG inyectado en tests.
+     * Incrementa el peso del ganador (+1) para ese reglamento. El upsert
+     * atómico con ON DUPLICATE KEY UPDATE es compatible con MySQL/InnoDB y
+     * evita colisiones bajo sorteo en lote.
      */
-    protected function lanzarDado(int $max): int
+    protected function incrementarPeso(Usuario $ganador, int $reglamentoId): void
     {
-        if ($this->randomInt !== null) {
-            $random = $this->randomInt;
-
-            return $random($max);
-        }
-
-        return random_int(1, $max);
+        DB::statement(
+            'INSERT INTO `sorteo_pesos` (`usuario_id`, `reglamento_id`, `peso`, `created_at`, `updated_at`) '
+                .'VALUES (?, ?, 1, NOW(), NOW()) '
+                .'ON DUPLICATE KEY UPDATE `peso` = `peso` + 1, `updated_at` = NOW()',
+            [$ganador->id, $reglamentoId],
+        );
     }
 }

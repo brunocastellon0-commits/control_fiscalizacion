@@ -1,15 +1,17 @@
 <?php
 
 /**
- * Panel del Administrador — propiedad de BRAYAN (COORDINACION §2.1).
- * Usuarios, feriados, monitoreo y catálogo de requisitos admin.
- * Migrado desde routes/api.php en la tarea B0.1 (Bruno); a partir de ese
- * cambio, solo Brayan edita este archivo.
+ * Panel del Administrador — API admin (módulo reglamentos/parametrización ampliado).
+ * Nota: originalmente propiedad de BRAYAN (COORDINACION B2.1); intervenido por instrucción explícita del usuario.
  */
 
+use App\Http\Controllers\Administrador\AdminCatalogoActuadosController;
+use App\Http\Controllers\Administrador\AdminCatalogoEstadosController;
 use App\Http\Controllers\Administrador\AdminDashboardController;
 use App\Http\Controllers\Administrador\AdminFeriadosController;
 use App\Http\Controllers\Administrador\AdminMonitoreoController;
+use App\Http\Controllers\Administrador\AdminParametrosPlazoController;
+use App\Http\Controllers\Administrador\AdminReglamentosController;
 use App\Http\Controllers\Administrador\AdminRequisitosController;
 use App\Http\Controllers\Administrador\AdminUsuariosController;
 use App\Http\Controllers\UsuarioController;
@@ -40,6 +42,36 @@ Route::get('/admin/requisitos', [AdminRequisitosController::class, 'index']);
 Route::post('/admin/requisitos', [AdminRequisitosController::class, 'store']);
 Route::put('/admin/requisitos/{requisito}', [AdminRequisitosController::class, 'update']);
 Route::delete('/admin/requisitos/{requisito}', [AdminRequisitosController::class, 'destroy']);
+
+// Catálogo de tipos de actuado (parametrizable)
+Route::get('/admin/catalogo-actuados', [AdminCatalogoActuadosController::class, 'index']);
+Route::post('/admin/catalogo-actuados', [AdminCatalogoActuadosController::class, 'store']);
+Route::put('/admin/catalogo-actuados/{catalogoActuado}', [AdminCatalogoActuadosController::class, 'update']);
+Route::delete('/admin/catalogo-actuados/{catalogoActuado}', [AdminCatalogoActuadosController::class, 'destroy']);
+
+// Reglamentos (versionado, publicación, vigencia, documento normativo)
+Route::get('/admin/reglamentos', [AdminReglamentosController::class, 'index']);
+Route::post('/admin/reglamentos', [AdminReglamentosController::class, 'store']);
+Route::get('/admin/reglamentos/{reglamento}', [AdminReglamentosController::class, 'show']);
+Route::put('/admin/reglamentos/{reglamento}', [AdminReglamentosController::class, 'update']);
+Route::post('/admin/reglamentos/{reglamento}/publicar', [AdminReglamentosController::class, 'publicar']);
+Route::post('/admin/reglamentos/{reglamento}/historico', [AdminReglamentosController::class, 'marcarHistorico']);
+Route::post('/admin/reglamentos/{reglamento}/vigente', [AdminReglamentosController::class, 'marcarVigente']);
+Route::post('/admin/reglamentos/{reglamento}/nueva-version', [AdminReglamentosController::class, 'nuevaVersion']);
+Route::post('/admin/reglamentos/{reglamento}/documento', [AdminReglamentosController::class, 'subirDocumento']);
+Route::get('/admin/reglamentos/{reglamento}/documento', [AdminReglamentosController::class, 'descargarDocumento']);
+
+// Catálogo de estados
+Route::get('/admin/catalogo-estados', [AdminCatalogoEstadosController::class, 'index']);
+Route::post('/admin/catalogo-estados', [AdminCatalogoEstadosController::class, 'store']);
+Route::put('/admin/catalogo-estados/{catalogoEstado}', [AdminCatalogoEstadosController::class, 'update']);
+Route::delete('/admin/catalogo-estados/{catalogoEstado}', [AdminCatalogoEstadosController::class, 'destroy']);
+
+// Parámetros de plazo
+Route::get('/admin/parametros-plazo', [AdminParametrosPlazoController::class, 'index']);
+Route::post('/admin/parametros-plazo', [AdminParametrosPlazoController::class, 'store']);
+Route::put('/admin/parametros-plazo/{parametroPlazo}', [AdminParametrosPlazoController::class, 'update']);
+Route::delete('/admin/parametros-plazo/{parametroPlazo}', [AdminParametrosPlazoController::class, 'destroy']);
 
 // Monitoreo administrativo
 Route::get('/admin/monitoreo', [AdminMonitoreoController::class, 'index']);

@@ -18,14 +18,7 @@ class ReglamentoController extends Controller
     {
         $this->authorize('verCatalogoReglamentos', Expediente::class);
 
-        $hoy = now()->toDateString();
-
-        $reglamentos = Reglamento::where('activo', true)
-            ->whereDate('vigente_desde', '<=', $hoy)
-            ->where(function ($query) use ($hoy) {
-                $query->whereNull('vigente_hasta')
-                    ->orWhereDate('vigente_hasta', '>=', $hoy);
-            })
+        $reglamentos = Reglamento::elegiblesApertura()
             ->select('id', 'codigo', 'nombre', 'version')
             ->orderBy('codigo')
             ->get();

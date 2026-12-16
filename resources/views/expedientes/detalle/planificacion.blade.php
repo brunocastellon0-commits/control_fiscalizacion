@@ -12,7 +12,7 @@
 
     <div class="p-4 space-y-4">
         <p class="text-xs text-gris">
-            El Técnico carga el Cronograma de Trabajo (Acuerdo 022) y los Auditores registran el MPA (Acuerdos 054 y 055). La Encargada debe otorgar el Visto Bueno para iniciar la investigación.
+            El Técnico carga el Cronograma de Trabajo (Acuerdo 022) y los Auditores registran el MPA (Acuerdos 054 y 055). La ejecución arranca al registrar la planificación; la Encargada revisa y da el Visto Bueno desde su bandeja de supervisión.
         </p>
 
         <template x-if="actuadoDe('ACT_CRONOGRAMA_TRABAJO') || actuadoDe('ACT_MPA')">
@@ -50,7 +50,7 @@
             <p x-show="errorPlanificacion" x-text="errorPlanificacion" class="text-sm text-[#B53F12]"></p>
             <div class="flex justify-end">
                 <button type="submit" :disabled="submittingPlanificacion"
-                    title="Registra el Cronograma o MPA y lo envía a Visto Bueno"
+                    title="Registra el Cronograma o MPA e inicia la ejecución"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:bg-verde-institucional disabled:opacity-50">
                     <i class="fa-solid" :class="submittingPlanificacion ? 'fa-spinner fa-spin' : 'fa-upload'"></i>
                     <span x-text="submittingPlanificacion ? 'Guardando...' : (esAc022() ? 'Subir cronograma' : 'Registrar MPA')"></span>

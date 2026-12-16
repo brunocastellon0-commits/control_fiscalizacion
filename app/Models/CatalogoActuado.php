@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -9,6 +10,23 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CatalogoActuado extends Model
 {
+    public const FASES = [
+        'REGISTRO',
+        'ADMISIBILIDAD',
+        'PLANIFICACION',
+        'INVESTIGACION',
+    ];
+
+    public const TIPOS_PLAZO = [
+        'EVALUACION',
+        'SUBSANACION',
+        'PLANIFICACION',
+        'EJECUCION',
+        'EJECUCION_AMPLIADA',
+        'IMPUGNACION_REMITIR',
+        'IMPUGNACION_RESOLVER',
+    ];
+
     protected $table = 'catalogo_actuados';
 
     public $timestamps = false;
@@ -24,12 +42,75 @@ class CatalogoActuado extends Model
         'es_automatico',
         'requiere_adjunto',
         'descripcion',
+        'activo',
+        'orden',
+        'abre_tipo_plazo',
+        'cierra_tipos_plazo',
     ];
 
     protected $casts = [
         'es_automatico' => 'boolean',
         'requiere_adjunto' => 'boolean',
+        'activo' => 'boolean',
+        'orden' => 'integer',
+        'cierra_tipos_plazo' => 'array',
     ];
+
+    public function scopeActivos(Builder $query): Builder
+    {
+        return $query->where('activo', true);
+    }
+
+    public function esProtegido(): bool
+    {
+        if ($this->es_automatico) {
+            return true;
+        }
+
+        $protegidos = [
+            'ACT_REGISTRO_DIGITALIZACION',
+            'ACT_SORTEO_INICIAL',
+            'ACT_OBSERVACION',
+            'ACT_ADMISION',
+            'ACT_RECHAZO',
+            'ACT_VISTO_BUENO_PLANIFICACION',
+            'ACT_CRONOGRAMA_TRABAJO',
+            'ACT_MPA',
+            'ACT_DEVOLUCION_OBSERVACION',
+            'ACT_INFORME_FINAL',
+            'ACT_SOLICITAR_AMPLIACION',
+            'ACT_APROBAR_AMPLIACION',
+            'ACT_ARCHIVO_POR_ABANDONO',
+            'ACT_SUBSANACION_ACEPTADA',
+            'ACT_SUBSANACION_PRESENTADA',
+            'ACT_SUBSANACION_RECHAZADA',
+            'ACT_REMITIR_IMPUGNACION',
+            'ACT_RESOLUCION_RATIFICA_RECHAZO',
+            'ACT_RESOLUCION_REVOCA_RECHAZO',
+            'ACT_PASO_PLANIFICACION',
+            'ACT_CREACION_NUREJ_HIJO',
+            'ACT_VISTO_BUENO_FINAL',
+            'ACT_REPARTO_INSTITUCIONAL',
+            'ACT_SOLICITUD_INCOMPETENCIA',
+            'ACT_VB_INCOMPETENCIA',
+            'ACT_COMUNICACION_HALLAZGOS',
+            'ACT_RECEPCION_DESCARGOS',
+            'ACT_INFORME_AUDITORIA_FINANCIERA_CON_RESPONSABILIDAD',
+            'ACT_INFORME_AUDITORIA_FINANCIERA_SIN_RESPONSABILIDAD',
+            'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD',
+            'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD',
+            'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION',
+            'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION',
+            'ACT_INFORME_AUDITORIA_JURIDICA_CON_RESPONSABILIDAD',
+            'ACT_INFORME_AUDITORIA_JURIDICA_SIN_RESPONSABILIDAD',
+            'ACT_ENMIENDA',
+            'ACT_REMISION_UNIDAD',
+            'ACT_RECEPCION_UNIDAD',
+            'ACT_RECEPCION_BANDEJA',
+        ];
+
+        return in_array($this->codigo, $protegidos, true);
+    }
 
     public function rol(): BelongsTo
     {
@@ -46,11 +127,11 @@ class CatalogoActuado extends Model
     }
 
     /**
-     * Indica si el actuado está habilitado para un rol y un reglamento.
+     * Indica si el actuado est? habilitado para un rol y un reglamento.
      *
-     * Cuando el catálogo ya tiene filas en la tabla pivote, la pertenencia se
-     * resuelve exclusivamente ahí (reglamento explícito o NULL = cualquier
-     * acuerdo). Si aún no tiene filas pivote, cae al `rol_id` histórico para
+     * Cuando el cat?logo ya tiene filas en la tabla pivote, la pertenencia se
+     * resuelve exclusivamente ah?? (reglamento expl??cito o NULL = cualquier
+     * acuerdo). Si a?n no tiene filas pivote, cae al `rol_id` hist??rico para
      * no romper datos legacy.
      */
     public function perteneceAlRolConReglamento(int $rolId, ?int $reglamentoId = null): bool

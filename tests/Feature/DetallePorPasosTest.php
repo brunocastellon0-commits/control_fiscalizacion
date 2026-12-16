@@ -229,7 +229,8 @@ it('muestra los pasos completados como solo consulta y bloquea sus acciones', fu
         ->assertSee("pasoCompletado('admisibilidad')", false)
         ->assertSee('Evaluación registrada. Los requisitos se muestran tal como se guardaron y no pueden modificarse.')
         ->assertSee('Completado, solo consulta.')
-        ->assertSee('sincronizarPasoActivo({ forzar: true })', false)
+        ->assertSee("pasoActivo: 'recepcion'", false)
+        ->assertDontSee('sincronizarPasoActivo({ forzar: true })', false)
         ->assertDontSee(":disabled=\"pasoActivo === 'recepcion' || estadoFinal()\"", false);
 });
 

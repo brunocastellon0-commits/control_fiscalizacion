@@ -172,7 +172,7 @@ it('el detalle de solo lectura expone lo recibido sin actuados ni plazos y solo 
     Sanctum::actingAs($s['funcionario'], ['*']);
     $this->getJson("/api/unidad/bandeja/{$paraTransparencia->id}")
         ->assertOk()
-        ->assertJsonPath('data.nurej_code', $paraTransparencia->nurej_code)
+        ->assertJsonPath('data.nurej_code', $paraTransparencia->nured_code)
         ->assertJsonPath('data.estado_actual.codigo', TransferenciaUnidadService::ESTADO_REMITIDO_UNIDAD_EXTERNA)
         ->assertJsonMissingPath('data.actuados')
         ->assertJsonMissingPath('data.plazos')

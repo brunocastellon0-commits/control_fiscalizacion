@@ -8,8 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 class VistoBuenoPlanificacionRequest extends FormRequest
 {
     /**
-     * US-2.4: solo la Encargada activa aprueba la planificación de un
-     * expediente en PENDIENTE_VISTO_BUENO.
+     * US-2.4: solo la Encargada activa registra el Visto Bueno de un MPA.
      */
     public function authorize(): bool
     {
@@ -25,15 +24,16 @@ class VistoBuenoPlanificacionRequest extends FormRequest
     {
         return [
             'descripcion' => ['nullable', 'string', 'max:10000'],
-            'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
+            'adjunto' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'descripcion.required' => 'La resolución del Visto Bueno es obligatoria.',
-            'descripcion.min' => 'La resolución debe tener al menos :min caracteres.',
+            'descripcion.max' => 'La resolución del Visto Bueno no puede superar los :max caracteres.',
+            'adjunto.mimes' => 'El documento adjunto debe ser un PDF.',
+            'adjunto.max' => 'El documento adjunto no puede superar los 20 MB.',
         ];
     }
 

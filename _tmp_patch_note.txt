@@ -1,0 +1,155 @@
+﻿<?php
+
+namespace App\Services;
+
+use App\Models\Actuado;
+use App\Models\Asignacion;
+use App\Models\CatalogoActuado;
+use App\Models\CatalogoEstado;
+use App\Models\Expediente;
+use App\Models\ParametroPlazo;
+use App\Models\Plazo;
+use App\Models\Rol;
+use App\Models\Reglamento;
+use App\Models\Usuario;
+use Carbon\Carbon;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class ActuadoService
+{
+    /**
+     * C�digo del actuado autom�tico que re-abre EN_PLANIFICACION al operador
+     * reci�n asignado cuando la Encargada emite un ACT_DEVOLUCION_OBSERVACION
+     * (devoluci�n de actuado/cronograma/plan/MAT). RN-07/RN-04/B1.2: la
+     * devoluci�n no cierra el flujo, devuelve al operador para subsanar.
+     */
+    public const CODIGO_DEVOLUCION_PLANIFICACION = 'ACT_DEVOLUCION_A_PLANIFICACION';
+
+    /**
+     * C�digo del actuado autom�tico que materializa la continuaci�n post-admisi�n:
+     * toda transici�n que aterrice en ADMITIDO contin�a a EN_PLANIFICACION.
+     */
+    public const CODIGO_PASO_PLANIFICACION = 'ACT_PASO_PLANIFICACION';
+
+    protected ?int $estadoAdmitidoId = null;
+
+    protected ?int $estadoEnPlanificacionId = null;
+
+    public function __construct(
+        protected PlazoCalculador $calculadoraPlazo,
+        protected ExpedienteService $expedienteService,
+        protected NuredGeneratorService $nuredGenerator,
+        protected FirmaDigitalService $firmaDigitalService,
+        protected DescargoFinancieroService $descargoFinancieroService,
+    ) {}
+
+    public function listarPorExpediente(int $expedienteId): LengthAwarePaginator
+    {
+        return Actuado::query()
+            ->select([
+                'id',
+                'expediente_id',
+                'catalogo_actuado_id',
+                'numero_actuado',
+                'numero_actuado_display',
+                'usuario_id',
+                'fecha_hora',
+                'descripcion',
+                'es_automatico',
+                'fecha_firma',
+                'hash_actuado',
+                'hash_anterior',
+            ])
+            ->with([
+                'catalogoActuado:id,codigo,nombre,fase,requiere_adjunto',
+                'usuario:id,nombres,apellidos,rol_id',
+                'usuario.rol:id,nombre',
+            ])
+            ->withCount('adjuntos')
+            ->where('expediente_id', $expedienteId)
+            ->orderBy('numero_actuado')
+            ->paginate(20);
+    }
+
+    /**
+     * Registra un actuado formal.
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    public function registerActuado(Expediente $expediente, Usuario $emisor, CatalogoActuado $catalogoActuado, array $datos): Actuado
+    {
+        $this->validarPertenenciaRol($catalogoActuado, $emisor, $expediente);
+        $this->validarPertenenciaReglamento($catalogoActuado, $expediente);
+        $this->validarAdjuntoRequerido($catalogoActuado, Arr::get($datos, 'adjuntos'));
+        $this->validarNoDuplicado($expediente, $catalogoActuado);
+
+        return DB::transaction(function () use ($expediente, $emisor, $catalogoActuado, $datos) {
+            $expediente = Expediente::whereKey($expediente->id)->lockForUpdate()->firstOrFail();
+
+            $this->descargoFinancieroService->validarSiAplica($expediente, $catalogoActuado);
+
+            $estadoOrigen = $expediente->estadoActual;
+
+            $this->validarTransicionEstado($catalogoActuado, $estadoOrigen);
+
+            $ultimoActuado = $expediente->actuados()
+                ->select('id', 'numero_actuado', 'hash_actuado')
+                ->lockForUpdate()
+                ->orderByDesc('numero_actuado')
+                ->first();
+
+            $numeroActuado = ((int) ($ultimoActuado?->numero_actuado ?? 0)) + 1;
+            $hashAnterior = $ultimoActuado?->hash_actuado;
+            $fechaHora = now();
+            $numeroActuadoDisplay = $this->nuredGenerator->generarHijo($expediente, $numeroActuado);
+            $fechaLimiteExplicita = $this->resolverFechaLimiteExplicita($datos);
+
+            $firma = $this->firmaDigitalService->generarFirma($emisor, $expediente, $fechaHora);
+
+            $actuado = $this->crearActuado([
+                'expediente_id' => $expediente->id,
+                'catalogo_actuado_id' => $catalogoActuado->id,
+                'numero_actuado' => $numeroActuado,
+                'numero_actuado_display' => $numeroActuadoDisplay,
+                'usuario_id' => $emisor->id,
+                'fecha_hora' => $fechaHora,
+                'descripcion' => Arr::get($datos, 'descripcion'),
+                'hash_anterior' => $hashAnterior,
+                'es_automatico' => false,
+                'firma_metodo' => $firma['firma_metodo'],
+                'hash_contenido' => $firma['hash_contenido'],
+                'firma_digital' => $firma['firma_digital'],
+                'fecha_firma' => $firma['fecha_firma'],
+                'ip_origen' => request()?->ip(),
+                'user_agent' => request()?->userAgent(),
+            ]);
+
+            $hashActuado = $this->generarHashActuado($actuado, $catalogoActuado, $hashAnterior, $firma['hash_contenido']);
+            $actuado->forceFill(['hash_actuado' => $hashActuado])->save();
+
+            $this->cerrarPlazosDeFase($expediente, $catalogoActuado, $actuado);
+            $this->abrirPlazoSiAplica($expediente, $catalogoActuado, $actuado, $fechaLimiteExplicita);
+            $this->descargoFinancieroService->reaccionarSiAplica($expediente, $catalogoActuado, $actuado, $emisor);
+
+            $estadoDestino = $catalogoActuado->estadoDestino;
+            if ($estadoDestino !== null) {
+                $expediente->update(['estado_actual_id' => $estadoDestino->id]);
+                $expediente->setRelation('estadoActual', $estadoDestino);
+            }
+
+            $this->reasignarSiCorresponde($expediente, $catalogoActuado, $actuado, $datos, $emisor);
+            $this->crearHijoPorRecomendacionSiAplica($expediente, $actuado, $catalogoActuado, $emisor);
+
+            // Un actuado que aterrice en ADMITIDO debe continuar a EN_PLANIFICACION.
+            if ($estadoDestino !== null && (int) $estadoDestino->id === $this->estadoAdmitidoId()) {
+                $this->registrarPasoPlanificacion($expediente, $emisor);
+            }
+
+            $this->notificarEstadoSiCorresponde($expediente, $catalogoActuado, $emisor, $estadoOrigen, $estadoDestino);
+
+            return $actuado;
+        });
+    }

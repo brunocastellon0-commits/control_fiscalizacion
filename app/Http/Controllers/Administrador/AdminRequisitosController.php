@@ -8,11 +8,14 @@ use App\Http\Requests\UpdateCatalogoRequisitoRequest;
 use App\Models\CatalogoRequisito;
 use App\Models\Reglamento;
 use App\Models\Rol;
+use App\Services\ReglamentoAdminService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AdminRequisitosController extends Controller
 {
+    public function __construct(private readonly ReglamentoAdminService $reglamentoAdminService) {}
+
     /**
      * Listar el catálogo de requisitos de admisibilidad.
      */
@@ -52,7 +55,10 @@ class AdminRequisitosController extends Controller
                     'id' => $reglamento->id,
                     'codigo' => $reglamento->codigo,
                     'nombre' => $reglamento->nombre,
+                    'version' => $reglamento->version,
                     'activo' => (bool) $reglamento->activo,
+                    'estado_publicacion' => $reglamento->estado_publicacion,
+                    'esta_congelado' => $reglamento->estaCongelado(),
                 ]),
         ]);
     }
@@ -65,6 +71,8 @@ class AdminRequisitosController extends Controller
         $this->autorizarAdmin($request);
 
         $datos = $request->validated();
+        $reglamento = Reglamento::findOrFail((int) $datos['reglamento_id']);
+        $this->reglamentoAdminService->assertEditableConfig($reglamento);
         $datos['activo'] = $datos['activo'] ?? true;
         $datos['es_critico'] = $datos['es_critico'] ?? false;
         $datos['orden'] = $datos['orden'] ?? 0;
@@ -83,6 +91,10 @@ class AdminRequisitosController extends Controller
     public function update(UpdateCatalogoRequisitoRequest $request, CatalogoRequisito $requisito): JsonResponse
     {
         $this->autorizarAdmin($request);
+        $reglamento = $requisito->reglamento ?: Reglamento::find($requisito->reglamento_id);
+        if ($reglamento) {
+            $this->reglamentoAdminService->assertEditableConfig($reglamento);
+        }
 
         $requisito->update($request->validated());
 
@@ -101,6 +113,10 @@ class AdminRequisitosController extends Controller
     public function destroy(Request $request, CatalogoRequisito $requisito): JsonResponse
     {
         $this->autorizarAdmin($request);
+        $reglamento = $requisito->reglamento ?: Reglamento::find($requisito->reglamento_id);
+        if ($reglamento) {
+            $this->reglamentoAdminService->assertEditableConfig($reglamento);
+        }
 
         $requisito->update(['activo' => false]);
 

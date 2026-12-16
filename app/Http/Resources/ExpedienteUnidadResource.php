@@ -39,7 +39,7 @@ class ExpedienteUnidadResource extends JsonResource
 
         return [
             'id' => $expediente->id,
-            'nurej_code' => $expediente->nurej_code,
+            'nurej_code' => $expediente->nured_code,
             'via' => $expediente->via,
             'numero_hoja_ruta' => $expediente->numero_hoja_ruta,
             'naturaleza' => $expediente->naturaleza,

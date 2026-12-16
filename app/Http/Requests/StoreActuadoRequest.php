@@ -90,6 +90,13 @@ class StoreActuadoRequest extends FormRequest
             $expediente = $this->expedienteDeRuta();
             $catalogo = CatalogoActuado::find((int) $this->input('catalogo_actuado_id'));
 
+            if ($catalogo !== null && ! $catalogo->activo) {
+                $validator->errors()->add(
+                    'catalogo_actuado_id',
+                    'Este tipo de actuado está inactivo.'
+                );
+            }
+
             if ($catalogo !== null && in_array($catalogo->codigo, self::TIPOS_FLUJO_ESPECIALIZADO, true)) {
                 $validator->errors()->add(
                     'catalogo_actuado_id',

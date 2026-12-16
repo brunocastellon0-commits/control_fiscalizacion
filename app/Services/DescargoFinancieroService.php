@@ -24,7 +24,7 @@ class DescargoFinancieroService
     public const CODIGO_INFORME_FINANCIERO_SIN_RESPONSABILIDAD = 'ACT_INFORME_AUDITORIA_FINANCIERA_SIN_RESPONSABILIDAD';
 
     /**
-     * Informes finales de auditoría financiera (AC055). Su emisión exige la
+     * Informes finales de auditorÃ­a financiera (AC055). Su emisiÃ³n exige la
      * fase de descargos previa (Bloqueo de Salida, RN-09).
      *
      * @var array<int, string>
@@ -59,15 +59,15 @@ class DescargoFinancieroService
      *
      * 1. Valida el reglamento AC055, el estado EN_EJECUCION, que exista un
      *    reloj principal (EJECUCION) VIGENTE y que no haya una fase de
-     *    descargos ya registrada (única por causa).
+     *    descargos ya registrada (Ãºnica por causa).
      * 2. Emite ACT_COMUNICACION_HALLAZGOS con el oficio adjunto (no-op de
-     *    estado: el expediente continúa en EN_EJECUCION y la bandeja queda
+     *    estado: el expediente continÃºa en EN_EJECUCION y la bandeja queda
      *    en el auditor).
      * 3. Congela el reloj principal: EJECUCION -> SUSPENDIDO con
-     *    fecha_pausa = hoy; el motor de cálculo lo ignora mientras corre
+     *    fecha_pausa = hoy; el motor de cÃ¡lculo lo ignora mientras corre
      *    el sub-reloj.
-     * 4. Abre el sub-reloj estricto DESCARGOS por los días hábiles del
-     *    parámetro (5, AC055) desde hoy.
+     * 4. Abre el sub-reloj estricto DESCARGOS por los dÃ­as hÃ¡biles del
+     *    parÃ¡metro (5, AC055) desde hoy.
      */
     public function comunicarHallazgos(
         Expediente $expediente,
@@ -109,11 +109,11 @@ class DescargoFinancieroService
      * 2. Emite ACT_RECEPCION_DESCARGOS con el escrito adjunto (no-op de
      *    estado, la bandeja sigue en el auditor).
      * 3. Cierra el sub-reloj: DESCARGOS -> CUMPLIDO, con referencia al
-     *    actuado de recepción (evidencia de cierre).
+     *    actuado de recepciÃ³n (evidencia de cierre).
      * 4. Reanuda el reloj principal: EJECUCION -> VIGENTE, fecha_reanudacion
-     *    = hoy y fecha_limite recalculada como hoy + los días hábiles que
+     *    = hoy y fecha_limite recalculada como hoy + los dÃ­as hÃ¡biles que
      *    restaban al momento de la pausa (businessDaysBetween). Si no resta
-     *    ningún día hábil, el límite queda en el mismo día de reanudación.
+     *    ningÃºn dÃ­a hÃ¡bil, el lÃ­mite queda en el mismo dÃ­a de reanudaciÃ³n.
      */
     public function recibirDescargos(
         Expediente $expediente,
@@ -149,10 +149,10 @@ class DescargoFinancieroService
     }
 
     /**
-     * Bloqueo de Salida (RN-09): un Informe Final de auditoría financiera no
-     * puede emitirse si el NURED no registró previamente ACT_RECEPCION_DESCARGOS.
-     * Lanza 422 (ValidationException) — es la defensa en profundidad del
-     * endpoint genérico de emisión de actuados.
+     * Bloqueo de Salida (RN-09): un Informe Final de auditorÃ­a financiera no
+     * puede emitirse si el NURED no registrÃ³ previamente ACT_RECEPCION_DESCARGOS.
+     * Lanza 422 (ValidationException) â€” es la defensa en profundidad del
+     * endpoint genÃ©rico de emisiÃ³n de actuados.
      */
     public function validarFaseDescargosPrevia(Expediente $expediente): void
     {
@@ -162,14 +162,14 @@ class DescargoFinancieroService
 
         if (! $tieneDescargos) {
             throw ValidationException::withMessages([
-                'catalogo_actuado_id' => 'La emisión del Informe Final de auditoría financiera exige la fase de descargos previa (RN-09).',
+                'catalogo_actuado_id' => 'La emisiÃ³n del Informe Final de auditorÃ­a financiera exige la fase de descargos previa (RN-09).',
             ]);
         }
     }
 
     /**
-     * Indica si el código de catálogo corresponde a un Informe Final de
-     * auditoría financiera (sujeto al Bloqueo de Salida).
+     * Indica si el cÃ³digo de catÃ¡logo corresponde a un Informe Final de
+     * auditorÃ­a financiera (sujeto al Bloqueo de Salida).
      */
     public function esInformeFinanciero(string $codigo): bool
     {
@@ -177,7 +177,7 @@ class DescargoFinancieroService
     }
 
     /**
-     * La fase de descargos aplica exclusivamente a la auditoría financiera
+     * La fase de descargos aplica exclusivamente a la auditorÃ­a financiera
      * (Acuerdo AC-055).
      */
     protected function validarReglamento(Expediente $expediente): void
@@ -204,7 +204,7 @@ class DescargoFinancieroService
     }
 
     /**
-     * La comunicación exige que el reloj principal de EJECUCION esté corriendo.
+     * La comunicaciÃ³n exige que el reloj principal de EJECUCION estÃ© corriendo.
      */
     protected function validarRelojEjecucionVigente(Expediente $expediente): void
     {
@@ -221,8 +221,8 @@ class DescargoFinancieroService
     }
 
     /**
-     * La fase de descargos es única por expediente: si ya existe un plazo
-     * DESCARGOS (en cualquier estado) no se admite una nueva comunicación.
+     * La fase de descargos es Ãºnica por expediente: si ya existe un plazo
+     * DESCARGOS (en cualquier estado) no se admite una nueva comunicaciÃ³n.
      */
     protected function validarSinDescargosPrevios(Expediente $expediente): void
     {
@@ -232,7 +232,7 @@ class DescargoFinancieroService
 
         if ($existe) {
             throw ValidationException::withMessages([
-                'expediente' => 'El expediente ya registra una fase de descargos (única por causa).',
+                'expediente' => 'El expediente ya registra una fase de descargos (Ãºnica por causa).',
             ]);
         }
     }
@@ -252,8 +252,8 @@ class DescargoFinancieroService
     }
 
     /**
-     * Abre el sub-reloj estricto de descargos por los días hábiles del
-     * parámetro normativo (AC055), calculados desde hoy.
+     * Abre el sub-reloj estricto de descargos por los dÃ­as hÃ¡biles del
+     * parÃ¡metro normativo (AC055), calculados desde hoy.
      */
     protected function abrirSubRelojDescargos(Expediente $expediente, Actuado $actuado): void
     {
@@ -266,17 +266,29 @@ class DescargoFinancieroService
             'expediente_id' => $expediente->id,
             'tipo_plazo' => static::TIPO_PLAZO_DESCARGOS,
             'parametro_plazo_id' => $parametro->id,
+            'reglamento_version_id' => $expediente->reglamento_id,
             'dias_habiles_otorgados' => $parametro->dias_habiles,
             'fecha_inicio' => now(),
             'fecha_limite' => $this->calculadoraPlazo->calculateDueDate(now(), $parametro->dias_habiles),
+            'fecha_limite_origen' => 'CALCULADO',
             'estado' => static::ESTADO_PLAZO_VIGENTE,
+            'config_snapshot' => [
+                'reglamento_id' => $expediente->reglamento_id,
+                'reglamento_codigo' => $expediente->reglamento?->codigo,
+                'reglamento_version' => $expediente->reglamento?->version,
+                'tipo_plazo' => static::TIPO_PLAZO_DESCARGOS,
+                'subtipo' => $parametro->subtipo,
+                'modo_calculo' => $parametro->modo_calculo ?? ParametroPlazo::MODO_DIAS_HABILES,
+                'dias_habiles' => $parametro->dias_habiles,
+                'base_legal' => $parametro->base_legal,
+            ],
             'actuado_disparador_id' => $actuado->id,
         ]);
     }
 
     /**
-     * Reanuda el reloj principal congelado: conserva la pausa histórica
-     * (fecha_pausa) y recalcula su vencimiento sumando los días hábiles que
+     * Reanuda el reloj principal congelado: conserva la pausa histÃ³rica
+     * (fecha_pausa) y recalcula su vencimiento sumando los dÃ­as hÃ¡biles que
      * restaban al momento de la pausa.
      */
     protected function reanudarRelojEjecucion(Plazo $reloj): void
@@ -335,7 +347,7 @@ class DescargoFinancieroService
     }
 
     /**
-     * Catálogo de actuado por código.
+     * CatÃ¡logo de actuado por cÃ³digo.
      */
     protected function catalogoPorCodigo(string $codigo): CatalogoActuado
     {

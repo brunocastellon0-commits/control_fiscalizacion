@@ -82,9 +82,11 @@ test('la Encargada ve el cronograma cargado como aviso informativo en su bandeja
         ->assertJsonPath('data.0.prioridad.codigo', 'informativo')
         ->assertJsonPath('data.0.notificaciones.0.id', $actuado->id)
         ->assertJsonPath('data.0.notificaciones.0.actuado_id', $actuado->id)
-        ->assertJsonPath('data.0.notificaciones.0.categoria', 'cronogramas')
+        ->assertJsonPath('data.0.notificaciones.0.categoria', 'planificacion')
         ->assertJsonPath('data.0.notificaciones.0.requiere_accion', false)
-        ->assertJsonPath('data.0.notificaciones.0.accion_pendiente', 'Cronograma cargado (informativo)')
+        ->assertJsonPath('data.0.notificaciones.0.accion_pendiente', 'Planificación presentada')
+        ->assertJsonPath('data.0.notificaciones.0.puede_visto_bueno', false)
+        ->assertJsonPath('data.0.notificaciones.0.visto_bueno_dado', false)
         ->assertJsonPath('data.0.notificaciones.0.descripcion', 'Cronograma cargado por el Técnico (test).')
         ->assertJsonPath('data.0.asignado_a', trim($semilla['tecnico']->nombres.' '.$semilla['tecnico']->apellidos))
         ->assertJsonPath('meta.total', 1);
