@@ -14,7 +14,9 @@ return new class extends Migration
 
         Schema::create('reglamento_auditorias', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('reglamento_id')->constrained('reglamentos')->cascadeOnDelete();
+            $table->unsignedSmallInteger('reglamento_id');
+            $table->foreign('reglamento_id', 'reglamento_auditorias_reglamento_id_foreign')
+                ->references('id')->on('reglamentos')->cascadeOnDelete();
             $table->foreignId('usuario_id')->nullable()->constrained('usuarios')->nullOnDelete();
             $table->string('accion', 60);
             $table->string('estado_anterior', 20)->nullable();
