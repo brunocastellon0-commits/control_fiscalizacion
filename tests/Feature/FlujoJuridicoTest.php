@@ -12,7 +12,6 @@ use App\Models\Rol;
 use App\Models\Usuario;
 use App\Services\ActuadoService;
 use App\Services\ImpugnacionService;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -184,7 +183,7 @@ it('permite al Auditor Jurídico rechazar y remitir la impugnación a la Encarga
         ->and($impugnacion->resultado)->toBe(ImpugnacionService::RESULTADO_PENDIENTE);
 });
 
-it('no permite emitir el informe jurídico: actuados.estado_nuevo_id es NOT NULL y el catálogo declara destino null', function () {
+it('registra el informe jurídico como no-op cuando el catálogo declara destino null', function () {
     Storage::fake('local');
 
     $s = fjSemilla();
@@ -201,14 +200,14 @@ it('no permite emitir el informe jurídico: actuados.estado_nuevo_id es NOT NULL
         'catalogo_actuado_id' => $s['actInforme']->id,
         'descripcion' => 'Informe de Auditoría Jurídica con responsabilidad (test).',
         'adjunto' => UploadedFile::fake()->create('informe_juridico.pdf', 100, 'application/pdf'),
-    ]);
+    ])->assertCreated()
+        ->assertJsonPath('data.tipo_actuado.codigo', $s['actInforme']->codigo);
 
-    $response->assertStatus(500);
+    $actuado = Actuado::findOrFail((int) $response->json('data.id'));
 
-    expect($response->exception)->toBeInstanceOf(QueryException::class)
-        ->and($response->exception->getMessage())->toContain('estado_nuevo_id');
-
-    expect(Actuado::where('expediente_id', $expediente->id)->count())->toBe($actuadosPrevios)
+    expect($actuado->estado_anterior_id)->toBe($s['ejecucion']->id)
+        ->and($actuado->estado_nuevo_id)->toBe($s['ejecucion']->id)
+        ->and(Actuado::where('expediente_id', $expediente->id)->count())->toBe($actuadosPrevios + 1)
         ->and($expediente->refresh()->estado_actual_id)->toBe($s['ejecucion']->id);
 });
 
@@ -251,7 +250,7 @@ it('bloquea con 403 al Auditor Jurídico emitir el informe en un expediente ajen
         'catalogo_actuado_id' => $s['actInforme']->id,
         'descripcion' => 'Confirmación de que el propio sí está en su bandeja (test).',
         'adjunto' => UploadedFile::fake()->create('informe_juridico.pdf', 100, 'application/pdf'),
-    ])->assertStatus(500);
+    ])->assertCreated();
 });
 
 it('bloquea con 403 al Auditor Jurídico sin asignación activa emitir el informe', function () {

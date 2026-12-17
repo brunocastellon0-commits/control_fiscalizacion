@@ -17,16 +17,6 @@ class CatalogoActuado extends Model
         'INVESTIGACION',
     ];
 
-    public const TIPOS_PLAZO = [
-        'EVALUACION',
-        'SUBSANACION',
-        'PLANIFICACION',
-        'EJECUCION',
-        'EJECUCION_AMPLIADA',
-        'IMPUGNACION_REMITIR',
-        'IMPUGNACION_RESOLVER',
-    ];
-
     protected $table = 'catalogo_actuados';
 
     public $timestamps = false;

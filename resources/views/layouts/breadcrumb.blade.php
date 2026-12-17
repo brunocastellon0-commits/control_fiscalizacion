@@ -53,6 +53,9 @@
         'administrador.actuados' => [
             ['etiqueta' => 'Tipos de actuado', 'url' => null],
         ],
+        'administrador.tipos-plazo' => [
+            ['etiqueta' => 'Tipos de plazo', 'url' => null],
+        ],
         'administrador.monitoreo' => [
             ['etiqueta' => 'Monitoreo de expedientes', 'url' => null],
         ],

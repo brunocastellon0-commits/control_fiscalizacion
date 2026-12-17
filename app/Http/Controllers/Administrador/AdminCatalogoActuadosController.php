@@ -7,6 +7,7 @@ use App\Http\Requests\StoreCatalogoActuadoRequest;
 use App\Http\Requests\UpdateCatalogoActuadoRequest;
 use App\Models\CatalogoActuado;
 use App\Models\CatalogoEstado;
+use App\Models\CatalogoTipoPlazo;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Services\ReglamentoAdminService;
@@ -71,7 +72,11 @@ class AdminCatalogoActuadosController extends Controller
             'roles' => Rol::query()->orderBy('nombre')->get(['id', 'codigo', 'nombre']),
             'estados' => CatalogoEstado::query()->orderBy('codigo')->get(['id', 'codigo', 'nombre']),
             'fases' => CatalogoActuado::FASES,
-            'tipos_plazo' => CatalogoActuado::TIPOS_PLAZO,
+            'tipos_plazo' => CatalogoTipoPlazo::query()
+                ->activos()->orderBy('orden')->orderBy('codigo')
+                ->get(['codigo', 'nombre'])
+                ->map(fn (CatalogoTipoPlazo $tipo): array => ['codigo' => $tipo->codigo, 'nombre' => $tipo->nombre])
+                ->all(),
         ]);
     }
 

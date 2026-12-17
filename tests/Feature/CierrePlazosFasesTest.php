@@ -215,21 +215,31 @@ it('cierra los relojes EJECUCION y EJECUCION_AMPLIADA al emitir el informe final
     $servicio = app(ActuadoService::class);
 
     $expediente = cierrePlazoCrearExpediente(
-        $semilla['estados']['PENDIENTE_VISTO_BUENO']->id,
+        $semilla['estados']['EN_EJECUCION']->id,
         $semilla['ac022']->id,
         $semilla['encargada']->id,
     );
 
+    $estadoPrevio = $expediente->estado_actual_id;
     $actuadoVistoBueno = $servicio->registerActuado(
         expediente: $expediente,
         catalogoActuado: CatalogoActuado::where('codigo', 'ACT_VISTO_BUENO_PLANIFICACION')->firstOrFail(),
         emisor: $semilla['encargada'],
-        descripcion: 'Visto bueno al cronograma: inicia la investigación.',
+        descripcion: 'Visto bueno al cronograma: no cambia estado ni plazos.',
     );
 
-    $plazoEjecucion = Plazo::where('expediente_id', $expediente->id)
-        ->where('tipo_plazo', 'EJECUCION')
-        ->firstOrFail();
+    $expediente->refresh();
+    expect($actuadoVistoBueno->estado_nuevo_id)->toBe($estadoPrevio)
+        ->and($expediente->estado_actual_id)->toBe($estadoPrevio)
+        ->and(Plazo::where('expediente_id', $expediente->id)->count())->toBe(0);
+
+    $plazoEjecucion = cierrePlazoManual(
+        $expediente,
+        $actuadoVistoBueno->id,
+        'EJECUCION',
+        'VIGENTE',
+        now()->addDays(7)->toDateString(),
+    );
     expect($plazoEjecucion->estado)->toBe('VIGENTE');
 
     // Reloj de una ampliación aprobada previamente (semilla manual).

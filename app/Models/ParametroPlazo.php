@@ -47,4 +47,9 @@ class ParametroPlazo extends Model
     {
         return $this->hasMany(Plazo::class, 'parametro_plazo_id');
     }
+
+    public function catalogoTipoPlazo(): BelongsTo
+    {
+        return $this->belongsTo(CatalogoTipoPlazo::class, 'tipo_plazo', 'codigo');
+    }
 }

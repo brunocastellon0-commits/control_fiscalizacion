@@ -8,11 +8,10 @@ use App\Http\Controllers\Administrador\RequisitosController;
 use App\Http\Controllers\Administrador\UsuariosController;
 use App\Http\Controllers\Encargada\DashboardController as EncargadaDashboardController;
 use App\Http\Controllers\Encargada\EncargadaBandejaController;
-use App\Http\Controllers\Encargada\HistorialController;
+use App\Http\Controllers\Encargada\EncargadaHistorialController;
 use App\Http\Controllers\ExpedienteController;
-use App\Http\Controllers\Financiero\DashboardController as FinancieroDashboardController;
-use App\Http\Controllers\Ventanilla\AperturaCausaController;
-use App\Http\Controllers\Ventanilla\AperturasController;
+use App\Http\Controllers\Financiero\FinancieroDashboardController;
+use App\Http\Controllers\VerificacionDocumentoController;
 use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -32,17 +31,23 @@ Route::get('/login', function () {
     return view('auth.login');
 })->middleware('guest')->name('login');
 
+Route::get('/verificar/documento/{nured}/{tipo}', VerificacionDocumentoController::class)
+    ->middleware('signed')
+    ->name('documentos.verificar');
+
 /*
 |--------------------------------------------------------------------------
 | PANEL VENTANILLA
 |--------------------------------------------------------------------------
 */
 Route::middleware('auth')->group(function () {
-    Route::get('/expedientes/nuevo', [AperturaCausaController::class, 'create'])
-        ->name('ventanilla.apertura.create');
+    Route::get('/expedientes/nuevo', function () {
+        return view('expedientes.apertura');
+    })->name('ventanilla.apertura.create');
 
-    Route::get('/ventanilla/aperturas', [AperturasController::class, 'index'])
-        ->name('ventanilla.aperturas.index');
+    Route::get('/ventanilla/aperturas', function () {
+        return view('expedientes.ventanilla-aperturas');
+    })->name('ventanilla.aperturas.index');
 });
 
 /*
@@ -72,10 +77,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/encargada/dashboard', [EncargadaDashboardController::class, 'index'])
         ->name('encargada.dashboard');
 
-    Route::get('/encargada/historial', [HistorialController::class, 'index'])
+    Route::get('/encargada/historial', [EncargadaHistorialController::class, 'index'])
         ->name('encargada.historial.index');
 
-    Route::get('/encargada/historial/{expediente}', [HistorialController::class, 'show'])
+    Route::get('/encargada/historial/{expediente}', [EncargadaHistorialController::class, 'show'])
         ->name('encargada.historial.show');
 });
 
@@ -115,6 +120,10 @@ Route::middleware(['auth', EnsureAdmin::class])
         Route::get('/estados', function () {
             return view('administrador.estados');
         })->name('estados');
+
+        Route::get('/tipos-plazo', function () {
+            return view('administrador.tipos-plazo');
+        })->name('tipos-plazo');
 
         Route::get('/parametros', function () {
             return view('administrador.parametros');

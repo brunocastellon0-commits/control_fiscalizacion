@@ -52,13 +52,18 @@ class AdminCatalogoEstadosController extends Controller
     {
         $this->authorize('gestionar', CatalogoEstado::class);
         $datos = $request->validate([
-            'codigo' => ['required', 'string', 'max:40', 'regex:/^[A-Z0-9_]+$/', Rule::unique('catalogo_estados', 'codigo')->ignore($catalogoEstado->id)],
+            'codigo' => ['sometimes', 'required', 'string', 'max:40', 'regex:/^[A-Z0-9_]+$/', Rule::unique('catalogo_estados', 'codigo')->ignore($catalogoEstado->id)],
             'nombre' => ['required', 'string', 'max:120'],
             'estado_padre_id' => ['nullable', 'integer', 'exists:catalogo_estados,id'],
             'es_final' => ['sometimes', 'boolean'],
             'activo' => ['sometimes', 'boolean'],
             'es_critico' => ['sometimes', 'boolean'],
         ]);
+
+        if (array_key_exists('codigo', $datos) && $datos['codigo'] !== $catalogoEstado->codigo) {
+            throw ValidationException::withMessages(['codigo' => 'El código técnico de un estado no puede modificarse.']);
+        }
+        unset($datos['codigo']);
 
         if (! empty($datos['estado_padre_id']) && (int) $datos['estado_padre_id'] === (int) $catalogoEstado->id) {
             throw ValidationException::withMessages(['estado_padre_id' => 'Un estado no puede ser su propio padre.']);

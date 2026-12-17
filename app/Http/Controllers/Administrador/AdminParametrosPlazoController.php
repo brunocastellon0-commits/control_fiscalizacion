@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Administrador;
 
 use App\Http\Controllers\Controller;
-use App\Models\CatalogoActuado;
+use App\Models\CatalogoTipoPlazo;
 use App\Models\ParametroPlazo;
 use App\Models\Reglamento;
 use App\Services\ReglamentoAdminService;
@@ -20,7 +20,7 @@ class AdminParametrosPlazoController extends Controller
     {
         $this->authorize('gestionar', Reglamento::class);
 
-        $query = ParametroPlazo::query()->with('reglamento:id,codigo,nombre,version,estado_publicacion')->orderBy('reglamento_id')->orderBy('tipo_plazo')->orderBy('subtipo');
+        $query = ParametroPlazo::query()->with(['reglamento:id,codigo,nombre,version,estado_publicacion', 'catalogoTipoPlazo:codigo,nombre'])->orderBy('reglamento_id')->orderBy('tipo_plazo')->orderBy('subtipo');
         if ($request->filled('reglamento_id')) {
             $query->where('reglamento_id', (int) $request->input('reglamento_id'));
         }
@@ -28,7 +28,11 @@ class AdminParametrosPlazoController extends Controller
         return response()->json([
             'data' => $query->get()->map(fn (ParametroPlazo $p) => $this->formatear($p)),
             'reglamentos' => Reglamento::query()->orderByDesc('id')->get(['id', 'codigo', 'nombre', 'version', 'estado_publicacion', 'activo']),
-            'tipos_plazo' => CatalogoActuado::TIPOS_PLAZO,
+            'tipos_plazo' => CatalogoTipoPlazo::query()
+                ->activos()->orderBy('orden')->orderBy('codigo')
+                ->get(['codigo', 'nombre'])
+                ->map(fn (CatalogoTipoPlazo $tipo): array => ['codigo' => $tipo->codigo, 'nombre' => $tipo->nombre])
+                ->all(),
             'modos_calculo' => ParametroPlazo::MODOS,
         ]);
     }
@@ -97,7 +101,7 @@ class AdminParametrosPlazoController extends Controller
     {
         $datos = $request->validate([
             'reglamento_id' => ['required', 'integer', 'exists:reglamentos,id'],
-            'tipo_plazo' => ['required', 'string', Rule::in(CatalogoActuado::TIPOS_PLAZO)],
+            'tipo_plazo' => ['required', 'string', CatalogoTipoPlazo::ruleActivo()],
             'subtipo' => ['nullable', 'string', 'max:40'],
             'modo_calculo' => ['required', 'string', Rule::in(ParametroPlazo::MODOS)],
             'dias_habiles' => ['nullable', 'integer', 'min:1', 'max:3650'],
@@ -138,11 +142,14 @@ class AdminParametrosPlazoController extends Controller
 
     private function formatear(ParametroPlazo $p): array
     {
+        $p->loadMissing('catalogoTipoPlazo:codigo,nombre');
+
         return [
             'id' => $p->id,
             'reglamento_id' => $p->reglamento_id,
             'reglamento' => $p->reglamento ? ['id' => $p->reglamento->id, 'codigo' => $p->reglamento->codigo, 'nombre' => $p->reglamento->nombre, 'version' => $p->reglamento->version, 'estado_publicacion' => $p->reglamento->estado_publicacion] : null,
             'tipo_plazo' => $p->tipo_plazo,
+            'tipo_plazo_nombre' => $p->catalogoTipoPlazo?->nombre,
             'subtipo' => $p->subtipo,
             'modo_calculo' => $p->modo_calculo ?? ParametroPlazo::MODO_DIAS_HABILES,
             'dias_habiles' => $p->dias_habiles,

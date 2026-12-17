@@ -106,8 +106,9 @@ class ActuadoService
             $this->verificarPlazoSubsanacionNoVencido($expediente, $catalogoActuado);
 
             $estadoAnteriorId = $expediente->estado_actual_id;
-            $estadoNuevoId = $estadoNuevoIdExplicito ?? $catalogoActuado->estado_destino_id;
-            $hayTransicion = $estadoNuevoId !== null && $estadoNuevoId !== $estadoAnteriorId;
+            $estadoNuevoIdDestino = $estadoNuevoIdExplicito ?? $catalogoActuado->estado_destino_id;
+            $hayTransicion = $estadoNuevoIdDestino !== null && $estadoNuevoIdDestino !== $estadoAnteriorId;
+            $estadoNuevoIdPersistido = $estadoNuevoIdDestino ?? $estadoAnteriorId;
 
             // P1: solo puede haber un cambio de fase pendiente por expediente.
             if ($hayTransicion && $this->fasePendiente($expediente) !== null) {
@@ -136,7 +137,7 @@ class ActuadoService
                 'catalogo_actuado_id' => $catalogoActuado->id,
                 'usuario_id' => $emisor->id,
                 'estado_anterior_id' => $estadoAnteriorId,
-                'estado_nuevo_id' => $estadoNuevoId,
+                'estado_nuevo_id' => $estadoNuevoIdPersistido,
                 'contenido' => $contenido,
                 'actuado_referencia_id' => null,
                 'ip_origen' => $ipOrigen,
@@ -147,9 +148,9 @@ class ActuadoService
             // instancia para que queden disponibles sin recargar el registro.
             $actuado->refresh();
 
-            if ($aplicarTransicion && $estadoNuevoId !== null) {
+            if ($aplicarTransicion && $estadoNuevoIdDestino !== null) {
                 $expediente->update([
-                    'estado_actual_id' => $estadoNuevoId,
+                    'estado_actual_id' => $estadoNuevoIdDestino,
                 ]);
             }
 
@@ -173,9 +174,9 @@ class ActuadoService
             // revocación del rechazo; en la misma transacción el expediente
             // continúa a EN_PLANIFICACION con un actuado formal encadenado.
             if ($aplicarTransicion
-                && $estadoNuevoId !== null
-                && $estadoAnteriorId !== $estadoNuevoId
-                && $estadoNuevoId === $this->estadoAdmitidoId()) {
+                && $estadoNuevoIdDestino !== null
+                && $estadoAnteriorId !== $estadoNuevoIdDestino
+                && $estadoNuevoIdDestino === $this->estadoAdmitidoId()) {
                 $this->registrarPasoPlanificacion($expediente, $emisor);
             }
             // Derivación automática: si el informe técnico recomienda auditoría (AC_022),

@@ -222,6 +222,14 @@
                     <span class="sidebar-label">Estados del flujo</span>
                 </a>
 
+                <a href="/administrador/tipos-plazo" title="Tipos de plazo"
+                    :class="activo('/administrador/tipos-plazo') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
+                    class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
+                    <i class="fa-solid fa-hourglass-half w-5 text-center text-[15px]"
+                        :class="activo('/administrador/tipos-plazo') ? 'text-verde-profundo' : 'text-white/70'"></i>
+                    <span class="sidebar-label">Tipos de plazo</span>
+                </a>
+
                 <a href="/administrador/parametros" title="Parámetros de plazo"
                     :class="activo('/administrador/parametros') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
                     class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">

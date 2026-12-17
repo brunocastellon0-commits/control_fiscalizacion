@@ -87,8 +87,8 @@
                                 <span x-text="a.estado_destino ? a.estado_destino.codigo : 'Sin cambio'"></span>
                             </td>
                             <td class="px-3 py-3 border-b border-gray-200 text-xs text-gray-700">
-                                <div><span class="text-gray-400">Abre:</span> <span x-text="a.abre_tipo_plazo || '-' "></span></div>
-                                <div><span class="text-gray-400">Cierra:</span> <span x-text="(a.cierra_tipos_plazo||[]).length ? a.cierra_tipos_plazo.join(', ') : '-' "></span></div>
+                                <div><span class="text-gray-400">Abre:</span> <span x-text="nombreTipoPlazo(a.abre_tipo_plazo)"></span></div>
+                                <div><span class="text-gray-400">Cierra:</span> <span x-text="(a.cierra_tipos_plazo||[]).length ? a.cierra_tipos_plazo.map(c => nombreTipoPlazo(c)).join(', ') : '-' "></span></div>
                             </td>
                             <td class="px-3 py-3 border-b border-gray-200 text-xs text-gray-700">
                                 <template x-if="!a.roles_asignados || a.roles_asignados.length===0"><span class="text-gray-400">-</span></template>
@@ -192,16 +192,16 @@
                             <label class="block text-xs font-medium text-slate-700 mb-1">Abre plazo</label>
                             <select x-model="formulario.abre_tipo_plazo" :disabled="bloqueado() || bloqueadoFlujo()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm disabled:bg-gray-100">
                                 <option value="">No abre plazo</option>
-                                <template x-for="t in tiposPlazo" :key="t"><option :value="t" x-text="t"></option></template>
+                                <template x-for="t in tiposPlazo" :key="t.codigo"><option :value="t.codigo" x-text="t.nombre"></option></template>
                             </select>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-slate-700 mb-1">Cierra plazos (puede elegir varios)</label>
                             <div class="border border-gray-300 rounded-lg px-3 py-2 text-sm max-h-28 overflow-auto bg-white" :class="(bloqueado()||bloqueadoFlujo()) ? 'bg-gray-100 opacity-70' : ''">
-                                <template x-for="t in tiposPlazo" :key="t">
+                                <template x-for="t in tiposPlazo" :key="t.codigo">
                                     <label class="flex items-center gap-2 py-0.5">
-                                        <input type="checkbox" :value="t" x-model="formulario.cierra_tipos_plazo" :disabled="bloqueado() || bloqueadoFlujo()" class="rounded border-gray-300">
-                                        <span x-text="t"></span>
+                                        <input type="checkbox" :value="t.codigo" x-model="formulario.cierra_tipos_plazo" :disabled="bloqueado() || bloqueadoFlujo()" class="rounded border-gray-300">
+                                        <span x-text="t.nombre"></span>
                                     </label>
                                 </template>
                             </div>
@@ -293,6 +293,10 @@ function gestionCatalogoActuados() {
 
         formVacio() {
             return { codigo:'', nombre:'', fase:'ADMISIBILIDAD', orden:0, estado_origen_id:'', estado_destino_id:'', abre_tipo_plazo:'', cierra_tipos_plazo:[], requiere_adjunto:false, es_automatico:false, activo:true, descripcion:'', roles_asignados:[] };
+        },
+        nombreTipoPlazo(codigo) {
+            if (!codigo) return '-';
+            return this.tiposPlazo.find(t => t.codigo === codigo)?.nombre || codigo;
         },
         async cargar() {
             this.cargando = true; this.error = null; this.pagina = 1;
