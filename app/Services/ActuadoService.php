@@ -30,6 +30,48 @@ class ActuadoService
      */
     public const CODIGO_ACEPTACION_SUBSANACION = 'ACT_SUBSANACION_ACEPTADA';
 
+    /**
+     * Mapa histórico de plazos que abre cada actuado. Se usa como fallback
+     * cuando el catálogo no trae `abre_tipo_plazo` configurado en BD.
+     */
+    protected const MAPA_TIPO_PLAZO = [
+        'ACT_SORTEO_INICIAL' => 'EVALUACION',
+        'ACT_OBSERVACION' => 'SUBSANACION',
+        'ACT_ADMISION' => 'PLANIFICACION',
+        'ACT_CRONOGRAMA_TRABAJO' => 'EJECUCION',
+        // El reloj de EJECUCION lo abre el MPA (AC054/055) o el Cronograma
+        // (AC022); el Visto Bueno es solo una revisión, no cambia plazos.
+        'ACT_MPA' => 'EJECUCION',
+        'ACT_RECHAZO' => 'IMPUGNACION_REMITIR',
+        'ACT_SUBSANACION_RECHAZADA' => 'IMPUGNACION_REMITIR',
+        'ACT_SUBSANACION_ACEPTADA' => 'PLANIFICACION',
+        'ACT_REMITIR_IMPUGNACION' => 'IMPUGNACION_RESOLVER',
+        'ACT_RESOLUCION_REVOCA_RECHAZO' => 'PLANIFICACION',
+        'ACT_DEVOLUCION_OBSERVACION' => 'PLANIFICACION',
+    ];
+
+    /**
+     * Mapa histórico de relojes que cierra cada actuado, usado como fallback
+     * cuando el catálogo no trae `cierra_tipos_plazo` configurado en BD.
+     */
+    protected const MAPA_CIERRA_PLAZO = [
+        'ACT_ADMISION' => ['EVALUACION'],
+        'ACT_OBSERVACION' => ['EVALUACION'],
+        self::CODIGO_ACEPTACION_SUBSANACION => ['SUBSANACION'],
+        'ACT_SUBSANACION_RECHAZADA' => ['SUBSANACION'],
+        'ACT_INFORME_FINAL' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+        'ACT_INFORME_AUDITORIA_FINANCIERA_CON_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+        'ACT_INFORME_AUDITORIA_FINANCIERA_SIN_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+        'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+        'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+        'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+        'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+        'ACT_INFORME_AUDITORIA_JURIDICA_CON_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+        'ACT_INFORME_AUDITORIA_JURIDICA_SIN_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+        'ACT_VISTO_BUENO_FINAL' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+        'ACT_REPARTO_INSTITUCIONAL' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+    ];
+
     protected ?int $estadoAdmitidoId = null;
 
     protected bool $estadoAdmitidoResuelto = false;
@@ -479,7 +521,9 @@ class ActuadoService
      */
     protected function resolveTipoPlazo(CatalogoActuado $catalogoActuado): ?string
     {
-        return $catalogoActuado->abre_tipo_plazo;
+        return $catalogoActuado->abre_tipo_plazo
+            ?? static::MAPA_TIPO_PLAZO[$catalogoActuado->codigo]
+            ?? null;
     }
 
     /**
@@ -499,7 +543,9 @@ class ActuadoService
         CatalogoActuado $catalogoActuado,
         Actuado $actuado,
     ): void {
-        $tipos = is_array($catalogoActuado->cierra_tipos_plazo) ? $catalogoActuado->cierra_tipos_plazo : [];
+        $tipos = is_array($catalogoActuado->cierra_tipos_plazo)
+            ? $catalogoActuado->cierra_tipos_plazo
+            : (static::MAPA_CIERRA_PLAZO[$catalogoActuado->codigo] ?? []);
 
         if ($tipos === []) {
             return;
@@ -551,7 +597,7 @@ class ActuadoService
             return;
         }
 
-        app(\App\Services\NuredHijoService::class)->crearHijo(
+        app(NuredHijoService::class)->crearHijo(
             padre: $expediente,
             actor: $emisor,
             motivo: 'Derivacion automatica por recomendacion de auditoria (informe tecnico).',

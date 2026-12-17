@@ -28,6 +28,10 @@
             ['etiqueta' => 'Expedientes', 'url' => route('expedientes.index')],
             ['etiqueta' => 'Apertura de causa', 'url' => null],
         ],
+        'expedientes.detalle' => [
+            ['etiqueta' => 'Expedientes', 'url' => $padreExpedientes],
+            ['etiqueta' => $etiquetaDetalle, 'url' => null],
+        ],
         'expedientes.show' => [
             ['etiqueta' => 'Expedientes', 'url' => $padreExpedientes],
             ['etiqueta' => $etiquetaDetalle, 'url' => null],
@@ -37,7 +41,7 @@
         ],
         'encargada.dashboard' => [],
         'encargada.bandeja-supervision' => [
-            ['etiqueta' => 'Bandeja de supervisiÃ³n', 'url' => null],
+            ['etiqueta' => 'Bandeja de supervisión', 'url' => null],
         ],
         'financiero.dashboard' => [],
         'administrador.dashboard' => [],
@@ -63,7 +67,7 @@
 
 @if (count($items) > 1)
     <div class="px-6 pt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <nav aria-label="Ruta de navegaciÃ³n">
+        <nav aria-label="Ruta de navegación">
             <ol class="flex flex-wrap items-center gap-1.5 text-xs text-gris">
                 @foreach ($items as $item)
                     <li class="flex items-center gap-1.5">

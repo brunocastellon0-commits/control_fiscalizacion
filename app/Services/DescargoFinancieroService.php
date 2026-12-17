@@ -162,7 +162,7 @@ class DescargoFinancieroService
 
         if (! $tieneDescargos) {
             throw ValidationException::withMessages([
-                'catalogo_actuado_id' => 'La emisiÃ³n del Informe Final de auditorÃ­a financiera exige la fase de descargos previa (RN-09).',
+                'catalogo_actuado_id' => 'La emisión del Informe Final de auditoría financiera exige la fase de descargos previa (RN-09).',
             ]);
         }
     }

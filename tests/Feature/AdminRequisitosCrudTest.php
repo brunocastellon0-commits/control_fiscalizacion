@@ -65,7 +65,7 @@ it('filtra requisitos por reglamento, texto y estado', function () {
 
 it('registra un requisito de admisibilidad', function () {
     $admin = arcUsuario(Rol::CODIGO_ADMIN);
-    $reglamento = Reglamento::factory()->create();
+    $reglamento = Reglamento::factory()->create(['estado_publicacion' => Reglamento::ESTADO_BORRADOR]);
 
     Sanctum::actingAs($admin);
 
@@ -91,7 +91,7 @@ it('registra un requisito de admisibilidad', function () {
 
 it('edita la descripción, el reglamento y el carácter crítico de un requisito', function () {
     $admin = arcUsuario(Rol::CODIGO_ADMIN);
-    $reglamento = Reglamento::factory()->create();
+    $reglamento = Reglamento::factory()->create(['estado_publicacion' => Reglamento::ESTADO_BORRADOR]);
     $requisito = CatalogoRequisito::factory()->create([
         'reglamento_id' => $reglamento->id,
         'descripcion' => 'Texto original',
@@ -117,7 +117,11 @@ it('edita la descripción, el reglamento y el carácter crítico de un requisito
 
 it('desactiva lógicamente un requisito sin borrar su historial', function () {
     $admin = arcUsuario(Rol::CODIGO_ADMIN);
-    $requisito = CatalogoRequisito::factory()->create(['activo' => true]);
+    $reglamento = Reglamento::factory()->create(['estado_publicacion' => Reglamento::ESTADO_BORRADOR]);
+    $requisito = CatalogoRequisito::factory()->create([
+        'activo' => true,
+        'reglamento_id' => $reglamento->id,
+    ]);
 
     Sanctum::actingAs($admin);
 

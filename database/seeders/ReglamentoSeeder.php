@@ -20,6 +20,7 @@ class ReglamentoSeeder extends Seeder
                 'vigente_desde' => '2018-05-15',
                 'vigente_hasta' => null,
                 'activo' => true,
+                'estado_publicacion' => Reglamento::ESTADO_VIGENTE,
             ],
             [
                 'codigo' => Reglamento::CODIGO_AC_054,
@@ -28,6 +29,7 @@ class ReglamentoSeeder extends Seeder
                 'vigente_desde' => '2018-09-01',
                 'vigente_hasta' => null,
                 'activo' => true,
+                'estado_publicacion' => Reglamento::ESTADO_VIGENTE,
             ],
             [
                 'codigo' => Reglamento::CODIGO_AC_055,
@@ -36,6 +38,7 @@ class ReglamentoSeeder extends Seeder
                 'vigente_desde' => '2018-09-01',
                 'vigente_hasta' => null,
                 'activo' => true,
+                'estado_publicacion' => Reglamento::ESTADO_VIGENTE,
             ],
         ];
 

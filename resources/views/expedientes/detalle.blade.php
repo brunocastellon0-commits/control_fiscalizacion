@@ -230,7 +230,9 @@
                 archivoActuado: null,
                 forzarRechazo: false,
 
-                // ImpugnaciÃ³n (RN-08): el rechazo se remite automÃ¡ticamente a la Encargada
+                // Impugnación (RN-08): remisión del PDF por el operador y resolución por la Encargada
+                formImpugnacion: { descripcion: 'Impugnación presentada por el ciudadano dentro del plazo de 1 día hábil.' },
+                archivoImpugnacion: null,
                 formResolucion: { justificacion: '' },
                 archivoResolucion: null,
 
@@ -1189,6 +1191,80 @@
                         }
                     } catch (e) {
                         window.apiToast('error', e.message || 'Error al registrar la evaluaciÃ³n.');
+                    } finally {
+                        this.submittingEvaluacion = false;
+                    }
+                },
+
+                seleccionarImpugnacionPdf(event) {
+                    const input = event?.target;
+                    const archivo = input?.files?.[0] ?? null;
+
+                    if (!archivo) {
+                        this.archivoImpugnacion = null;
+                        return;
+                    }
+
+                    const esPdf = archivo.type === 'application/pdf'
+                        || archivo.name.toLowerCase().endsWith('.pdf');
+
+                    if (!esPdf) {
+                        this.archivoImpugnacion = null;
+                        if (input) {
+                            input.value = '';
+                        }
+                        window.apiToast('error', 'Solo se aceptan archivos PDF.');
+                        return;
+                    }
+
+                    if (archivo.size > 10 * 1024 * 1024) {
+                        this.archivoImpugnacion = null;
+                        if (input) {
+                            input.value = '';
+                        }
+                        window.apiToast('error', 'El PDF no puede superar los 10 MB.');
+                        return;
+                    }
+
+                    this.archivoImpugnacion = archivo;
+                },
+
+                quitarImpugnacionPdf() {
+                    this.archivoImpugnacion = null;
+                    const input = document.getElementById('impug-archivo');
+                    if (input) {
+                        input.value = '';
+                    }
+                },
+
+                async remitirImpugnacion() {
+                    if (this.estadoCodigo() !== 'RECHAZADO' || this.submittingEvaluacion) {
+                        return;
+                    }
+
+                    if (!this.archivoImpugnacion) {
+                        window.apiToast('error', 'Debe adjuntar el PDF de la impugnación presentada por el ciudadano.');
+                        return;
+                    }
+
+                    this.submittingEvaluacion = true;
+                    try {
+                        const formData = new FormData();
+                        formData.append('archivo', this.archivoImpugnacion);
+
+                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/impugnacion/remitir`, {
+                            method: 'POST',
+                            body: formData,
+                        });
+
+                        if (ok || status === 201) {
+                            window.apiToast('exito', 'Impugnación remitida. La Encargada de la unidad la resolverá.');
+                            setTimeout(() => { window.location.href = '/expedientes'; }, 1200);
+                        } else {
+                            window.apiToast('error', data?.message || 'No se pudo remitir la impugnación.', data?.errors);
+                        }
+                    } catch (e) {
+                        window.apiToast('error', e.message || 'Error al remitir la impugnación.');
                     } finally {
                         this.submittingEvaluacion = false;
                     }
