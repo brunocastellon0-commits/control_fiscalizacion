@@ -524,7 +524,7 @@ it('descarga el formato de rechazo en PDF y devuelve el HTML de impresión', fun
 
     $this->get("/api/expedientes/{$expediente->id}/actuados/{$actuado->id}/formato-rechazo?impresion=1")
         ->assertOk()
-        ->assertSee($expediente->nurej_code);
+        ->assertSee($expediente->nured_code);
 });
 
 it('devuelve 404 si el actuado es ajeno al expediente o no es un rechazo', function () {

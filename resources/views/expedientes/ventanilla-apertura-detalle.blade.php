@@ -248,6 +248,14 @@
                     }
                 },
 
+                verBoleta() {
+                    const boleta = this.expediente?.boleta_apertura;
+                    const url = boleta?.url || boleta?.url_descarga;
+                    if (url) {
+                        window.open(url, '_blank', 'noopener');
+                    }
+                },
+
                 volver() {
                     window.location.href = '/ventanilla/aperturas';
                 },

@@ -44,6 +44,7 @@ class EvaluacionAdmisibilidadService
         protected DocumentoPdfService $documentoPdfService,
         protected FormatoObservacionService $formatoObservacion,
         protected FormatoRechazoService $formatoRechazo,
+        protected ImpugnacionService $impugnacionService,
     ) {}
 
     /**
@@ -154,6 +155,17 @@ class EvaluacionAdmisibilidadService
             );
 
             $this->persistirFormatoEmision($expediente, $actuado, $catalogoCodigo);
+
+            // Un solo paso: el rechazo se envía directamente a la Encargada con
+            // el mismo PDF del rechazo, sin exigir una segunda subida.
+            if ($catalogoCodigo === static::CODIGO_ACT_RECHAZO) {
+                $this->impugnacionService->remitirAutomaticamente(
+                    expediente: $expediente,
+                    emisor: $operador,
+                    descripcion: $actuado->contenido['descripcion'] ?? null,
+                    archivo: $documentoActuado,
+                );
+            }
 
             return [
                 'actuado' => $actuado,
@@ -290,6 +302,17 @@ class EvaluacionAdmisibilidadService
                         'archivo' => $item['archivo'],
                         'finalidad' => AdjuntoService::FINALIDAD_SUBSANACION,
                     ])->all(),
+            );
+
+            $this->formatoRechazo->persistir($expediente, $actuado);
+
+            // Un solo paso: el rechazo de la subsanación se envía directamente
+            // a la Encargada reutilizando el PDF aportado, sin un segundo PDF.
+            $this->impugnacionService->remitirAutomaticamente(
+                expediente: $expediente,
+                emisor: $operador,
+                descripcion: $motivo,
+                archivo: $primero['archivo'],
             );
 
             return $actuado;

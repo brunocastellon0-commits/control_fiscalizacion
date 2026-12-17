@@ -12,6 +12,7 @@ use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Services\ActuadoService;
+use App\Services\AdjuntoService;
 use App\Services\ArchivoPorAbandonoService;
 use Database\Seeders\CatalogoActuadoSeeder;
 use Database\Seeders\CatalogoEstadoSeeder;
@@ -539,7 +540,7 @@ it('presenta la subsanación: registra el actuado y el expediente permanece en E
     Storage::disk('local')->assertExists($adjunto->ruta_almacenamiento);
 });
 
-it('rechaza la subsanación: pasa a RECHAZADO, cierra el reloj y abre IMPUGNACION_REMITIR de 1 día', function () {
+it('rechaza la subsanación y la remite automáticamente a la Encargada en un solo paso', function () {
     $s = subsanacionExitoSemilla($this);
     $base = subsanacionTresTiemposBase($s);
 
@@ -551,21 +552,38 @@ it('rechaza la subsanación: pasa a RECHAZADO, cierra el reloj y abre IMPUGNACIO
         'motivo' => $motivo,
         'documentos' => subsanacionTresTiemposDocumentos($base['requisito']),
     ])->assertCreated()
-        ->assertJsonPath('mensaje', 'Subsanación rechazada. El expediente pasó a RECHAZADO.');
+        ->assertJsonPath('mensaje', 'Subsanación rechazada y enviada a la Encargada de la unidad.');
 
     $base['expediente']->refresh();
-    $rechazado = CatalogoEstado::where('codigo', 'RECHAZADO')->firstOrFail();
+    $enImpugnacion = CatalogoEstado::where('codigo', 'EN_IMPUGNACION')->firstOrFail();
 
-    expect($base['expediente']->estado_actual_id)->toBe($rechazado->id)
+    expect($base['expediente']->estado_actual_id)->toBe($enImpugnacion->id)
         ->and($base['plazo']->refresh()->estado)->toBe('CERRADO');
 
-    $plazoImpugnacion = $base['expediente']->plazos()
+    $plazoRemitir = $base['expediente']->plazos()
         ->where('tipo_plazo', 'IMPUGNACION_REMITIR')
+        ->latest('id')
+        ->first();
+
+    expect($plazoRemitir)->not->toBeNull()
+        ->and($plazoRemitir->dias_habiles_otorgados)->toBe(1)
+        ->and($plazoRemitir->estado)->toBe('CERRADO');
+
+    $plazoResolver = $base['expediente']->plazos()
+        ->where('tipo_plazo', 'IMPUGNACION_RESOLVER')
         ->where('estado', 'VIGENTE')
         ->first();
 
-    expect($plazoImpugnacion)->not->toBeNull()
-        ->and($plazoImpugnacion->dias_habiles_otorgados)->toBe(1);
+    expect($plazoResolver)->not->toBeNull()
+        ->and($plazoResolver->dias_habiles_otorgados)->toBe(3);
+
+    $asignacion = $base['expediente']->asignacionActiva()->first();
+    expect($asignacion)->not->toBeNull()
+        ->and($asignacion->usuario_id)->toBe($s['encargada']->id);
+
+    $impugnacion = $base['expediente']->impugnaciones()->latest('id')->first();
+    expect($impugnacion)->not->toBeNull()
+        ->and($impugnacion->resultado)->toBe('PENDIENTE');
 
     $actuado = Actuado::where('expediente_id', $base['expediente']->id)
         ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_SUBSANACION_RECHAZADA'))
@@ -573,6 +591,16 @@ it('rechaza la subsanación: pasa a RECHAZADO, cierra el reloj y abre IMPUGNACIO
 
     expect($actuado->contenido['motivo'] ?? null)->toBe($motivo)
         ->and($actuado->adjuntos()->count())->toBe(1);
+
+    $actuadoRemision = Actuado::where('expediente_id', $base['expediente']->id)
+        ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_REMITIR_IMPUGNACION'))
+        ->latest('id')
+        ->first();
+    $adjuntoRemision = $actuadoRemision?->adjuntos()->latest('id')->first();
+
+    expect($actuadoRemision)->not->toBeNull()
+        ->and($adjuntoRemision)->not->toBeNull()
+        ->and($adjuntoRemision->finalidad)->toBe(AdjuntoService::FINALIDAD_IMPUGNACION);
 });
 
 it('rechaza con 403 la presentación sin asignación activa del expediente (RF-03)', function () {

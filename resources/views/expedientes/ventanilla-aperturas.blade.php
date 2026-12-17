@@ -271,6 +271,22 @@
                     }).format(fecha);
                 },
 
+                imprimirDocumento(documento, titulo) {
+                    if (documento?.url) {
+                        window.imprimirPdf({
+                            url: documento.url,
+                            titulo,
+                        });
+                    }
+                },
+
+                verDocumento(documento) {
+                    const url = documento?.url || documento?.url_descarga;
+                    if (url) {
+                        window.open(url, '_blank', 'noopener');
+                    }
+                },
+
                 abrirDetalle(id) {
                     window.location.href = `/ventanilla/aperturas/${id}`;
                 },

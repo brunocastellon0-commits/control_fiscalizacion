@@ -71,6 +71,7 @@ class EvaluacionAdmisibilidadController extends Controller
         );
 
         return response()->json([
+            'actuado_id' => $resultado['actuado']->id,
             'resumen' => $resultado['resumen'],
             'evaluaciones' => EvaluacionAdmisibilidadResource::collection(
                 $resultado['evaluaciones'],
@@ -134,8 +135,8 @@ class EvaluacionAdmisibilidadController extends Controller
 
     /**
      * Subsanación en tres tiempos (RN-03/RN-08): el técnico asignado rechaza
-     * la subsanación; el expediente pasa a RECHAZADO y abre el plazo de
-     * 1 día hábil para remitir la impugnación. Autorizado por RF-03.
+     * la subsanación; el expediente se remite automáticamente a la Encargada
+     * (EN_IMPUGNACION) reutilizando el PDF aportado. Autorizado por RF-03.
      */
     public function rechazarSubsanacion(RechazarSubsanacionRequest $request, Expediente $expediente): JsonResponse
     {
@@ -155,7 +156,7 @@ class EvaluacionAdmisibilidadController extends Controller
 
         return response()->json([
             'actuado_id' => $actuado->id,
-            'mensaje' => 'Subsanación rechazada. El expediente pasó a RECHAZADO.',
+            'mensaje' => 'Subsanación rechazada y enviada a la Encargada de la unidad.',
         ], 201);
     }
 }

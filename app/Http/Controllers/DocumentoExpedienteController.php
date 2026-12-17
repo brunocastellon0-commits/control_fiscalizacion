@@ -31,11 +31,15 @@ class DocumentoExpedienteController extends Controller
         abort_unless(
             filled($expediente->boleta_apertura_path),
             404,
-            'La boleta de apertura todavía no está disponible.',
+            'La boleta de apertura todav��a no estǭ disponible.',
         );
 
         if ($request->boolean('impresion')) {
             return $this->boletaAperturaService->vistaImpresion($expediente);
+        }
+
+        if ($request->boolean('inline')) {
+            return $this->boletaAperturaService->mostrar($expediente);
         }
 
         return $this->boletaAperturaService->descargar($expediente);
@@ -48,11 +52,15 @@ class DocumentoExpedienteController extends Controller
         abort_unless(
             filled($expediente->ficha_sorteo_path),
             404,
-            'La ficha de sorteo todavía no está disponible.',
+            'La ficha de sorteo todav��a no estǭ disponible.',
         );
 
         if ($request->boolean('impresion')) {
             return $this->fichaSorteoService->vistaImpresion($expediente);
+        }
+
+        if ($request->boolean('inline')) {
+            return $this->fichaSorteoService->mostrar($expediente);
         }
 
         return $this->fichaSorteoService->descargar($expediente);
@@ -93,10 +101,14 @@ class DocumentoExpedienteController extends Controller
             ->with(['tipoActuado', 'usuario.rol'])
             ->first();
 
-        abort_unless($actuadoModel !== null, 404, 'El formato de observación no está disponible.');
+        abort_unless($actuadoModel !== null, 404, 'El formato de observaci��n no estǭ disponible.');
 
         if ($request->boolean('impresion')) {
             return $this->formatoObservacionService->vistaImpresion($expediente, $actuadoModel);
+        }
+
+        if ($request->boolean('inline')) {
+            return $this->formatoObservacionService->mostrar($expediente, $actuadoModel);
         }
 
         return $this->formatoObservacionService->descargar($expediente, $actuadoModel);
@@ -116,14 +128,21 @@ class DocumentoExpedienteController extends Controller
 
         $actuadoModel = $expediente->actuados()
             ->whereKey($actuado)
-            ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', FormatoRechazoService::CODIGO_ACT_RECHAZO))
+            ->whereHas('tipoActuado', fn ($query) => $query->whereIn('codigo', [
+                FormatoRechazoService::CODIGO_ACT_RECHAZO,
+                FormatoRechazoService::CODIGO_ACT_SUBSANACION_RECHAZADA,
+            ]))
             ->with(['tipoActuado', 'usuario.rol'])
             ->first();
 
-        abort_unless($actuadoModel !== null, 404, 'El formato de rechazo no está disponible.');
+        abort_unless($actuadoModel !== null, 404, 'El formato de rechazo no estǭ disponible.');
 
         if ($request->boolean('impresion')) {
             return $this->formatoRechazoService->vistaImpresion($expediente, $actuadoModel);
+        }
+
+        if ($request->boolean('inline')) {
+            return $this->formatoRechazoService->mostrar($expediente, $actuadoModel);
         }
 
         return $this->formatoRechazoService->descargar($expediente, $actuadoModel);

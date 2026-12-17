@@ -60,6 +60,6 @@ class CaratulaRecepcionService
 
     protected function codigoSeguro(Expediente $expediente): string
     {
-        return (string) preg_replace('/[^A-Za-z0-9_-]/', '-', $expediente->nurej_code);
+        return (string) preg_replace('/[^A-Za-z0-9_-]/', '-', $expediente->nured_code);
     }
 }

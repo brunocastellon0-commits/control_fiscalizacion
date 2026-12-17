@@ -36,14 +36,14 @@ class AmpliacionService
     ) {}
 
     /**
-     * US-2.6: el Técnico (solo AC022) solicita la única ampliación del plazo
-     * de ejecución. Transaccional:
+     * US-2.6: el TÃ©cnico (solo AC022) solicita la Ãºnica ampliaciÃ³n del plazo
+     * de ejecuciÃ³n. Transaccional:
      *
      * 1. Valida el reglamento (AC022), el estado EN_EJECUCION, que exista un
-     *    plazo EJECUCION vigente y que no exista una ampliación previa.
-     * 2. Emite ACT_SOLICITAR_AMPLIACION con la justificación; el expediente
+     *    plazo EJECUCION vigente y que no exista una ampliaciÃ³n previa.
+     * 2. Emite ACT_SOLICITAR_AMPLIACION con la justificaciÃ³n; el expediente
      *    pasa a PENDIENTE_APROBACION_AMPLIACION y la bandeja a la Encargada.
-     *    El reloj EJECUCION sigue corriendo mientras se espera la aprobación.
+     *    El reloj EJECUCION sigue corriendo mientras se espera la aprobaciÃ³n.
      */
     public function solicitarAmpliacion(
         Expediente $expediente,
@@ -74,16 +74,16 @@ class AmpliacionService
     }
 
     /**
-     * US-2.6: la Encargada aprueba la ampliación. Transaccional:
+     * US-2.6: la Encargada aprueba la ampliaciÃ³n. Transaccional:
      *
      * 1. Valida el estado PENDIENTE_APROBACION_AMPLIACION y la existencia del
      *    plazo EJECUCION vigente que se va a ampliar.
      * 2. Cierra el plazo EJECUCION original (queda CERRADO como evidencia del
-     *    plazo base de 10 días) y emite ACT_APROBAR_AMPLIACION, que retorna el
-     *    expediente a EN_EJECUCION y la bandeja al Técnico original.
-     * 3. Abre EJECUCION_AMPLIADA por 5 días hábiles, con fecha límite calculada
+     *    plazo base de 10 dÃ­as) y emite ACT_APROBAR_AMPLIACION, que retorna el
+     *    expediente a EN_EJECUCION y la bandeja al TÃ©cnico original.
+     * 3. Abre EJECUCION_AMPLIADA por 5 dÃ­as hÃ¡biles, con fecha lÃ­mite calculada
      *    sobre el vencimiento original (PlazoCalculatorService), preservando la
-     *    ventana total de 10+5 días hábiles desde el inicio.
+     *    ventana total de 10+5 dÃ­as hÃ¡biles desde el inicio.
      */
     public function aprobarAmpliacion(
         Expediente $expediente,
@@ -117,7 +117,7 @@ class AmpliacionService
                 expediente: $expediente,
                 catalogoActuado: $this->catalogoPorCodigo(static::CODIGO_ACT_APROBAR_AMPLIACION),
                 emisor: $encargada,
-                descripcion: 'Ampliación de plazo aprobada.',
+                descripcion: 'AmpliaciÃ³n de plazo aprobada.',
                 usuarioDestinoId: $operadorOriginal->id,
                 metadatos: [
                     'tipo' => 'AMPLIACION',
@@ -132,10 +132,22 @@ class AmpliacionService
                 'expediente_id' => $expediente->id,
                 'tipo_plazo' => static::TIPO_PLAZO_EJECUCION_AMPLIADA,
                 'parametro_plazo_id' => $parametroAmpliacion->id,
+                'reglamento_version_id' => $expediente->reglamento_id,
                 'dias_habiles_otorgados' => $diasAmpliacion,
                 'fecha_inicio' => now(),
                 'fecha_limite' => $fechaLimiteAmpliada,
+                'fecha_limite_origen' => 'CALCULADO',
                 'estado' => 'VIGENTE',
+                'config_snapshot' => [
+                    'reglamento_id' => $expediente->reglamento_id,
+                    'reglamento_codigo' => $expediente->reglamento?->codigo,
+                    'reglamento_version' => $expediente->reglamento?->version,
+                    'tipo_plazo' => static::TIPO_PLAZO_EJECUCION_AMPLIADA,
+                    'subtipo' => $parametroAmpliacion->subtipo,
+                    'modo_calculo' => $parametroAmpliacion->modo_calculo ?? ParametroPlazo::MODO_DIAS_HABILES,
+                    'dias_habiles' => $parametroAmpliacion->dias_habiles,
+                    'base_legal' => $parametroAmpliacion->base_legal,
+                ],
                 'actuado_disparador_id' => $actuadoAprobacion->id,
             ]);
 
@@ -144,13 +156,13 @@ class AmpliacionService
     }
 
     /**
-     * La ampliación de plazo aplica exclusivamente al Acuerdo AC-022.
+     * La ampliaciÃ³n de plazo aplica exclusivamente al Acuerdo AC-022.
      */
     protected function validarReglamentoAmpliacion(Expediente $expediente): void
     {
         if ($expediente->reglamento?->codigo !== static::REGLAMENTO_AC022) {
             throw ValidationException::withMessages([
-                'expediente' => 'La ampliación de plazo aplica solo al Acuerdo AC-022.',
+                'expediente' => 'La ampliaciÃ³n de plazo aplica solo al Acuerdo AC-022.',
             ]);
         }
     }
@@ -170,7 +182,7 @@ class AmpliacionService
     }
 
     /**
-     * La ampliación es única por expediente: si ya existe un plazo
+     * La ampliaciÃ³n es Ãºnica por expediente: si ya existe un plazo
      * EJECUCION_AMPLIADA (sin importar su estado) se rechaza la solicitud.
      */
     protected function validarSinAmpliacionPrevia(Expediente $expediente): void
@@ -181,13 +193,13 @@ class AmpliacionService
 
         if ($existe) {
             throw ValidationException::withMessages([
-                'expediente' => 'El expediente ya dispone de una ampliación de plazo (única por causa).',
+                'expediente' => 'El expediente ya dispone de una ampliaciÃ³n de plazo (Ãºnica por causa).',
             ]);
         }
     }
 
     /**
-     * La solicitud exige que el reloj base de EJECUCION esté corriendo.
+     * La solicitud exige que el reloj base de EJECUCION estÃ© corriendo.
      */
     protected function validarRelojEjecucionVigente(Expediente $expediente): void
     {
@@ -199,7 +211,7 @@ class AmpliacionService
     }
 
     /**
-     * Plazo base de ejecución vigente del expediente, o null.
+     * Plazo base de ejecuciÃ³n vigente del expediente, o null.
      */
     protected function plazoEjecucionVigente(Expediente $expediente): ?Plazo
     {
@@ -210,7 +222,7 @@ class AmpliacionService
     }
 
     /**
-     * Parámetro normativo de la ampliación (5 días hábiles) del reglamento.
+     * ParÃ¡metro normativo de la ampliaciÃ³n (5 dÃ­as hÃ¡biles) del reglamento.
      */
     protected function parametroAmpliacion(Expediente $expediente): ParametroPlazo
     {
@@ -233,8 +245,8 @@ class AmpliacionService
     }
 
     /**
-     * Operador con la asignación del expediente previa al paso por la bandeja
-     * de la Encargada (búsqueda sobre asignaciones inactivas, la más reciente).
+     * Operador con la asignaciÃ³n del expediente previa al paso por la bandeja
+     * de la Encargada (bÃºsqueda sobre asignaciones inactivas, la mÃ¡s reciente).
      */
     protected function operadorOriginalDelExpediente(Expediente $expediente): Usuario
     {
@@ -245,7 +257,7 @@ class AmpliacionService
 
         if ($asignacionOperador === null) {
             throw ValidationException::withMessages([
-                'expediente' => 'No se encontró la asignación original del operador.',
+                'expediente' => 'No se encontrÃ³ la asignaciÃ³n original del operador.',
             ]);
         }
 
@@ -253,7 +265,7 @@ class AmpliacionService
     }
 
     /**
-     * Catálogo de actuado por código.
+     * CatÃ¡logo de actuado por cÃ³digo.
      */
     protected function catalogoPorCodigo(string $codigo): CatalogoActuado
     {

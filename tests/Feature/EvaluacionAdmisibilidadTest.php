@@ -15,6 +15,7 @@ use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Notifications\AvisoParaRevision;
+use App\Services\AdjuntoService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -29,16 +30,32 @@ function evaluacionSemilla(): array
     $rolAuditor = Rol::factory()->create(['codigo' => Rol::CODIGO_AUD_JURIDICO]);
     $auditor = Usuario::factory()->create(['rol_id' => $rolAuditor->id, 'activo' => true]);
 
+    $rolEncargada = Rol::factory()->create(['codigo' => Rol::CODIGO_ENCARGADA]);
+    $encargada = Usuario::factory()->create(['rol_id' => $rolEncargada->id, 'activo' => true]);
+
     $reglamento = Reglamento::factory()->create(['codigo' => 'AC_022_2018']);
 
     $evaluacion = CatalogoEstado::factory()->create(['codigo' => 'EN_EVALUACION']);
     $planificacion = CatalogoEstado::factory()->create(['codigo' => 'EN_PLANIFICACION']);
     $subsanacion = CatalogoEstado::factory()->create(['codigo' => 'EN_SUBSANACION']);
     $rechazado = CatalogoEstado::factory()->create(['codigo' => 'RECHAZADO']);
+    $enImpugnacion = CatalogoEstado::factory()->create(['codigo' => 'EN_IMPUGNACION']);
 
     $catalogoAdmision = evaluacionCrearCatalogo('ACT_ADMISION', $rolAuditor, $evaluacion, $planificacion);
     $catalogoObservacion = evaluacionCrearCatalogo('ACT_OBSERVACION', $rolAuditor, $evaluacion, $subsanacion);
     $catalogoRechazo = evaluacionCrearCatalogo('ACT_RECHAZO', $rolAuditor, $evaluacion, $rechazado);
+
+    $catalogoRemitir = CatalogoActuado::create([
+        'codigo' => 'ACT_REMITIR_IMPUGNACION',
+        'nombre' => 'ACT_REMITIR_IMPUGNACION',
+        'fase' => 'ADMISIBILIDAD',
+        'rol_id' => $rolEncargada->id,
+        'reglamento_id' => null,
+        'estado_origen_id' => $rechazado->id,
+        'estado_destino_id' => $enImpugnacion->id,
+        'es_automatico' => false,
+        'requiere_adjunto' => true,
+    ]);
 
     $critico = CatalogoRequisito::factory()->create([
         'reglamento_id' => $reglamento->id,
@@ -55,10 +72,10 @@ function evaluacionSemilla(): array
     ]);
 
     return compact(
-        'tecnico', 'auditor',
+        'tecnico', 'auditor', 'encargada',
         'reglamento',
-        'evaluacion', 'planificacion', 'subsanacion', 'rechazado',
-        'catalogoAdmision', 'catalogoObservacion', 'catalogoRechazo',
+        'evaluacion', 'planificacion', 'subsanacion', 'rechazado', 'enImpugnacion',
+        'catalogoAdmision', 'catalogoObservacion', 'catalogoRechazo', 'catalogoRemitir',
         'critico', 'noCritico',
     );
 }
@@ -448,7 +465,7 @@ it('emite ACT_OBSERVACION sin plazo cuando el reglamento no parametriza SUBSANAC
     expect(Plazo::where('expediente_id', $expediente->id)->exists())->toBeFalse();
 });
 
-it('emite ACT_RECHAZO, pasa a RECHAZADO y conserva 1 día para remitir la impugnación', function () {
+it('emite ACT_RECHAZO y remite automáticamente a la Encargada en un solo paso', function () {
     Storage::fake('local');
 
     $semilla = evaluacionSemilla();
@@ -461,6 +478,15 @@ it('emite ACT_RECHAZO, pasa a RECHAZADO y conserva 1 día para remitir la impugn
         'tipo_plazo' => 'IMPUGNACION_REMITIR',
         'subtipo' => null,
         'dias_habiles' => 1,
+        'base_legal' => 'RN-08',
+        'activo' => true,
+    ]);
+
+    ParametroPlazo::create([
+        'reglamento_id' => $semilla['reglamento']->id,
+        'tipo_plazo' => 'IMPUGNACION_RESOLVER',
+        'subtipo' => null,
+        'dias_habiles' => 3,
         'base_legal' => 'RN-08',
         'activo' => true,
     ]);
@@ -489,10 +515,14 @@ it('emite ACT_RECHAZO, pasa a RECHAZADO y conserva 1 día para remitir la impugn
 
     $expediente->refresh();
 
-    expect($expediente->estado_actual_id)->toBe($semilla['rechazado']->id);
+    expect($expediente->estado_actual_id)->toBe($semilla['enImpugnacion']->id);
 
     $plazoRemitir = Plazo::where('expediente_id', $expediente->id)
         ->where('tipo_plazo', 'IMPUGNACION_REMITIR')
+        ->latest('id')
+        ->first();
+    $plazoResolver = Plazo::where('expediente_id', $expediente->id)
+        ->where('tipo_plazo', 'IMPUGNACION_RESOLVER')
         ->where('estado', 'VIGENTE')
         ->first();
     $cerrado = Plazo::where('expediente_id', $expediente->id)
@@ -502,7 +532,18 @@ it('emite ACT_RECHAZO, pasa a RECHAZADO y conserva 1 día para remitir la impugn
 
     expect($plazoRemitir)->not->toBeNull()
         ->and($plazoRemitir->dias_habiles_otorgados)->toBe(1)
+        ->and($plazoRemitir->estado)->toBe('CERRADO')
+        ->and($plazoResolver)->not->toBeNull()
+        ->and($plazoResolver->dias_habiles_otorgados)->toBe(3)
         ->and($cerrado)->not->toBeNull();
+
+    $asignacion = $expediente->asignacionActiva()->first();
+    expect($asignacion)->not->toBeNull()
+        ->and($asignacion->usuario_id)->toBe($semilla['encargada']->id);
+
+    $impugnacion = $expediente->impugnaciones()->latest('id')->first();
+    expect($impugnacion)->not->toBeNull()
+        ->and($impugnacion->resultado)->toBe('PENDIENTE');
 
     $actuadoRechazo = Actuado::where('expediente_id', $expediente->id)
         ->where('catalogo_actuado_id', $semilla['catalogoRechazo']->id)
@@ -525,6 +566,17 @@ it('emite ACT_RECHAZO, pasa a RECHAZADO y conserva 1 día para remitir la impugn
         ->and($pdfActuado->requisito_id)->toBeNull()
         ->and($pdfActuado->finalidad)->toBeNull()
         ->and(Adjunto::where('actuado_id', $actuadoRechazo->id)->whereNotNull('requisito_id')->exists())->toBeFalse();
+
+    $actuadoRemision = Actuado::where('expediente_id', $expediente->id)
+        ->where('catalogo_actuado_id', $semilla['catalogoRemitir']->id)
+        ->latest('id')
+        ->first();
+    $adjuntoRemision = $actuadoRemision?->adjuntos()->latest('id')->first();
+
+    expect($actuadoRemision)->not->toBeNull()
+        ->and($actuadoRemision->estado_nuevo_id)->toBe($semilla['enImpugnacion']->id)
+        ->and($adjuntoRemision)->not->toBeNull()
+        ->and($adjuntoRemision->finalidad)->toBe(AdjuntoService::FINALIDAD_IMPUGNACION);
 
     Storage::disk('local')->assertExists("formatos/{$expediente->id}/formato-rechazo.pdf");
 });
@@ -676,9 +728,7 @@ it('genera el aviso PDF del ciudadano y notifica a la Encargada solo para revisa
     Notification::fake();
 
     $semilla = evaluacionSemilla();
-
-    $rolEncargada = Rol::factory()->create(['codigo' => Rol::CODIGO_ENCARGADA]);
-    $encargada = Usuario::factory()->create(['rol_id' => $rolEncargada->id, 'activo' => true]);
+    $encargada = $semilla['encargada'];
 
     ParametroPlazo::create([
         'reglamento_id' => $semilla['reglamento']->id,
@@ -828,7 +878,7 @@ it('fuerza ACT_RECHAZO aunque todos los requisitos se cumplan', function () {
         ->assertJsonPath('resumen.resultado', 'ACT_RECHAZO');
 
     $expediente->refresh();
-    expect($expediente->estado_actual_id)->toBe($semilla['rechazado']->id);
+    expect($expediente->estado_actual_id)->toBe($semilla['enImpugnacion']->id);
 
     $actuado = Actuado::where('expediente_id', $expediente->id)
         ->where('catalogo_actuado_id', $semilla['catalogoRechazo']->id)

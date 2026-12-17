@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Actuado;
+use App\Models\Asignacion;
 use App\Models\CatalogoActuado;
 use App\Models\CatalogoEstado;
 use App\Models\Expediente;
@@ -66,6 +68,8 @@ function naturalezaSemillaVistoBueno(): array
 
     $admitido = CatalogoEstado::factory()->create(['codigo' => 'ADMITIDO']);
     $investigacion = CatalogoEstado::factory()->create(['codigo' => 'EN_INVESTIGACION']);
+    $enPlanificacion = CatalogoEstado::factory()->create(['codigo' => 'EN_PLANIFICACION']);
+    $enEjecucion = CatalogoEstado::factory()->create(['codigo' => 'EN_EJECUCION']);
 
     CatalogoActuado::create([
         'codigo' => 'ACT_VISTO_BUENO_PLANIFICACION',
@@ -76,6 +80,17 @@ function naturalezaSemillaVistoBueno(): array
         'estado_destino_id' => $investigacion->id,
         'es_automatico' => false,
         'requiere_adjunto' => false,
+    ]);
+
+    CatalogoActuado::create([
+        'codigo' => 'ACT_CRONOGRAMA_TRABAJO',
+        'nombre' => 'Cronograma de Trabajo',
+        'fase' => 'PLANIFICACION',
+        'rol_id' => Rol::factory()->create(['codigo' => Rol::CODIGO_TECNICO])->id,
+        'estado_origen_id' => $enPlanificacion->id,
+        'estado_destino_id' => $enEjecucion->id,
+        'es_automatico' => false,
+        'requiere_adjunto' => true,
     ]);
 
     CatalogoActuado::create([
@@ -189,14 +204,31 @@ it('abre el reloj de ejecucion con 15 dias para una causa administrativa (RN-05)
         Expediente::NATURALEZA_ADMINISTRATIVA,
     );
 
-    Sanctum::actingAs($semilla['encargada'], ['*']);
+    $tecnico = Usuario::factory()->create(['rol_id' => Rol::where('codigo', Rol::CODIGO_TECNICO)->firstOrFail()->id, 'activo' => true]);
+    $catalogoCronograma = CatalogoActuado::where('codigo', 'ACT_CRONOGRAMA_TRABAJO')->firstOrFail();
 
-    $catalogoVb = CatalogoActuado::where('codigo', 'ACT_VISTO_BUENO_PLANIFICACION')->firstOrFail();
+    $expediente->update(['estado_actual_id' => CatalogoEstado::where('codigo', 'EN_PLANIFICACION')->firstOrFail()->id]);
+    Asignacion::create([
+        'expediente_id' => $expediente->id,
+        'usuario_id' => $tecnico->id,
+        'rol_id' => $tecnico->rol_id,
+        'actuado_origen_id' => Actuado::create([
+            'expediente_id' => $expediente->id,
+            'catalogo_actuado_id' => $catalogoCronograma->id,
+            'usuario_id' => $tecnico->id,
+            'estado_nuevo_id' => $expediente->estado_actual_id,
+            'contenido' => ['descripcion' => 'Asignación inicial de prueba'],
+        ])->id,
+        'fecha_asignacion' => now(),
+        'activa' => true,
+    ]);
+
+    Sanctum::actingAs($tecnico, ['*']);
 
     Storage::fake('local');
 
     $this->post('/api/expedientes/'.$expediente->id.'/actuados', [
-        'catalogo_actuado_id' => $catalogoVb->id,
+        'catalogo_actuado_id' => $catalogoCronograma->id,
         'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
     ], ['Accept' => 'application/json'])->assertStatus(201);
 
@@ -222,14 +254,31 @@ it('abre el reloj de ejecucion con 10 dias para una causa jurisdiccional (regres
         Expediente::NATURALEZA_JURISDICCIONAL,
     );
 
-    Sanctum::actingAs($semilla['encargada'], ['*']);
+    $tecnico = Usuario::factory()->create(['rol_id' => Rol::where('codigo', Rol::CODIGO_TECNICO)->firstOrFail()->id, 'activo' => true]);
+    $catalogoCronograma = CatalogoActuado::where('codigo', 'ACT_CRONOGRAMA_TRABAJO')->firstOrFail();
 
-    $catalogoVb = CatalogoActuado::where('codigo', 'ACT_VISTO_BUENO_PLANIFICACION')->firstOrFail();
+    $expediente->update(['estado_actual_id' => CatalogoEstado::where('codigo', 'EN_PLANIFICACION')->firstOrFail()->id]);
+    Asignacion::create([
+        'expediente_id' => $expediente->id,
+        'usuario_id' => $tecnico->id,
+        'rol_id' => $tecnico->rol_id,
+        'actuado_origen_id' => Actuado::create([
+            'expediente_id' => $expediente->id,
+            'catalogo_actuado_id' => $catalogoCronograma->id,
+            'usuario_id' => $tecnico->id,
+            'estado_nuevo_id' => $expediente->estado_actual_id,
+            'contenido' => ['descripcion' => 'Asignación inicial de prueba'],
+        ])->id,
+        'fecha_asignacion' => now(),
+        'activa' => true,
+    ]);
+
+    Sanctum::actingAs($tecnico, ['*']);
 
     Storage::fake('local');
 
     $this->post('/api/expedientes/'.$expediente->id.'/actuados', [
-        'catalogo_actuado_id' => $catalogoVb->id,
+        'catalogo_actuado_id' => $catalogoCronograma->id,
         'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
     ], ['Accept' => 'application/json'])->assertStatus(201);
 
@@ -242,7 +291,7 @@ it('abre el reloj de ejecucion con 10 dias para una causa jurisdiccional (regres
         ->and($plazo->estado)->toBe('VIGENTE');
 });
 
-it('bloquea con 422 el visto bueno de un expediente sin naturaleza que intenta abrir ejecucion', function () {
+it('bloquea con 422 el cronograma de un expediente sin naturaleza que intenta abrir ejecucion', function () {
     $semilla = naturalezaSemillaVistoBueno();
 
     $expediente = naturalezaCrearExpediente(
@@ -252,14 +301,31 @@ it('bloquea con 422 el visto bueno de un expediente sin naturaleza que intenta a
         null,
     );
 
-    Sanctum::actingAs($semilla['encargada'], ['*']);
+    $tecnico = Usuario::factory()->create(['rol_id' => Rol::where('codigo', Rol::CODIGO_TECNICO)->firstOrFail()->id, 'activo' => true]);
+    $catalogoCronograma = CatalogoActuado::where('codigo', 'ACT_CRONOGRAMA_TRABAJO')->firstOrFail();
 
-    $catalogoVb = CatalogoActuado::where('codigo', 'ACT_VISTO_BUENO_PLANIFICACION')->firstOrFail();
+    $expediente->update(['estado_actual_id' => CatalogoEstado::where('codigo', 'EN_PLANIFICACION')->firstOrFail()->id]);
+    Asignacion::create([
+        'expediente_id' => $expediente->id,
+        'usuario_id' => $tecnico->id,
+        'rol_id' => $tecnico->rol_id,
+        'actuado_origen_id' => Actuado::create([
+            'expediente_id' => $expediente->id,
+            'catalogo_actuado_id' => $catalogoCronograma->id,
+            'usuario_id' => $tecnico->id,
+            'estado_nuevo_id' => $expediente->estado_actual_id,
+            'contenido' => ['descripcion' => 'Asignación inicial de prueba'],
+        ])->id,
+        'fecha_asignacion' => now(),
+        'activa' => true,
+    ]);
+
+    Sanctum::actingAs($tecnico, ['*']);
 
     Storage::fake('local');
 
     $this->post('/api/expedientes/'.$expediente->id.'/actuados', [
-        'catalogo_actuado_id' => $catalogoVb->id,
+        'catalogo_actuado_id' => $catalogoCronograma->id,
         'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
     ], ['Accept' => 'application/json'])->assertStatus(422)
         ->assertJsonValidationErrors('naturaleza');

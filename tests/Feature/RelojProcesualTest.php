@@ -11,7 +11,6 @@ use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Services\ActuadoService;
-use App\Services\PlazoCalculatorService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -50,8 +49,8 @@ function relojProcesualSemilla(): array
         'nombre' => 'Visto Bueno a Planificacion',
         'fase' => 'PLANIFICACION',
         'rol_id' => $rolEncargada->id,
-        'estado_origen_id' => $admitido->id,
-        'estado_destino_id' => $investigacion->id,
+        'estado_origen_id' => null,
+        'estado_destino_id' => null,
         'es_automatico' => false,
         'requiere_adjunto' => false,
     ]);
@@ -169,38 +168,45 @@ it('la admision abre el plazo de PLANIFICACION, no el de EJECUCION', function ()
         ->where('tipo_plazo', 'EJECUCION')->exists())->toBeFalse();
 });
 
-it('el Visto Bueno a Planificacion arranca el reloj EJECUCION y pasa a EN_INVESTIGACION', function () {
+it('el Visto Bueno a Planificacion no arranca por si solo el reloj EJECUCION', function () {
     [
         'encargada' => $encargada,
         'reglamento' => $reglamento,
-        'admitido' => $admitido,
+        'planificacion' => $planificacion,
         'catalogoVistoBueno' => $catalogoVistoBueno,
     ] = relojProcesualSemilla();
 
-    $expediente = relojProcesualCrearExpediente($admitido->id, $encargada->id, $reglamento->id);
+    $catalogoMpa = CatalogoActuado::create([
+        'codigo' => 'ACT_MPA',
+        'nombre' => 'Memorando de Planificacion de Auditoria',
+        'fase' => 'PLANIFICACION',
+        'rol_id' => $encargada->rol_id,
+        'estado_origen_id' => $planificacion->id,
+        'estado_destino_id' => $planificacion->id,
+        'es_automatico' => false,
+        'requiere_adjunto' => true,
+    ]);
+
+    $expediente = relojProcesualCrearExpediente($planificacion->id, $encargada->id, $reglamento->id);
+
+    Actuado::create([
+        'expediente_id' => $expediente->id,
+        'catalogo_actuado_id' => $catalogoMpa->id,
+        'usuario_id' => $encargada->id,
+        'estado_anterior_id' => $planificacion->id,
+        'estado_nuevo_id' => $planificacion->id,
+        'contenido' => ['tipo' => 'MPA'],
+    ])->refresh();
 
     Sanctum::actingAs($encargada, ['*']);
 
-    Storage::fake('local');
-
-    $this->post('/api/expedientes/'.$expediente->id.'/actuados', [
-        'catalogo_actuado_id' => $catalogoVistoBueno->id,
-        'adjunto' => UploadedFile::fake()->create('respaldo.pdf', 100, 'application/pdf'),
-    ], ['Accept' => 'application/json'])->assertStatus(201)
-        ->assertJsonPath('data.estado_nuevo.codigo', 'EN_INVESTIGACION')
+    $this->postJson('/api/expedientes/'.$expediente->id.'/planificacion/visto-bueno')
+        ->assertStatus(201)
+        ->assertJsonPath('data.estado_nuevo.codigo', 'EN_PLANIFICACION')
         ->assertJsonPath('data.tipo_actuado.codigo', 'ACT_VISTO_BUENO_PLANIFICACION');
 
-    $plazoEjecucion = Plazo::where('expediente_id', $expediente->id)
-        ->where('tipo_plazo', 'EJECUCION')
-        ->first();
-
-    expect($plazoEjecucion)->not->toBeNull()
-        ->and($plazoEjecucion->dias_habiles_otorgados)->toBe(10)
-        ->and($plazoEjecucion->estado)->toBe('VIGENTE')
-        ->and($plazoEjecucion->actuado_disparador_id)->not->toBeNull();
-
-    $esperado = app(PlazoCalculatorService::class)->calculateDueDate(now(), 10);
-    expect($plazoEjecucion->fecha_limite->toDateString())->toBe($esperado->toDateString());
+    expect(Plazo::where('expediente_id', $expediente->id)
+        ->where('tipo_plazo', 'EJECUCION')->exists())->toBeFalse();
 });
 
 it('bloquea a un rol distinto de Encargada emitir el Visto Bueno', function () {

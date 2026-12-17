@@ -23,7 +23,8 @@ class EncargadaSupervisionController extends Controller
      * @var array<string, string>
      */
     private const CATEGORIAS = [
-        PlanificacionService::CODIGO_ACT_CRONOGRAMA => 'cronogramas',
+        PlanificacionService::CODIGO_ACT_CRONOGRAMA => 'planificacion',
+        PlanificacionService::CODIGO_ACT_MPA => 'planificacion',
         EvaluacionAdmisibilidadService::CODIGO_ACT_OBSERVACION => 'observacion',
         EvaluacionAdmisibilidadService::CODIGO_ACT_RECHAZO => 'rechazo',
         EvaluacionAdmisibilidadService::CODIGO_ACT_ACEPTACION_SUBSANACION => 'subsanacion',
@@ -41,8 +42,8 @@ class EncargadaSupervisionController extends Controller
         $this->authorize('bandejaSorteo', Expediente::class);
 
         $categoria = $request->query('categoria');
-        if ($categoria === 'planificacion') {
-            $categoria = 'cronogramas';
+        if ($categoria === 'cronogramas') {
+            $categoria = 'planificacion';
         }
 
         if ($categoria !== null && $categoria !== '' && ! in_array($categoria, array_values(self::CATEGORIAS), true)) {
@@ -92,17 +93,24 @@ class EncargadaSupervisionController extends Controller
             ])
             ->paginate(15);
 
-        $datos = $expedientes->getCollection()->map(function (Expediente $expediente) use ($request) {
+        $vistosBueno = Actuado::query()
+            ->whereIn('expediente_id', $expedientes->pluck('id'))
+            ->whereHas('tipoActuado', fn ($tipo) => $tipo->where('codigo', PlanificacionService::CODIGO_ACT_VISTO_BUENO))
+            ->pluck('expediente_id')
+            ->flip();
+
+        $datos = $expedientes->getCollection()->map(function (Expediente $expediente) use ($request, $vistosBueno) {
             $usuarioAsignado = $expediente->asignacionActiva?->usuario;
             $partes = $expediente->partesVigentes
                 ->pluck('nombre_completo')
                 ->filter()
                 ->implode(', ');
 
-            $notificaciones = $expediente->actuados->map(function (Actuado $actuado) use ($expediente, $request) {
+            $notificaciones = $expediente->actuados->map(function (Actuado $actuado) use ($expediente, $request, $vistosBueno) {
                 $contenido = is_array($actuado->contenido) ? $actuado->contenido : [];
                 $codigo = $actuado->tipoActuado?->codigo ?? '';
                 $categoria = self::CATEGORIAS[$codigo] ?? 'informacion';
+                $vistoBuenoDado = $vistosBueno->has($expediente->id);
                 $esImpugnacionPendiente = $codigo === ImpugnacionService::CODIGO_ACT_REMITIR
                     && $expediente->estadoActual?->codigo === ImpugnacionService::ESTADO_EN_IMPUGNACION
                     && $expediente->asignacionActiva?->usuario_id === $request->user()->id;
@@ -110,6 +118,7 @@ class EncargadaSupervisionController extends Controller
                 return [
                     'id' => $actuado->id,
                     'actuado_id' => $actuado->id,
+                    'codigo' => $codigo,
                     'categoria' => $categoria,
                     'accion_pendiente' => $esImpugnacionPendiente
                         ? 'Resolver impugnación'
@@ -120,13 +129,16 @@ class EncargadaSupervisionController extends Controller
                     'adjuntos' => $actuado->adjuntos->map(fn ($adjunto) => [
                         'id' => $adjunto->id,
                         'nombre' => $adjunto->nombre_original,
-                        'url' => '/api/adjuntos/'.$adjunto->id.'/descargar',
+                        'url' => '/api/adjuntos/'.$adjunto->id.'/descargar?inline=1',
+                        'url_descarga' => '/api/adjuntos/'.$adjunto->id.'/descargar',
                     ])->values()->all(),
                     'revisado' => $actuado->revisado_en !== null,
                     'revisado_por' => $actuado->revisadoPor
                         ? trim($actuado->revisadoPor->nombres.' '.$actuado->revisadoPor->apellidos)
                         : null,
                     'revisado_en' => optional($actuado->revisado_en)->toIso8601String(),
+                    'puede_visto_bueno' => $codigo === PlanificacionService::CODIGO_ACT_MPA && ! $vistoBuenoDado,
+                    'visto_bueno_dado' => $codigo === PlanificacionService::CODIGO_ACT_MPA && $vistoBuenoDado,
                 ];
             })->values()->all();
 
@@ -147,8 +159,8 @@ class EncargadaSupervisionController extends Controller
 
             return [
                 'expediente_id' => $expediente->id,
-                'nurej' => $expediente->nurej_code,
-                'nurej_code' => $expediente->nurej_code,
+                'nurej' => $expediente->nured_code,
+                'nurej_code' => $expediente->nured_code,
                 'partes' => filled($partes) ? $partes : null,
                 'descripcion' => $expediente->resumen_hechos,
                 'prioridad' => $prioridad,
@@ -229,7 +241,7 @@ class EncargadaSupervisionController extends Controller
     private function etiquetaAccion(string $categoria): string
     {
         return match ($categoria) {
-            'cronogramas' => 'Cronograma cargado (informativo)',
+            'planificacion' => 'Planificación presentada',
             'observacion' => 'Aviso de observación (informativo)',
             'rechazo' => 'Aviso de rechazo (informativo)',
             'subsanacion' => 'Subsanación aceptada (informativa)',

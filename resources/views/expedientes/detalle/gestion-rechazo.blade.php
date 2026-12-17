@@ -18,36 +18,15 @@
             <span x-show="estadoCodigo() === 'EN_IMPUGNACION'">— pendiente de resolución por la Encargada.</span>
         </p>
 
-        <form x-show="estadoCodigo() === 'RECHAZADO' && pasoEditable() && !esEncargada()"
-            @submit.prevent="remitirImpugnacion()" class="space-y-3 rounded-lg border border-gris-claro bg-gris-claro/30 p-3">
-            <div>
-                <label for="impug-archivo" class="block text-xs font-semibold text-grafito uppercase mb-1">
-                    PDF de la impugnación <span class="normal-case font-normal">(obligatorio, máx. 10 MB)</span>
-                </label>
-                <input id="impug-archivo" type="file" accept="application/pdf,.pdf" required
-                    @change="seleccionarImpugnacionPdf($event)"
-                    class="archivo-pdf block w-full text-xs text-grafito">
-
-                <template x-if="archivoImpugnacion">
-                    <span class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-800">
-                        <i class="fa-solid fa-circle-check"></i>
-                        <span class="max-w-[14rem] truncate" x-text="archivoImpugnacion.name"></span>
-                        <button type="button" @click="quitarImpugnacionPdf()"
-                            class="ml-0.5 text-green-800 hover:text-green-950"
-                            title="Quitar archivo" aria-label="Quitar archivo">
-                            <i class="fa-solid fa-xmark"></i>
-                        </button>
-                    </span>
-                </template>
-            </div>
-
-            <div class="flex justify-end">
-                <button type="submit" :disabled="submittingEvaluacion || !archivoImpugnacion"
-                    class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-gris-claro bg-white text-xs font-medium text-grafito hover:bg-gris-claro/40 disabled:opacity-50 disabled:cursor-not-allowed">
-                    <i class="fa-solid fa-paper-plane"></i> Remitir impugnación
-                </button>
-            </div>
-        </form>
+        <div x-show="!esEncargada()" class="rounded-lg border border-green-200 bg-green-50/60 p-3 text-xs text-grafito">
+            <p class="font-semibold">
+                <i class="fa-solid fa-paper-plane mr-1.5 text-verde-institucional"></i>
+                Rechazo enviado automáticamente a la Encargada.
+            </p>
+            <p class="mt-1 text-gris leading-snug">
+                El PDF del rechazo quedó remitido junto con el expediente. La Encargada de la unidad deberá ratificar o revocar el rechazo; no se requiere una segunda subida.
+            </p>
+        </div>
 
         <div class="space-y-3" x-show="esImpugnacionPendiente() && pasoEditable() && esEncargada()">
             <div>

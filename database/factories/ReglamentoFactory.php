@@ -24,6 +24,7 @@ class ReglamentoFactory extends Factory
             'vigente_desde' => '2020-01-01',
             'vigente_hasta' => null,
             'activo' => true,
+            'estado_publicacion' => Reglamento::ESTADO_VIGENTE,
         ];
     }
 }

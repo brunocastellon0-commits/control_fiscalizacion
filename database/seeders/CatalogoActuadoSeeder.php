@@ -54,9 +54,9 @@ class CatalogoActuadoSeeder extends Seeder
             ['codigo' => 'ACT_OBSERVACION', 'nombre' => 'Observación', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $evaluacion->id, 'estado_destino_id' => $subsanacion->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'Observación de requisitos no críticos; abre subsanación'],
             ['codigo' => 'ACT_ADMISION', 'nombre' => 'Admisión', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $evaluacion->id, 'estado_destino_id' => $planificacion->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'Admisión del expediente; habilita la planificación'],
             ['codigo' => 'ACT_RECHAZO', 'nombre' => 'Rechazo', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $evaluacion->id, 'estado_destino_id' => $rechazado->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'Rechazo por requisito crítico ausente; abre el plazo de 1 día para remitir la impugnación (RN-08)'],
-            ['codigo' => 'ACT_VISTO_BUENO_PLANIFICACION', 'nombre' => 'Visto Bueno a Planificación', 'fase' => 'PLANIFICACION', 'rol_id' => $encargada->id, 'reglamento_id' => null, 'estado_origen_id' => $pendienteVistoBueno->id, 'estado_destino_id' => $ejecucion->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'Aprueba el Cronograma/MPA; inicia la investigación y su plazo (RN-04/RN-05)'],
+            ['codigo' => 'ACT_VISTO_BUENO_PLANIFICACION', 'nombre' => 'Visto Bueno a Planificación', 'fase' => 'PLANIFICACION', 'rol_id' => $encargada->id, 'reglamento_id' => null, 'estado_origen_id' => null, 'estado_destino_id' => null, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'La Encargada registra la revisión del Cronograma/MPA sin cambiar estado, bandeja ni plazos'],
             ['codigo' => 'ACT_CRONOGRAMA_TRABAJO', 'nombre' => 'Cronograma de Trabajo', 'fase' => 'PLANIFICACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $planificacion->id, 'estado_destino_id' => $pendienteVistoBueno->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Carga del cronograma de trabajo por el Técnico (AC022)'],
-            ['codigo' => 'ACT_MPA', 'nombre' => 'MPA (Programa de Auditoría)', 'fase' => 'PLANIFICACION', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $planificacion->id, 'estado_destino_id' => $pendienteVistoBueno->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Carga del MPA con fecha límite propuesta (AC054/AC055)'],
+            ['codigo' => 'ACT_MPA', 'nombre' => 'MPA (Programa de Auditoría)', 'fase' => 'PLANIFICACION', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $planificacion->id, 'estado_destino_id' => $ejecucion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Carga del MPA con fecha límite propuesta; el auditor conserva la bandeja y arranca la ejecución (AC054/AC055)'],
             ['codigo' => 'ACT_DEVOLUCION_OBSERVACION', 'nombre' => 'Devolución por Observaciones', 'fase' => 'PLANIFICACION', 'rol_id' => $encargada->id, 'reglamento_id' => null, 'estado_origen_id' => $pendienteVistoBueno->id, 'estado_destino_id' => $planificacion->id, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'La Encargada devuelve el Cronograma/MPA con observaciones; retorna a planificación y reabre su plazo (2 días hábiles)'],
             ['codigo' => 'ACT_INFORME_FINAL', 'nombre' => 'Informe Final', 'fase' => 'INVESTIGACION', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe final de la investigación; habilita el Visto Bueno Final de la Encargada (RN-09)'],
             // Ampliación de plazo en ejecución (US-2.6, solo AC022)
@@ -128,7 +128,45 @@ class CatalogoActuadoSeeder extends Seeder
             ['codigo' => 'ACT_RECEPCION_BANDEJA', 'nombre' => 'Recepción en Bandeja', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $admin->id, 'reglamento_id' => null, 'estado_origen_id' => null, 'estado_destino_id' => null, 'es_automatico' => true, 'requiere_adjunto' => false, 'descripcion' => 'Evento automático del sistema: registra la primera apertura del expediente por el funcionario asignado; no cambia estado, plazos ni transiciones'],
         ];
 
+        $mapaAbre = [
+            'ACT_SORTEO_INICIAL' => 'EVALUACION',
+            'ACT_OBSERVACION' => 'SUBSANACION',
+            'ACT_ADMISION' => 'PLANIFICACION',
+            'ACT_CRONOGRAMA_TRABAJO' => 'EJECUCION',
+            'ACT_MPA' => 'EJECUCION',
+            'ACT_RECHAZO' => 'IMPUGNACION_REMITIR',
+            'ACT_SUBSANACION_RECHAZADA' => 'IMPUGNACION_REMITIR',
+            'ACT_SUBSANACION_ACEPTADA' => 'PLANIFICACION',
+            'ACT_REMITIR_IMPUGNACION' => 'IMPUGNACION_RESOLVER',
+            'ACT_RESOLUCION_REVOCA_RECHAZO' => 'PLANIFICACION',
+            'ACT_DEVOLUCION_OBSERVACION' => 'PLANIFICACION',
+        ];
+        $mapaCierra = [
+            'ACT_ADMISION' => ['EVALUACION'],
+            'ACT_OBSERVACION' => ['EVALUACION'],
+            'ACT_SUBSANACION_ACEPTADA' => ['SUBSANACION'],
+            'ACT_SUBSANACION_RECHAZADA' => ['SUBSANACION'],
+            'ACT_INFORME_FINAL' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_INFORME_AUDITORIA_FINANCIERA_CON_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_INFORME_AUDITORIA_FINANCIERA_SIN_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_INFORME_AUDITORIA_JURIDICA_CON_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_INFORME_AUDITORIA_JURIDICA_SIN_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_VISTO_BUENO_FINAL' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_REPARTO_INSTITUCIONAL' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+        ];
+        $ordenPorFase = [];
+
         foreach ($actuados as $a) {
+            $fase = $a['fase'] ?? 'OTRO';
+            $ordenPorFase[$fase] = ($ordenPorFase[$fase] ?? 0) + 1;
+            $a['activo'] = $a['activo'] ?? true;
+            $a['orden'] = $a['orden'] ?? $ordenPorFase[$fase];
+            $a['abre_tipo_plazo'] = array_key_exists('abre_tipo_plazo', $a) ? $a['abre_tipo_plazo'] : ($mapaAbre[$a['codigo']] ?? null);
+            $a['cierra_tipos_plazo'] = array_key_exists('cierra_tipos_plazo', $a) ? $a['cierra_tipos_plazo'] : ($mapaCierra[$a['codigo']] ?? null);
             CatalogoActuado::updateOrCreate(['codigo' => $a['codigo']], $a);
         }
 

@@ -1,308 +1,90 @@
 @extends('layouts.app')
 
-@section('titulo', 'Parámetros del Sistema')
+@section('titulo', 'Parámetros de plazo')
+@section('subtitulo', 'Gestione plazos reglamentarios (días hábiles) y fechas límite derivadas de MPA aprobado, por versión de reglamento.')
 
 @section('contenido')
-<div class="p-6" x-data="parametrosSistema()" x-init="cargar()">
-
-    <div class="mb-6">
-        <h1 class="text-xl font-bold text-grafito">
-            Parámetros del sistema
-        </h1>
-
-        <p class="text-sm text-gris">
-            Configure las reglas generales utilizadas por el sistema.
-        </p>
-    </div>
-
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
-
-        <!-- PLAZOS -->
-        <div class="bg-white rounded-xl border border-gris-claro shadow-sm">
-
-            <div class="p-5 border-b border-gris-claro">
-
-                <div class="flex items-center gap-3">
-
-                    <div class="w-10 h-10 rounded-lg bg-verde-institucional/20
-                                flex items-center justify-center">
-
-                        <i class="fa-solid fa-clock text-verde-profundo"></i>
-
-                    </div>
-
-                    <div>
-                        <h2 class="font-semibold text-grafito">
-                            Plazos
-                        </h2>
-
-                        <p class="text-xs text-gris">
-                            Configuración de tiempos de atención.
-                        </p>
-                    </div>
-
-                </div>
-
+<div class="p-6" x-data="parametrosAdmin()" x-init="init()">
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-bold text-slate-800">Parámetros de plazo</h2>
+                <p class="text-sm text-slate-500 mt-0.5">Seleccione un reglamento. La edición se bloquea automáticamente en versiones publicadas/vigentes/históricas.</p>
             </div>
-
-            <div class="p-5 space-y-4">
-
-                <div>
-                    <label class="text-xs font-medium text-grafito">
-                        Días para alerta amarilla
-                    </label>
-
-                    <input
-                        type="number"
-                        min="1"
-                        x-model="form.dias_alerta_amarilla"
-                        class="w-full mt-1 border-gris-claro rounded-lg text-sm">
-                </div>
-
-                <div>
-                    <label class="text-xs font-medium text-grafito">
-                        Días para alerta roja
-                    </label>
-
-                    <input
-                        type="number"
-                        min="1"
-                        x-model="form.dias_alerta_roja"
-                        class="w-full mt-1 border-gris-claro rounded-lg text-sm">
-                </div>
-
-                <div>
-                    <label class="text-xs font-medium text-grafito">
-                        Días para considerar fuera de plazo
-                    </label>
-
-                    <input
-                        type="number"
-                        min="1"
-                        x-model="form.dias_fuera_plazo"
-                        class="w-full mt-1 border-gris-claro rounded-lg text-sm">
-                </div>
-
+            <div class="flex flex-wrap gap-2">
+                <select x-model="reglamentoId" @change="cargar()" class="border border-gray-300 rounded-lg px-3 py-2 text-sm min-w-[280px]">
+                    <option value="">Seleccione reglamento...</option>
+                    <template x-for="r in reglamentos" :key="r.id"><option :value="String(r.id)" x-text="`${r.codigo} · v${r.version} (${r.estado_publicacion})`"></option></template>
+                </select>
+                <button @click="abrirCrear()" :disabled="!reglamentoId || reglamentoCongelado" class="bg-[#0F4C3A] text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-[#0B3A2C] disabled:opacity-50"><i class="fa-solid fa-plus mr-1"></i> Nuevo</button>
             </div>
-
         </div>
 
-        <!-- DÍAS HÁBILES -->
-        <div class="bg-white rounded-xl border border-gris-claro shadow-sm">
+        <template x-if="error"><div class="mx-6 mt-4 bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm" x-text="error"></div></template>
+        <template x-if="reglamentoId && reglamentoCongelado"><div class="mx-6 mt-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-3 text-sm"><i class="fa-solid fa-lock mr-2"></i>Reglamento congelado: no se puede modificar su configuración. Use “Nueva versión” desde el detalle del reglamento.</div></template>
 
-            <div class="p-5 border-b border-gris-claro">
-
-                <div class="flex items-center gap-3">
-
-                    <div class="w-10 h-10 rounded-lg bg-azul-petroleo/10
-                                flex items-center justify-center">
-
-                        <i class="fa-solid fa-calendar-days text-azul-petroleo"></i>
-
-                    </div>
-
-                    <div>
-                        <h2 class="font-semibold text-grafito">
-                            Calendario laboral
-                        </h2>
-
-                        <p class="text-xs text-gris">
-                            Días considerados como laborables.
-                        </p>
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div class="p-5">
-
-                <p class="text-xs text-gris mb-3">
-                    Seleccione los días de la semana que se consideran laborables.
-                </p>
-
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-
-                    <template x-for="dia in diasSemana" :key="dia.codigo">
-
-                        <label class="border border-gris-claro rounded-lg p-3
-                                      flex items-center gap-2 cursor-pointer
-                                      hover:bg-gris-claro/40">
-
-                            <input
-                                type="checkbox"
-                                :value="dia.codigo"
-                                x-model="form.dias_laborables"
-                                class="rounded border-gris-claro
-                                       text-verde-profundo
-                                       focus:ring-verde-institucional">
-
-                            <span class="text-sm text-grafito"
-                                  x-text="dia.nombre">
-                            </span>
-
-                        </label>
-
+        <div class="overflow-auto">
+            <table class="min-w-full text-sm">
+                <thead class="bg-gray-50 text-slate-600"><tr><th class="text-left px-4 py-3">Tipo</th><th class="text-left px-4 py-3">Subtipo</th><th class="text-left px-4 py-3">Modo</th><th class="text-left px-4 py-3">Días hábiles</th><th class="text-left px-4 py-3">Base legal</th><th class="text-left px-4 py-3">Activo</th><th class="text-right px-4 py-3">Acciones</th></tr></thead>
+                <tbody>
+                    <template x-if="!reglamentoId"><tr><td colspan="7" class="px-4 py-6 text-slate-500">Seleccione un reglamento para ver sus parámetros.</td></tr></template>
+                    <template x-if="reglamentoId && cargando"><tr><td colspan="7" class="px-4 py-6 text-slate-500">Cargando...</td></tr></template>
+                    <template x-if="reglamentoId && !cargando && items.length===0"><tr><td colspan="7" class="px-4 py-6 text-slate-500">Sin parámetros configurados.</td></tr></template>
+                    <template x-for="p in items" :key="p.id">
+                        <tr class="border-t border-gray-100">
+                            <td class="px-4 py-3" x-text="p.tipo_plazo"></td>
+                            <td class="px-4 py-3" x-text="p.subtipo || '-' "></td>
+                            <td class="px-4 py-3"><span class="inline-flex px-2 py-0.5 rounded-full text-xs" :class="p.modo_calculo==='FECHA_MPA'?'bg-blue-100 text-blue-700':'bg-slate-100 text-slate-700'" x-text="p.modo_calculo"></span></td>
+                            <td class="px-4 py-3" x-text="p.dias_habiles ?? '-' "></td>
+                            <td class="px-4 py-3" x-text="p.base_legal || '-' "></td>
+                            <td class="px-4 py-3" x-text="p.activo ? 'Sí':'No'"></td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <button @click="abrirEditar(p)" :disabled="reglamentoCongelado" class="text-verde-profundo px-2 disabled:opacity-40" title="Editar"><i class="fa-solid fa-pen"></i></button>
+                                <button @click="eliminar(p)" :disabled="reglamentoCongelado" class="text-red-600 px-2 disabled:opacity-40" title="Desactivar"><i class="fa-solid fa-ban"></i></button>
+                            </td>
+                        </tr>
                     </template>
-
-                </div>
-
-            </div>
-
+                </tbody>
+            </table>
         </div>
-
-        <!-- EXPEDIENTES -->
-        <div class="bg-white rounded-xl border border-gris-claro shadow-sm">
-
-            <div class="p-5 border-b border-gris-claro">
-
-                <div class="flex items-center gap-3">
-
-                    <div class="w-10 h-10 rounded-lg bg-amber-100
-                                flex items-center justify-center">
-
-                        <i class="fa-solid fa-folder-tree text-amber-600"></i>
-
-                    </div>
-
-                    <div>
-                        <h2 class="font-semibold text-grafito">
-                            Expedientes
-                        </h2>
-
-                        <p class="text-xs text-gris">
-                            Reglas generales de gestión.
-                        </p>
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div class="p-5 space-y-4">
-
-                <label class="flex items-center justify-between gap-4">
-
-                    <div>
-                        <p class="text-sm font-medium text-grafito">
-                            Alertas automáticas
-                        </p>
-
-                        <p class="text-xs text-gris">
-                            Generar alertas según el plazo.
-                        </p>
-                    </div>
-
-                    <input
-                        type="checkbox"
-                        x-model="form.alertas_automaticas"
-                        class="rounded text-verde-profundo">
-                </label>
-
-                <label class="flex items-center justify-between gap-4">
-
-                    <div>
-                        <p class="text-sm font-medium text-grafito">
-                            Considerar feriados
-                        </p>
-
-                        <p class="text-xs text-gris">
-                            Excluir feriados del cálculo de plazos.
-                        </p>
-                    </div>
-
-                    <input
-                        type="checkbox"
-                        x-model="form.considerar_feriados"
-                        class="rounded text-verde-profundo">
-                </label>
-
-            </div>
-
-        </div>
-
-        <!-- GUARDAR -->
-        <div class="bg-white rounded-xl border border-gris-claro shadow-sm">
-
-            <div class="p-5">
-
-                <h2 class="font-semibold text-grafito">
-                    Guardar configuración
-                </h2>
-
-                <p class="text-xs text-gris mt-1 mb-5">
-                    Los cambios realizados afectarán el funcionamiento del sistema.
-                </p>
-
-                <button
-                    @click="guardar()"
-                    class="bg-verde-profundo text-white px-5 py-2.5
-                           rounded-lg text-sm font-medium">
-
-                    <i class="fa-solid fa-floppy-disk mr-2"></i>
-                    Guardar parámetros
-
-                </button>
-
-            </div>
-
-        </div>
-
     </div>
 
+    <div x-show="modal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-xl p-6" @click.outside="modal=false">
+            <h3 class="text-lg font-bold mb-4" x-text="form.id ? 'Editar parámetro' : 'Nuevo parámetro'"></h3>
+            <form @submit.prevent="guardar()" class="space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-medium mb-1">Tipo de plazo *</label><select x-model="form.tipo_plazo" class="w-full border rounded-lg px-3 py-2 text-sm"><template x-for="t in tiposPlazo" :key="t"><option :value="t" x-text="t"></option></template></select></div>
+                    <div><label class="block text-xs font-medium mb-1">Subtipo</label><input x-model="form.subtipo" class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Opcional"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-medium mb-1">Modo de cálculo *</label><select x-model="form.modo_calculo" class="w-full border rounded-lg px-3 py-2 text-sm"><template x-for="m in modosCalculo" :key="m"><option :value="m" x-text="m"></option></template></select></div>
+                    <div><label class="block text-xs font-medium mb-1">Días hábiles <span x-show="form.modo_calculo==='DIAS_HABILES'">*</span></label><input type="number" min="1" x-model="form.dias_habiles" class="w-full border rounded-lg px-3 py-2 text-sm" :required="form.modo_calculo==='DIAS_HABILES'"></div>
+                </div>
+                <p class="text-xs text-slate-500" x-show="form.modo_calculo==='FECHA_MPA'">Modo FECHA_MPA: no usa días fijos; la fecha límite se toma del MPA aprobado (auditorías financieras/jurisdiccionales).</p>
+                <div><label class="block text-xs font-medium mb-1">Base legal</label><input x-model="form.base_legal" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="form.activo"> Activo</label>
+                <div class="flex justify-end gap-2 pt-2"><button type="button" @click="modal=false" class="px-4 py-2 rounded-lg border text-sm">Cancelar</button><button type="submit" class="px-4 py-2 rounded-lg bg-[#0F4C3A] text-white text-sm">Guardar</button></div>
+            </form>
+        </div>
+    </div>
 </div>
-
 <script>
-function parametrosSistema() {
-
+function parametrosAdmin(){
+    const params = new URLSearchParams(window.location.search);
     return {
-
-        diasSemana: [
-            { codigo: 'LUN', nombre: 'Lunes' },
-            { codigo: 'MAR', nombre: 'Martes' },
-            { codigo: 'MIE', nombre: 'Miércoles' },
-            { codigo: 'JUE', nombre: 'Jueves' },
-            { codigo: 'VIE', nombre: 'Viernes' },
-            { codigo: 'SAB', nombre: 'Sábado' },
-            { codigo: 'DOM', nombre: 'Domingo' }
-        ],
-
-        form: {
-            dias_alerta_amarilla: 5,
-            dias_alerta_roja: 2,
-            dias_fuera_plazo: 0,
-
-            dias_laborables: [
-                'LUN',
-                'MAR',
-                'MIE',
-                'JUE',
-                'VIE'
-            ],
-
-            alertas_automaticas: true,
-            considerar_feriados: true
-        },
-
-        async cargar() {
-
-            /*
-             * GET /api/administrador/parametros
-             */
-
-        },
-
-        async guardar() {
-
-            /*
-             * PUT /api/administrador/parametros
-             */
-
-            this.$dispatch('toast', {
-                tipo: 'exito',
-                mensaje: 'Parámetros actualizados correctamente.'
-            });
-        }
+        reglamentoId: params.get('reglamento_id') || '',
+        reglamentos:[], items:[], tiposPlazo:[], modosCalculo:['DIAS_HABILES','FECHA_MPA'],
+        cargando:false, error:null, modal:false,
+        form:{id:null,tipo_plazo:'EVALUACION',subtipo:'',modo_calculo:'DIAS_HABILES',dias_habiles:1,base_legal:'',activo:true},
+        get reglamentoCongelado(){ const r=this.reglamentos.find(x=>String(x.id)===String(this.reglamentoId)); return !!(r && r.esta_congelado); },
+        async init(){ await this.cargarReglamentos(); if(this.reglamentoId) await this.cargar(); },
+        async cargarReglamentos(){ const {ok,data}=await window.apiFetch('/api/admin/reglamentos?per_page=200'); if(ok){ this.reglamentos=data.data||[]; } },
+        async cargar(){ if(!this.reglamentoId){ this.items=[]; return; } this.cargando=true; this.error=null; try{ const {ok,data}=await window.apiFetch(`/api/admin/parametros-plazo?reglamento_id=${this.reglamentoId}`); if(!ok) throw new Error(data?.message||'Error'); this.items=data.data||[]; this.tiposPlazo=data.tipos_plazo||this.tiposPlazo; this.modosCalculo=data.modos_calculo||this.modosCalculo; } catch(e){ this.error=e.message; } finally { this.cargando=false; } },
+        abrirCrear(){ this.form={id:null,tipo_plazo:this.tiposPlazo[0]||'EVALUACION',subtipo:'',modo_calculo:'DIAS_HABILES',dias_habiles:1,base_legal:'',activo:true}; this.modal=true; },
+        abrirEditar(p){ this.form={id:p.id,tipo_plazo:p.tipo_plazo,subtipo:p.subtipo||'',modo_calculo:p.modo_calculo||'DIAS_HABILES',dias_habiles:p.dias_habiles,base_legal:p.base_legal||'',activo:!!p.activo}; this.modal=true; },
+        async guardar(){ this.error=null; try{ const body={...this.form, reglamento_id:Number(this.reglamentoId), subtipo:this.form.subtipo||null, dias_habiles:this.form.dias_habiles===''?null:Number(this.form.dias_habiles)}; const url=this.form.id?`/api/admin/parametros-plazo/${this.form.id}`:'/api/admin/parametros-plazo'; const {ok,data}=await window.apiFetch(url,{method:this.form.id?'PUT':'POST', body}); if(!ok) throw new Error(data?.message||Object.values(data?.errors||{}).flat()[0]||'Error'); this.modal=false; if(window.apiToast) window.apiToast('exito', data.message||'Guardado'); await this.cargar(); } catch(e){ this.error=e.message; } },
+        async eliminar(p){ if(!confirm('¿Desactivar este parámetro?')) return; try{ const {ok,data}=await window.apiFetch(`/api/admin/parametros-plazo/${p.id}`,{method:'DELETE'}); if(!ok) throw new Error(data?.message||'Error'); await this.cargar(); } catch(e){ this.error=e.message; } },
     }
 }
 </script>

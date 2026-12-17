@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="utf-8">
-    <title>Formato de observación — {{ $expediente->nurej_code }}</title>
+    <title>Formato de observación — {{ $expediente->nured_code }}</title>
 
     <style>
         @page {
@@ -131,7 +131,7 @@
 
     <div class="nured">
         <small>NURED</small>
-        {{ $expediente->nurej_code }}
+        {{ $expediente->nured_code }}
     </div>
 
     @php

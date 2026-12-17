@@ -18,8 +18,9 @@ class PlanificacionController extends Controller
     ) {}
 
     /**
-     * US-2.4: carga el Cronograma (AC022) o el MPA (AC054/055) y remite el
-     * expediente a la bandeja de la Encargada en PENDIENTE_VISTO_BUENO.
+     * US-2.4: carga el Cronograma (AC022) o el MPA (AC054/055), deja el
+     * expediente en EJECUCION con la bandeja del operador y solo notifica a
+     * la Encargada para su revisión de control.
      */
     public function store(StorePlanificacionRequest $request, Expediente $expediente): JsonResponse
     {
@@ -35,8 +36,8 @@ class PlanificacionController extends Controller
     }
 
     /**
-     * US-2.4: la Encargada aprueba la planificación; arranca el reloj de
-     * ejecución y el expediente regresa a la bandeja del operador original.
+     * US-2.4: la Encargada registra el Visto Bueno del MPA sin cambiar el
+     * estado procesal, la bandeja ni el reloj de ejecución.
      */
     public function vistoBueno(VistoBuenoPlanificacionRequest $request, Expediente $expediente): JsonResponse
     {

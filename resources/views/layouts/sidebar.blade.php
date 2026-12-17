@@ -1,4 +1,4 @@
-@php
+﻿@php
     $logoExpandido = 'images/logoBlanco.png';
     $logoColapsado = 'images/vertical-cm-logo.png';
 @endphp
@@ -75,18 +75,6 @@
                     <i class="fa-solid fa-file-lines w-4 text-center text-[13px] text-white/80"></i>
                     <span class="sidebar-label truncate">Detalle del expediente</span>
                 </a>
-
-                <a href="/bandeja/sorteo" title="Sorteo de expedientes"
-                    :class="activo('/bandeja/sorteo') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
-                    class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
-                    <i class="fa-solid fa-shuffle w-5 text-center text-[15px]"
-                        :class="activo('/bandeja/sorteo') ? 'text-verde-profundo' : 'text-white/70'"></i>
-                    <span class="sidebar-label">Sorteo de expedientes</span>
-                </a>
-
-                <a href="/encargada/historial" title="Historial de expedientes"
-                    :class="activo('/encargada/historial') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
-                    class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
                     <i class="fa-solid fa-clock-rotate-left w-5 text-center text-[15px]"
                         :class="activo('/encargada/historial') ? 'text-verde-profundo' : 'text-white/70'"></i>
                     <span class="sidebar-label">Historial de expedientes</span>
@@ -156,7 +144,7 @@
         <template x-if="usuario?.rol === 'ADMIN'">
             <div class="space-y-1 mt-1">
                 <div class="sidebar-section px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
-                    Administración
+                    AdministraciÃƒÆ’Ã‚Â³n
                 </div>
 
                 <a href="/administrador/dashboard" title="Panel administrativo"
@@ -191,12 +179,43 @@
                     <span class="sidebar-label">Feriados</span>
                 </a>
 
+                <a href="/administrador/reglamentos" title="Reglamentos"
+                    :class="activo('/administrador/reglamentos') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
+                    class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
+                    <i class="fa-solid fa-scale-balanced w-5 text-center text-[15px]"
+                        :class="activo('/administrador/reglamentos') ? 'text-verde-profundo' : 'text-white/70'"></i>
+                    <span class="sidebar-label">Reglamentos</span>
+                </a>
                 <a href="/administrador/requisitos" title="Requisitos de admisibilidad"
                     :class="activo('/administrador/requisitos') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
                     class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
                     <i class="fa-solid fa-list-check w-5 text-center text-[15px]"
                         :class="activo('/administrador/requisitos') ? 'text-verde-profundo' : 'text-white/70'"></i>
                     <span class="sidebar-label">Requisitos</span>
+                </a>
+
+                <a href="/administrador/actuados" title="Tipos de actuado"
+                    :class="activo('/administrador/actuados') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
+                    class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
+                    <i class="fa-solid fa-file-signature w-5 text-center text-[15px]"
+                        :class="activo('/administrador/actuados') ? 'text-verde-profundo' : 'text-white/70'"></i>
+                    <span class="sidebar-label">Tipos de actuado</span>
+                </a>
+
+                <a href="/administrador/estados" title="Estados del flujo"
+                    :class="activo('/administrador/estados') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
+                    class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
+                    <i class="fa-solid fa-diagram-project w-5 text-center text-[15px]"
+                        :class="activo('/administrador/estados') ? 'text-verde-profundo' : 'text-white/70'"></i>
+                    <span class="sidebar-label">Estados del flujo</span>
+                </a>
+
+                <a href="/administrador/parametros" title="ParÃ¡metros de plazo"
+                    :class="activo('/administrador/parametros') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
+                    class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
+                    <i class="fa-solid fa-clock w-5 text-center text-[15px]"
+                        :class="activo('/administrador/parametros') ? 'text-verde-profundo' : 'text-white/70'"></i>
+                    <span class="sidebar-label">ParÃ¡metros de plazo</span>
                 </a>
             </div>
         </template>
@@ -232,9 +251,11 @@
 
         <button @click="cerrarSesion" :disabled="cerrandoSesion"
             class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/35 text-xs font-medium text-white hover:bg-white/10 transition focus:outline-none focus:ring-2 focus:ring-white/40 disabled:opacity-60 disabled:cursor-not-allowed"
-            :class="sidebarOpen ? '' : 'lg:py-3'" aria-label="Cerrar sesión">
+            :class="sidebarOpen ? '' : 'lg:py-3'" aria-label="Cerrar sesiÃƒÆ’Ã‚Â³n">
             <i class="fa-solid" :class="cerrandoSesion ? 'fa-spinner fa-spin' : 'fa-arrow-right-from-bracket'"></i>
-            <span class="sidebar-label" x-text="cerrandoSesion ? 'Cerrando...' : 'Cerrar sesión'"></span>
+            <span class="sidebar-label" x-text="cerrandoSesion ? 'Cerrando...' : 'Cerrar sesiÃƒÆ’Ã‚Â³n'"></span>
         </button>
     </div>
 </aside>
+
+

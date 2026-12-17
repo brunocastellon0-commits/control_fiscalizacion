@@ -25,13 +25,15 @@ class CatalogoActuadoController extends Controller
         $this->authorize('verCatalogoActuados', Expediente::class);
 
         $query = CatalogoActuado::query()
+            ->where('activo', true)
             ->where('es_automatico', false)
             // Divergencia 2 (aprobada): los tipos de flujo especializado se
             // emiten solo por sus endpoints dedicados o services internos;
-            // no se ofrecen en el catálogo CTR-03.
+            // no se ofrecen en el catǭlogo CTR-03.
             ->whereNotIn('codigo', StoreActuadoRequest::TIPOS_FLUJO_ESPECIALIZADO)
             ->with(['estadoOrigen', 'estadoDestino'])
             ->orderBy('fase')
+            ->orderBy('orden')
             ->orderBy('nombre');
 
         $rolId = $request->user()->rol_id;

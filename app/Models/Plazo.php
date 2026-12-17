@@ -11,21 +11,23 @@ class Plazo extends Model
 
     public $timestamps = false;
 
-    protected $fillable =
-        [
-            'expediente_id',
-            'tipo_plazo',
-            'parametro_plazo_id',
-            'dias_habiles_otorgados',
-            'fecha_inicio',
-            'fecha_limite',
-            'estado',
-            'fecha_pausa',
-            'fecha_reanudacion',
-            'fuera_de_plazo',
-            'actuado_disparador_id',
-            'actuado_cierre_id',
-        ];
+    protected $fillable = [
+        'expediente_id',
+        'tipo_plazo',
+        'parametro_plazo_id',
+        'reglamento_version_id',
+        'dias_habiles_otorgados',
+        'fecha_inicio',
+        'fecha_limite',
+        'fecha_limite_origen',
+        'estado',
+        'fecha_pausa',
+        'fecha_reanudacion',
+        'fuera_de_plazo',
+        'config_snapshot',
+        'actuado_disparador_id',
+        'actuado_cierre_id',
+    ];
 
     protected $casts = [
         'dias_habiles_otorgados' => 'integer',
@@ -34,6 +36,7 @@ class Plazo extends Model
         'fecha_pausa' => 'date',
         'fecha_reanudacion' => 'date',
         'fuera_de_plazo' => 'boolean',
+        'config_snapshot' => 'array',
     ];
 
     public function expediente(): BelongsTo
@@ -44,6 +47,11 @@ class Plazo extends Model
     public function parametroPlazo(): BelongsTo
     {
         return $this->belongsTo(ParametroPlazo::class, 'parametro_plazo_id');
+    }
+
+    public function reglamentoVersion(): BelongsTo
+    {
+        return $this->belongsTo(Reglamento::class, 'reglamento_version_id');
     }
 
     public function actuadoDisparador(): BelongsTo

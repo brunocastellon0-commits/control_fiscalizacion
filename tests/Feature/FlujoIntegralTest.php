@@ -345,17 +345,25 @@ it('recorre el ciclo completo AC055: sorteo, admisión, MPA, visto bueno, descar
     ])
         ->assertCreated()
         ->assertJsonPath('data.tipo_actuado.codigo', 'ACT_MPA')
-        ->assertJsonPath('data.estado_nuevo.codigo', 'PENDIENTE_VISTO_BUENO');
+        ->assertJsonPath('data.estado_nuevo.codigo', 'EN_EJECUCION');
 
-    expect(fiEstado($expediente))->toBe('PENDIENTE_VISTO_BUENO')
-        ->and(fiBandejaActiva($expediente->id))->toBe($s['encargada']->id)
+    expect(fiEstado($expediente))->toBe('EN_EJECUCION')
+        ->and(fiBandejaActiva($expediente->id))->toBe($s['auditor']->id)
         ->and(fiPlazo($expediente->id, 'PLANIFICACION')->estado)->toBe('CERRADO');
+
+    $plazoEjecucion = fiPlazo($expediente->id, 'EJECUCION');
+
+    expect($plazoEjecucion->estado)->toBe('VIGENTE')
+        ->and($plazoEjecucion->fecha_inicio->format('Y-m-d'))->toBe('2026-10-06')
+        ->and($plazoEjecucion->fecha_limite->format('Y-m-d'))->toBe('2026-10-16')
+        ->and($plazoEjecucion->parametro_plazo_id)->toBeNull()
+        ->and($plazoEjecucion->dias_habiles_otorgados)->toBe(0);
 
     // ---- 5. Visto bueno a la planificación (Encargada) -------------------
     Sanctum::actingAs($s['encargada'], ['*']);
 
     $this->post("/api/expedientes/{$expediente->id}/planificacion/visto-bueno", [
-        'adjunto' => UploadedFile::fake()->create('visto_bueno_mpa.pdf', 100, 'application/pdf'),
+        'descripcion' => 'Visto Bueno de control sobre el MPA (test).',
     ], ['Accept' => 'application/json'])
         ->assertCreated()
         ->assertJsonPath('data.tipo_actuado.codigo', 'ACT_VISTO_BUENO_PLANIFICACION')
@@ -363,13 +371,6 @@ it('recorre el ciclo completo AC055: sorteo, admisión, MPA, visto bueno, descar
 
     expect(fiEstado($expediente))->toBe('EN_EJECUCION')
         ->and(fiBandejaActiva($expediente->id))->toBe($s['auditor']->id);
-
-    $plazoEjecucion = fiPlazo($expediente->id, 'EJECUCION');
-
-    expect($plazoEjecucion->estado)->toBe('VIGENTE')
-        ->and($plazoEjecucion->fecha_limite->format('Y-m-d'))->toBe('2026-10-16')
-        ->and($plazoEjecucion->parametro_plazo_id)->toBeNull()
-        ->and($plazoEjecucion->dias_habiles_otorgados)->toBe(0);
 
     // ---- 6. Comunicación de hallazgos (Auditor asignado) -----------------
     Sanctum::actingAs($s['auditor'], ['*']);

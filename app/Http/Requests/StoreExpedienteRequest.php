@@ -38,8 +38,15 @@ class StoreExpedienteRequest extends FormRequest
             'reglamento_id' => [
                 'required',
                 'integer',
-                Rule::exists((new Reglamento)->getTable(), 'id')
-                    ->where(fn ($query) => $query->whereIn('codigo', Reglamento::CODIGOS)),
+                Rule::exists((new Reglamento)->getTable(), 'id')->where(function ($query): void {
+                    $hoy = now()->toDateString();
+                    $query->where('activo', true)
+                        ->whereIn('estado_publicacion', [Reglamento::ESTADO_PUBLICADO, Reglamento::ESTADO_VIGENTE])
+                        ->whereDate('vigente_desde', '<=', $hoy)
+                        ->where(function ($q) use ($hoy): void {
+                            $q->whereNull('vigente_hasta')->orWhereDate('vigente_hasta', '>=', $hoy);
+                        });
+                }),
             ],
             'resumen_hechos' => ['nullable', 'string', 'max:5000'],
             'partes' => ['required', 'array', 'min:1'],
@@ -58,7 +65,7 @@ class StoreExpedienteRequest extends FormRequest
     {
         return [
             'numero_hoja_ruta.required_if' => 'El número de hoja de ruta es obligatorio cuando el ingreso es desde distrital.',
-            'reglamento_id.exists' => 'El reglamento seleccionado no es válido para la apertura de causas.',
+            'reglamento_id.exists' => 'El reglamento seleccionado no es válido o no se encuentra vigente para la apertura de causas.',
         ];
     }
 }

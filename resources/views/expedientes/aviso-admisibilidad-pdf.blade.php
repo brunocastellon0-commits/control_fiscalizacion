@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="utf-8">
-    <title>{{ $titulo }} — {{ $expediente->nurej_code }}</title>
+    <title>{{ $titulo }} — {{ $expediente->nured_code }}</title>
     <style>
         @page { margin: 30px 36px; }
 
@@ -53,7 +53,7 @@
 </head>
 <body>
     <h1>{{ $titulo }}</h1>
-    <div class="nurej">NURED: {{ $expediente->nurej_code }}</div>
+    <div class="nurej">NURED: {{ $expediente->nured_code }}</div>
 
     <table>
         <tr>

@@ -201,6 +201,87 @@
         </div>
 
 
+                <div @click.stop
+                    :style="{
+                        left: menuLeft + 'px',
+                        width: menuWidth + 'px',
+                        maxHeight: menuMaxHeight + 'px',
+                        top: menuAbreArriba ? 'auto' : menuTop + 'px',
+                        bottom: menuAbreArriba ? menuBottom + 'px' : 'auto'
+                    }"
+                    class="fixed z-[100] overflow-y-auto rounded-xl border border-white/10 bg-[#0F4C3A] text-white shadow-2xl">
+                    <div class="flex items-start justify-between gap-3 px-4 py-3 border-b border-white/10">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-white/60">Descargas</p>
+                            <p class="text-sm font-bold truncate" x-text="expedienteMenu()?.nurej_code || 'Expediente'"></p>
+                        </div>
+                        <button type="button" @click="menuAbierto = null" aria-label="Cerrar"
+                            class="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20 transition">
+                            <i class="fa-solid fa-xmark text-xs"></i>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3">
+                        <section class="rounded-lg border border-white/10 bg-white/10 p-3">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i class="fa-solid fa-file-lines text-white/80 text-xs"></i>
+                                <h3 class="text-[11px] font-bold uppercase tracking-wide">Carátula</h3>
+                            </div>
+                            <div class="space-y-1.5">
+                                <button type="button" x-show="expedienteMenu()?.boleta_apertura"
+                                    @click="imprimirDocumento(expedienteMenu()?.boleta_apertura, 'Carátula de apertura'); menuAbierto = null"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white text-[#0F4C3A] text-sm font-semibold hover:bg-white/90 transition">
+                                    <i class="fa-solid fa-print"></i> Imprimir carátula
+                                </button>
+                                <button type="button" x-show="expedienteMenu()?.boleta_apertura"
+                                    @click="verDocumento(expedienteMenu()?.boleta_apertura); menuAbierto = null"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/10 text-sm font-medium text-white hover:bg-white/20 transition">
+                                    <i class="fa-solid fa-eye"></i> Ver carátula
+                                </button>
+                                <a x-show="expedienteMenu()?.boleta_apertura"
+                                    :href="expedienteMenu()?.boleta_apertura?.url_descarga || expedienteMenu()?.boleta_apertura?.url"
+                                    @click="menuAbierto = null" target="_blank" rel="noopener"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/10 text-sm font-medium text-white hover:bg-white/20 transition">
+                                    <i class="fa-solid fa-download"></i> Descargar carátula
+                                </a>
+                                <p x-show="!expedienteMenu()?.boleta_apertura" class="text-xs text-white/60 text-center py-2">No disponible</p>
+                            </div>
+                        </section>
+
+                        <section class="rounded-lg border border-white/10 bg-white/10 p-3">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i class="fa-solid fa-scale-balanced text-white/80 text-xs"></i>
+                                <h3 class="text-[11px] font-bold uppercase tracking-wide">Ficha de sorteo</h3>
+                            </div>
+                            <div class="space-y-1.5">
+                                <button type="button" x-show="expedienteMenu()?.ficha_sorteo"
+                                    @click="imprimirDocumento(expedienteMenu()?.ficha_sorteo, 'Ficha de sorteo'); menuAbierto = null"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white text-[#0F4C3A] text-sm font-semibold hover:bg-white/90 transition">
+                                    <i class="fa-solid fa-print"></i> Imprimir ficha
+                                </button>
+                                <button type="button" x-show="expedienteMenu()?.ficha_sorteo"
+                                    @click="verDocumento(expedienteMenu()?.ficha_sorteo); menuAbierto = null"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/10 text-sm font-medium text-white hover:bg-white/20 transition">
+                                    <i class="fa-solid fa-eye"></i> Ver ficha
+                                </button>
+                                <a x-show="expedienteMenu()?.ficha_sorteo"
+                                    :href="expedienteMenu()?.ficha_sorteo?.url_descarga || expedienteMenu()?.ficha_sorteo?.url"
+                                    @click="menuAbierto = null" target="_blank" rel="noopener"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/10 text-sm font-medium text-white hover:bg-white/20 transition">
+                                    <i class="fa-solid fa-download"></i> Descargar ficha
+                                </a>
+                                <button type="button" x-show="!expedienteMenu()?.ficha_sorteo && !expedienteMenu()?.puede_sortear"
+                                    @click="generarFicha(expedienteMenu()); menuAbierto = null"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white text-[#0F4C3A] text-sm font-semibold hover:bg-white/90 transition">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> Generar ficha
+                                </button>
+                                <p x-show="!expedienteMenu()?.ficha_sorteo && expedienteMenu()?.puede_sortear" class="text-xs text-white/60 text-center py-2">No disponible</p>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+        </template>
     </div>
 
     <script>
@@ -360,6 +441,46 @@
                         dateStyle: 'short',
                         timeStyle: 'short',
                     }).format(fecha);
+                },
+
+                imprimirDocumento(documento, titulo) {
+                    if (documento?.url) {
+                        window.imprimirPdf({
+                            url: documento.url,
+                            titulo,
+                        });
+                    }
+                },
+
+                verDocumento(documento) {
+                    const url = documento?.url || documento?.url_descarga;
+                    if (url) {
+                        window.open(url, '_blank', 'noopener');
+                    }
+                },
+
+                async generarFicha(exp) {
+                    try {
+                        const { ok, data } = await window.apiFetch(`/api/expedientes/${exp.id}/ficha-sorteo/regenerar`, {
+                            method: 'POST',
+                        });
+
+                        if (ok) {
+                            exp.ficha_sorteo = data?.data || null;
+                            window.apiToast('exito', 'Ficha de sorteo generada correctamente.');
+
+                            if (exp.ficha_sorteo) {
+                                window.imprimirPdf({
+                                    url: exp.ficha_sorteo.url,
+                                    titulo: 'Ficha de sorteo',
+                                });
+                            }
+                        } else {
+                            window.apiToast('error', data?.message || 'No se pudo generar la ficha de sorteo.');
+                        }
+                    } catch (e) {
+                        window.apiToast('error', e.message || 'No se pudo generar la ficha de sorteo.');
+                    }
                 },
 
                 abrirDetalle(id) {

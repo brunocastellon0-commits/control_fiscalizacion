@@ -88,7 +88,7 @@ class ReporteController extends Controller
     }
 
     /**
-     * Carátula oficial / Foja 0 del expediente (RF-R08).
+     * Carǭtula oficial / Foja 0 del expediente (RF-R08).
      */
     public function caratulaPdf(Request $request, Expediente $expediente): Response
     {

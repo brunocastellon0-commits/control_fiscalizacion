@@ -55,10 +55,10 @@ class PlanificacionService
      *    (Técnico); AC_054_2018/AC_055_2018 → MPA (Auditor). El MPA exige
      *    fecha_limite_propuesta, que se guarda en metadatos del actuado.
      * 3. Cierra el plazo de PLANIFICACION (el operador cumplió al entregar).
-     * 4. Con el Cronograma de Trabajo el Técnico conserva la bandeja, el
-     *    expediente pasa a EN_EJECUCION y la Encargada solo recibe un aviso.
-     *    Con el MPA se mantiene el Visto Bueno: se reasigna a la Encargada y
-     *    el expediente pasa a PENDIENTE_VISTO_BUENO.
+     * 4. Tanto con el Cronograma de Trabajo como con el MPA el operador
+     *    conserva la bandeja y el expediente pasa a EN_EJECUCION. Con el MPA
+     *    el reloj usa la fecha límite propuesta y arranca el día hábil
+     *    siguiente; la Encargada solo recibe un aviso para revisar y dar VB.
      */
     public function cargarPlanificacion(
         Expediente $expediente,
@@ -74,28 +74,26 @@ class PlanificacionService
             $esCronograma = $catalogo->codigo === static::CODIGO_ACT_CRONOGRAMA;
 
             $metadatos = ['tipo' => 'PLANIFICACION'];
+            $fechaLimite = null;
 
             if ($catalogo->codigo === static::CODIGO_ACT_MPA) {
-                $metadatos[static::METADATO_FECHA_LIMITE] = $this->validarFechaLimite($fechaLimitePropuesta)->format('Y-m-d');
+                $fechaLimite = $this->validarFechaLimite($fechaLimitePropuesta);
+                $metadatos[static::METADATO_FECHA_LIMITE] = $fechaLimite->format('Y-m-d');
             }
 
             $this->cerrarPlazoPlanificacion($expediente);
 
             $encargada = $this->resolverEncargada();
-
-            $usuarioDestinoId = $esCronograma ? null : $encargada->id;
-            $estadoNuevoIdExplicito = $esCronograma
-                ? CatalogoEstado::where('codigo', static::ESTADO_EJECUCION)->firstOrFail()->id
-                : null;
+            $estadoNuevoIdExplicito = CatalogoEstado::where('codigo', static::ESTADO_EJECUCION)->firstOrFail()->id;
 
             $actuado = $this->actuadoService->registerActuado(
                 expediente: $expediente,
                 catalogoActuado: $catalogo,
                 emisor: $emisor,
                 descripcion: $descripcion,
-                usuarioDestinoId: $usuarioDestinoId,
                 metadatos: $metadatos,
                 adjunto: $adjunto,
+                fechaLimiteExplicita: $fechaLimite,
                 estadoNuevoIdExplicito: $estadoNuevoIdExplicito,
             );
 
@@ -120,38 +118,47 @@ class PlanificacionService
     }
 
     /**
-     * US-2.4: la Encargada emite el Visto Bueno a la Planificación, que
-     * arranca el reloj de ejecución. Transaccional:
-     *
-     * 1. Valida que el expediente esté en PENDIENTE_VISTO_BUENO.
-     * 2. Si la planificación cargada fue un MPA (AC054/055), el plazo de
-     *    EJECUCION usa la fecha límite dinámica propuesta (RN-05). El
-     *    Cronograma de AC022 ya no transita por este Visto Bueno: abre la
-     *    ejecución directamente al cargarse.
-     * 3. Reasigna la bandeja de la Encargada al operador original (buscando
-     *    su asignación previa inactiva).
+     * US-2.4: la Encargada registra el Visto Bueno a la Planificación como
+     * actuado de control. No cambia el estado procesal, no reasigna la bandeja
+     * y no abre ni cierra relojes: el MPA ya dejó el expediente en EJECUCION.
+     * Transaccional y documentalmente idempotente por expediente.
      */
     public function aprobarVistoBueno(Expediente $expediente, Usuario $encargada, string $descripcion, ?UploadedFile $adjunto = null): Actuado
     {
         return DB::transaction(function () use ($expediente, $encargada, $descripcion, $adjunto) {
-            $this->validarEstado($expediente, static::ESTADO_PENDIENTE_VISTO_BUENO);
-
             $planificacion = $this->planificacionMasReciente($expediente);
 
-            $fechaLimite = $this->fechaLimiteDePlanificacion($planificacion);
+            if ($planificacion?->tipoActuado?->codigo !== static::CODIGO_ACT_MPA) {
+                throw ValidationException::withMessages([
+                    'expediente' => 'El expediente no tiene un MPA registrado para revisar.',
+                ]);
+            }
 
-            $operadorOriginal = $this->operadorOriginalDelExpediente($expediente);
+            if ($this->vistoBuenoYaRegistrado($expediente)) {
+                throw ValidationException::withMessages([
+                    'expediente' => 'El Visto Bueno del MPA ya fue registrado.',
+                ]);
+            }
 
-            return $this->actuadoService->registerActuado(
+            $actuado = $this->actuadoService->registerActuado(
                 expediente: $expediente,
                 catalogoActuado: $this->catalogoPorCodigo(static::CODIGO_ACT_VISTO_BUENO),
                 emisor: $encargada,
                 descripcion: $descripcion,
-                usuarioDestinoId: $operadorOriginal->id,
-                metadatos: ['tipo' => 'VISTO_BUENO'],
+                metadatos: [
+                    'tipo' => 'VISTO_BUENO',
+                    'planificacion_actuado_id' => $planificacion->id,
+                ],
                 adjunto: $adjunto,
-                fechaLimiteExplicita: $fechaLimite,
+                estadoNuevoIdExplicito: $expediente->estado_actual_id,
             );
+
+            Actuado::whereKey($planificacion->id)->update([
+                'revisado_por' => $encargada->id,
+                'revisado_en' => now(),
+            ]);
+
+            return $actuado;
         }, 3);
     }
 
@@ -286,6 +293,16 @@ class PlanificacionService
             ]))
             ->latest('id')
             ->first();
+    }
+
+    /**
+     * Indica si ya existe el Visto Bueno de la planificación del expediente.
+     */
+    protected function vistoBuenoYaRegistrado(Expediente $expediente): bool
+    {
+        return Actuado::where('expediente_id', $expediente->id)
+            ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', static::CODIGO_ACT_VISTO_BUENO))
+            ->exists();
     }
 
     /**

@@ -14,7 +14,7 @@
                 <select x-model="filtros.categoria" @change="cargar(1)" aria-label="Categoría"
                     class="sm:w-56 border border-gray-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:border-slate-500 focus:ring-slate-500">
                     <option value="">Todas las categorías</option>
-                    <option value="cronogramas">Cronogramas informativos</option>
+                    <option value="planificacion">Planificación (cronogramas y MPA)</option>
                     <option value="observacion">Avisos de observación</option>
                     <option value="rechazo">Avisos de rechazo</option>
                     <option value="subsanacion">Subsanaciones aceptadas</option>
@@ -138,23 +138,37 @@
                                             <span class="text-sm font-medium text-slate-800" x-text="n.accion_pendiente || 'Documento informativo'"></span>
                                             <span x-show="n.requiere_accion"
                                                 class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700">Requiere decisión</span>
+                                            <span x-show="n.visto_bueno_dado"
+                                                class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700">Visto Bueno registrado</span>
                                         </div>
                                         <p class="text-sm text-gray-600 mt-1 leading-snug" x-text="n.descripcion || 'Sin descripción disponible.'"></p>
                                         <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
                                             <span x-show="n.fecha_hora"><i class="fa-regular fa-calendar mr-1.5"></i><span x-text="formatearFecha(n.fecha_hora)"></span></span>
                                         </div>
-                                        <template x-if="n.adjuntos && n.adjuntos.length > 0">
-                                            <div class="mt-2 flex flex-wrap gap-2">
-                                                <template x-for="adjunto in n.adjuntos" :key="adjunto.id">
-                                                    <a :href="adjunto.url" target="_blank" @click.stop
-                                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-gray-200 bg-gray-50 text-xs text-slate-700 hover:bg-gray-100">
-                                                        <i class="fa-solid fa-file-pdf text-red-500"></i><span x-text="adjunto.nombre || 'Ver PDF'"></span>
-                                                    </a>
-                                                </template>
-                                            </div>
-                                        </template>
+                                            <template x-if="n.adjuntos && n.adjuntos.length > 0">
+                                                <div class="mt-2 flex flex-wrap gap-2">
+                                                    <template x-for="adjunto in n.adjuntos" :key="adjunto.id">
+                                                        <div class="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-gray-50 overflow-hidden">
+                                                            <a :href="adjunto.url" target="_blank" rel="noopener" @click.stop
+                                                                class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs text-slate-700 hover:bg-gray-100">
+                                                                <i class="fa-solid fa-file-pdf text-red-500"></i><span x-text="adjunto.nombre || 'Ver PDF'"></span>
+                                                            </a>
+                                                            <a :href="adjunto.url_descarga || adjunto.url" target="_blank" rel="noopener" @click.stop
+                                                                class="inline-flex items-center px-2 py-1 text-xs text-slate-500 border-l border-gray-200 hover:bg-gray-100" title="Descargar">
+                                                                <i class="fa-solid fa-download"></i>
+                                                            </a>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
                                     </div>
                                     <div class="shrink-0 flex items-center gap-2 lg:pt-0.5">
+                                        <button type="button" x-show="n.puede_visto_bueno" @click="darVistoBueno(item)"
+                                            :disabled="submittingVistoBueno === item.expediente_id"
+                                            class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold bg-verde-profundo text-white hover:bg-verde-institucional disabled:opacity-50 transition">
+                                            <i class="fa-solid" :class="submittingVistoBueno === item.expediente_id ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+                                            <span x-text="submittingVistoBueno === item.expediente_id ? 'Registrando...' : 'Dar visto bueno'"></span>
+                                        </button>
                                         <a :href="`/expedientes/${item.expediente_id}`"
                                             class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition"
                                             :class="n.requiere_accion ? 'bg-[#B53F12] text-white hover:bg-[#8F320D]' : 'border border-slate-300 bg-white text-slate-700 hover:bg-gray-50'">
@@ -203,6 +217,7 @@
             error: null,
             items: [],
             abierto: null,
+            submittingVistoBueno: null,
             meta: { total: 0, per_page: 15, current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null },
             filtros: { categoria: '', q: '' },
 
@@ -244,6 +259,26 @@
                     this.$nextTick(() => {
                         if (this.$refs.listaSupervision) this.$refs.listaSupervision.scrollTop = 0;
                     });
+                }
+            },
+
+            async darVistoBueno(item) {
+                this.submittingVistoBueno = item.expediente_id;
+                this.error = null;
+                try {
+                    const { ok, data } = await window.apiFetch(`/api/expedientes/${item.expediente_id}/planificacion/visto-bueno`, {
+                        method: 'POST',
+                    });
+                    if (ok) {
+                        window.apiToast('exito', data?.message || 'Visto Bueno registrado.');
+                        await this.cargar(this.meta.current_page);
+                    } else {
+                        window.apiToast('error', data?.message || 'No se pudo registrar el Visto Bueno.', data?.errors);
+                    }
+                } catch (e) {
+                    window.apiToast('error', e.message || 'No se pudo registrar el Visto Bueno.');
+                } finally {
+                    this.submittingVistoBueno = null;
                 }
             },
 
@@ -312,6 +347,7 @@
 
             claseCategoria(categoria) {
                 const map = {
+                    planificacion: 'bg-sky-100 text-sky-800',
                     cronogramas: 'bg-sky-100 text-sky-800',
                     observacion: 'bg-amber-100 text-amber-800',
                     rechazo: 'bg-red-100 text-red-800',
@@ -323,6 +359,7 @@
 
             etiquetaCategoria(categoria) {
                 const map = {
+                    planificacion: 'Planificación',
                     cronogramas: 'Cronograma',
                     observacion: 'Observación',
                     rechazo: 'Rechazo',

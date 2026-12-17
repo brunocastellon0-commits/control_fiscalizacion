@@ -131,7 +131,10 @@ class ExpedienteController extends Controller
         $recienRecepcionado = $this->recepcionBandejaService->registrarSiCorresponde($expediente, $request->user()) !== null;
 
         return (new ExpedienteResource($expediente->load($this->relacionesDetalle())))
-            ->additional(['meta' => ['recepcion_registrada' => $recienRecepcionado]]);
+            ->additional(['meta' => [
+                'recepcion_registrada' => $recienRecepcionado,
+                'paso_activo_inicial' => 'recepcion',
+            ]]);
     }
 
     /**
@@ -176,7 +179,7 @@ class ExpedienteController extends Controller
         $resumen = array_map(function (array $resultado) {
             return [
                 'expediente_id' => $resultado['expediente']->id,
-                'nurej_code' => $resultado['expediente']->nurej_code,
+                'nurej_code' => $resultado['expediente']->nured_code,
                 'reglamento' => $resultado['expediente']->reglamento?->codigo,
                 'ganador' => [
                     'id' => $resultado['ganador']->id,

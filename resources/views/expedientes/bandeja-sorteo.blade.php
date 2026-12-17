@@ -100,7 +100,7 @@
                                                         class="w-8 h-8 rounded-md bg-white border border-slate-300 text-slate-700 hover:bg-gray-50 flex items-center justify-center">
                                                         <i class="fa-solid fa-eye text-xs"></i>
                                                     </button>
-                                                    <a :href="urlAdjunto(documentoPdf(exp)?.id)" title="Descargar PDF"
+                                                    <a :href="urlAdjunto(documentoPdf(exp)?.id)" target="_blank" rel="noopener" title="Descargar PDF"
                                                         class="w-8 h-8 rounded-md bg-white border border-slate-300 text-slate-700 hover:bg-gray-50 flex items-center justify-center">
                                                         <i class="fa-solid fa-download text-xs"></i>
                                                     </a>
@@ -211,7 +211,7 @@
                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-gray-50">
                                     <i class="fa-solid fa-eye text-xs"></i> Ver
                                 </button>
-                                <a :href="urlAdjunto(documentoPdf(seleccionado)?.id)"
+                                <a :href="urlAdjunto(documentoPdf(seleccionado)?.id)" target="_blank" rel="noopener"
                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-gray-50">
                                     <i class="fa-solid fa-download text-xs"></i> Descargar
                                 </a>
@@ -381,7 +381,7 @@
                 verPdf(exp) {
                     const doc = this.documentoPdf(exp);
                     if (!doc) return;
-                    window.open(this.urlAdjunto(doc.id, true), '_blank');
+                    window.open(this.urlAdjunto(doc.id, true), '_blank', 'noopener');
                 },
 
                 async abrirSorteo(exp) {

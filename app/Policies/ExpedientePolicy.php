@@ -384,13 +384,24 @@ class ExpedientePolicy
 
     /**
      * US-2.4: Visto Bueno a la Planificación. Solo la Encargada activa sobre
-     * un expediente en PENDIENTE_VISTO_BUENO.
+     * un expediente con MPA registrado y sin Visto Bueno previo; el estado
+     * procesal no puede impedir la revisión de control.
      */
     public function aprobarPlanificacion(Usuario $user, Expediente $expediente): bool
     {
-        return $user->activo
-            && ($user->rol?->codigo ?? null) === Rol::CODIGO_ENCARGADA
-            && $expediente->estadoActual?->codigo === PlanificacionService::ESTADO_PENDIENTE_VISTO_BUENO;
+        if (! $user->activo || ($user->rol?->codigo ?? null) !== Rol::CODIGO_ENCARGADA) {
+            return false;
+        }
+
+        $tieneMpa = $expediente->actuados()
+            ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', PlanificacionService::CODIGO_ACT_MPA))
+            ->exists();
+
+        $tieneVistoBueno = $expediente->actuados()
+            ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', PlanificacionService::CODIGO_ACT_VISTO_BUENO))
+            ->exists();
+
+        return $tieneMpa && ! $tieneVistoBueno;
     }
 
     /**

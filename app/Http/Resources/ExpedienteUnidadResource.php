@@ -39,7 +39,7 @@ class ExpedienteUnidadResource extends JsonResource
 
         return [
             'id' => $expediente->id,
-            'nurej_code' => $expediente->nurej_code,
+            'nurej_code' => $expediente->nured_code,
             'via' => $expediente->via,
             'numero_hoja_ruta' => $expediente->numero_hoja_ruta,
             'naturaleza' => $expediente->naturaleza,
@@ -174,7 +174,7 @@ class ExpedienteUnidadResource extends JsonResource
     }
 
     /**
-     * @return array<int, array{id: int, nombre_original: string, mime_type: string|null, url_descarga: string}>
+     * @return array<int, array{id: int, nombre_original: string, mime_type: string|null, url: string, url_descarga: string}>
      */
     private function adjuntosActuado(?Actuado $actuado): array
     {
@@ -187,6 +187,7 @@ class ExpedienteUnidadResource extends JsonResource
                 'id' => $adjunto->id,
                 'nombre_original' => $adjunto->nombre_original,
                 'mime_type' => $adjunto->mime_type,
+                'url' => '/api/adjuntos/'.$adjunto->id.'/descargar?inline=1',
                 'url_descarga' => '/api/adjuntos/'.$adjunto->id.'/descargar',
             ])
             ->values()

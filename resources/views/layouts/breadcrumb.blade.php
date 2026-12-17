@@ -1,4 +1,4 @@
-@php
+﻿@php
     $ruta = request()->route()?->getName();
     $rol = auth()->user()?->rol?->codigo;
 
@@ -6,32 +6,29 @@
         \App\Models\Rol::CODIGO_ADMIN => route('administrador.dashboard'),
         \App\Models\Rol::CODIGO_ENCARGADA => route('encargada.dashboard'),
         \App\Models\Rol::CODIGO_AUD_FINANCIERO => route('financiero.dashboard'),
-        default => route('expedientes.bandeja'),
+        default => route('expedientes.index'),
     };
 
     $padreExpedientes = match ($rol) {
         \App\Models\Rol::CODIGO_ADMIN => route('administrador.monitoreo'),
         \App\Models\Rol::CODIGO_ENCARGADA => route('encargada.bandeja-supervision'),
-        default => route('expedientes.bandeja'),
+        default => route('expedientes.index'),
     };
 
     $expedienteRuta = request()->route('expediente');
     $etiquetaDetalle = $expedienteRuta instanceof \App\Models\Expediente
-        ? $expedienteRuta->nurej_code
+        ? $expedienteRuta->nured_code
         : 'Detalle';
 
     $mapa = [
-        'expedientes.bandeja' => [
+        'expedientes.index' => [
             ['etiqueta' => 'Bandeja de entrada', 'url' => null],
         ],
-        'expedientes.apertura' => [
-            ['etiqueta' => 'Expedientes', 'url' => route('expedientes.bandeja')],
+        'ventanilla.apertura.create' => [
+            ['etiqueta' => 'Expedientes', 'url' => route('expedientes.index')],
             ['etiqueta' => 'Apertura de causa', 'url' => null],
         ],
-        'expedientes.bandeja-sorteo' => [
-            ['etiqueta' => 'Sorteo de expedientes', 'url' => null],
-        ],
-        'expedientes.detalle' => [
+        'expedientes.show' => [
             ['etiqueta' => 'Expedientes', 'url' => $padreExpedientes],
             ['etiqueta' => $etiquetaDetalle, 'url' => null],
         ],
@@ -40,7 +37,7 @@
         ],
         'encargada.dashboard' => [],
         'encargada.bandeja-supervision' => [
-            ['etiqueta' => 'Bandeja de supervisión', 'url' => null],
+            ['etiqueta' => 'Bandeja de supervisiÃ³n', 'url' => null],
         ],
         'financiero.dashboard' => [],
         'administrador.dashboard' => [],
@@ -53,6 +50,9 @@
         'administrador.requisitos' => [
             ['etiqueta' => 'Requisitos de admisibilidad', 'url' => null],
         ],
+        'administrador.actuados' => [
+            ['etiqueta' => 'Tipos de actuado', 'url' => null],
+        ],
         'administrador.monitoreo' => [
             ['etiqueta' => 'Monitoreo de expedientes', 'url' => null],
         ],
@@ -63,7 +63,7 @@
 
 @if (count($items) > 1)
     <div class="px-6 pt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <nav aria-label="Ruta de navegación">
+        <nav aria-label="Ruta de navegaciÃ³n">
             <ol class="flex flex-wrap items-center gap-1.5 text-xs text-gris">
                 @foreach ($items as $item)
                     <li class="flex items-center gap-1.5">
@@ -90,3 +90,4 @@
         @endif
     </div>
 @endif
+

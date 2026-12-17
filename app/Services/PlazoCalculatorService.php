@@ -63,6 +63,26 @@ class PlazoCalculatorService
     }
 
     /**
+     * Devuelve el primer día hábil posterior a la fecha dada, descontando
+     * fines de semana, feriados y rangos de suspensión de plazos.
+     */
+    public function nextBusinessDay(Carbon|string $fecha): Carbon
+    {
+        $fecha = $fecha instanceof Carbon
+            ? $fecha->copy()->startOfDay()
+            : Carbon::parse($fecha)->startOfDay();
+        $feriados = $this->feriados->map(fn ($f) => Carbon::parse($f)->format('Y-m-d'))->toArray();
+
+        do {
+            $fecha->addDay();
+        } while ($fecha->isWeekend()
+            || in_array($fecha->format('Y-m-d'), $feriados, true)
+            || $this->isSuspendedDate($fecha));
+
+        return $fecha;
+    }
+
+    /**
      * Días hábiles restantes desde hoy hasta la fecha de vencimiento (sin
      * incluir el día de vencimiento).
      */
