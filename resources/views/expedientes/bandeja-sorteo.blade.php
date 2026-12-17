@@ -409,10 +409,12 @@
                             window.apiToast('exito', 'Sorteo completado. Asignado a: ' + nombre + '.');
 
                             if (fichaUrl) {
-                                window.imprimirPdf({
-                                    url: fichaUrl,
-                                    titulo: 'Ficha de sorteo',
-                                });
+                                const enlace = document.createElement('a');
+                                enlace.href = fichaUrl;
+                                enlace.style.display = 'none';
+                                document.body.appendChild(enlace);
+                                enlace.click();
+                                enlace.remove();
                             }
 
                             this.seleccionado = null;

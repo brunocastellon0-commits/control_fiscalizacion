@@ -377,11 +377,13 @@
                             window.apiToast('exito', 'Expediente registrado correctamente.');
 
                             if (boletaUrl) {
-                                window.imprimirPdf({
-                                    url: boletaUrl,
-                                    titulo: 'Boleta de recepción',
-                                    alCerrar: volverABandeja,
-                                });
+                                const enlace = document.createElement('a');
+                                enlace.href = boletaUrl;
+                                enlace.style.display = 'none';
+                                document.body.appendChild(enlace);
+                                enlace.click();
+                                enlace.remove();
+                                setTimeout(volverABandeja, 900);
                             } else {
                                 setTimeout(volverABandeja, 900);
                             }

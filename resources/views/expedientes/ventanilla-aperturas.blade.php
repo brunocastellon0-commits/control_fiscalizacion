@@ -1,15 +1,15 @@
 @extends('layouts.app')
 
 @section('titulo', 'Mis aperturas')
-@section('subtitulo', 'Historial de solo lectura de los expedientes que registró desde Ventanilla.')
+@section('subtitulo', 'Historial de solo lectura de los expedientes que registr+� desde Ventanilla.')
 
 @section('contenido')
     <div class="p-6 flex flex-col gap-3 lg:h-[calc(100dvh-4.5rem)]" x-data="historialAperturasVentanilla()" x-init="cargar(1)"
-        @keydown.escape.window="menuAbierto = null" @resize.window="menuAbierto = null" x-cloak>
+        x-cloak>
         <div class="bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-3 shrink-0">
             <div class="flex flex-col lg:flex-row lg:items-center gap-3">
                 <div class="flex items-center gap-2 shrink-0">
-                    <h2 class="text-base font-bold text-slate-800 whitespace-nowrap">Filtros de búsqueda</h2>
+                    <h2 class="text-base font-bold text-slate-800 whitespace-nowrap">Filtros de b+�squeda</h2>
                 </div>
 
                 <div class="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2 w-full lg:w-auto lg:ml-auto">
@@ -53,8 +53,8 @@
         <template x-if="!cargando && !error && expedientes.length === 0">
             <div class="bg-white rounded-xl shadow-sm p-10 text-center text-gris">
                 <i class="fa-solid fa-folder-open text-4xl mb-3 opacity-40"></i>
-                <p class="font-medium text-grafito">Aún no registró expedientes</p>
-                <p class="text-sm mt-1">Los expedientes que aperture aparecerán aquí para consulta.</p>
+                <p class="font-medium text-grafito">A+�n no registr+� expedientes</p>
+                <p class="text-sm mt-1">Los expedientes que aperture aparecer+�n aqu+� para consulta.</p>
             </div>
         </template>
 
@@ -67,7 +67,7 @@
 
         <div x-show="!error && expedientesFiltrados().length > 0"
             class="flex-1 min-h-0 flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-            <div class="flex-1 min-h-0 overflow-auto" @scroll="menuAbierto = null">
+            <div class="flex-1 min-h-0 overflow-auto">
                 <table class="min-w-full text-sm border-separate border-spacing-0">
                     <thead class="sticky top-0 z-10 bg-[#0F4C3A] text-white">
                         <tr>
@@ -86,7 +86,7 @@
                             <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap">
                                 <span class="inline-flex items-center gap-1.5">
                                     <svg class="w-3.5 h-3.5 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                    Vía
+                                    V+�a
                                 </span>
                             </th>
                             <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap">
@@ -123,8 +123,8 @@
                                     <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-gray-50 border border-gray-200 font-mono text-[12px] font-semibold text-verde-profundo whitespace-nowrap" x-text="exp.nurej_code"></span>
                                 </td>
                                 <td class="px-3 py-3 border-b border-gray-300 text-gray-600 whitespace-nowrap" x-text="formatoFecha(exp.fecha_ingreso)"></td>
-                                <td class="px-3 py-3 border-b border-gray-300 text-gray-600" x-text="exp.via === 'INGRESO_DISTRITAL' ? 'Ingreso desde distrital' : (exp.via === 'INGRESO_VERBAL' ? 'Ingreso verbal' : (exp.via || '—'))"></td>
-                                <td class="px-3 py-3 border-b border-gray-300 text-gray-600" x-text="exp.reglamento?.nombre || exp.reglamento?.codigo || '—'"></td>
+                                <td class="px-3 py-3 border-b border-gray-300 text-gray-600" x-text="exp.via === 'INGRESO_DISTRITAL' ? 'Ingreso desde distrital' : (exp.via === 'INGRESO_VERBAL' ? 'Ingreso verbal' : (exp.via || '���'))"></td>
+                                <td class="px-3 py-3 border-b border-gray-300 text-gray-600" x-text="exp.reglamento?.nombre || exp.reglamento?.codigo || '���'"></td>
                                 <td class="px-3 py-3 border-b border-gray-300">
                                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium border"
                                         :class="claseEstado(exp.estado_actual?.codigo)"
@@ -138,12 +138,6 @@
                                             Ver detalles
                                         </button>
 
-                                        <button type="button" x-show="exp.boleta_apertura" @click.stop="toggleMenu(exp.id, $event)"
-                                            class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium hover:bg-emerald-100 transition-colors">
-                                            Descargas
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                        </button>
-                                        <span x-show="!exp.boleta_apertura" class="text-gray-400">—</span>
                                     </div>
                                 </td>
                             </tr>
@@ -162,7 +156,7 @@
             </p>
             <div class="flex items-center gap-1.5">
                 <button type="button" @click="cargar(meta.current_page - 1)" :disabled="!meta.prev_page_url || cargando"
-                    class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Página anterior">
+                    class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="P+�gina anterior">
                     <i class="fa-solid fa-chevron-left text-xs"></i>
                 </button>
                 <template x-for="pagina in paginasVisibles()" :key="`p-${pagina}`">
@@ -172,62 +166,12 @@
                         x-text="pagina"></button>
                 </template>
                 <button type="button" @click="cargar(meta.current_page + 1)" :disabled="!meta.next_page_url || cargando"
-                    class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Página siguiente">
+                    class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="P+�gina siguiente">
                     <i class="fa-solid fa-chevron-right text-xs"></i>
                 </button>
             </div>
         </div>
 
-        {{-- Dropdown de boleta: teleportado para que no lo recorte la tabla --}}
-        <template x-teleport="body">
-            <div x-show="menuAbierto !== null" x-cloak @keydown.escape.window="menuAbierto = null">
-                <div class="fixed inset-0 z-[90]" @click="menuAbierto = null"></div>
-
-                <div @click.stop
-                    :style="{
-                        left: menuLeft + 'px',
-                        width: menuWidth + 'px',
-                        maxHeight: menuMaxHeight + 'px',
-                        top: menuAbreArriba ? 'auto' : menuTop + 'px',
-                        bottom: menuAbreArriba ? menuBottom + 'px' : 'auto'
-                    }"
-                    class="fixed z-[100] overflow-y-auto rounded-xl border border-white/10 bg-[#0F4C3A] text-white shadow-2xl">
-                    <div class="flex items-start justify-between gap-3 px-4 py-3 border-b border-white/10">
-                        <div class="min-w-0">
-                            <p class="text-[10px] font-semibold uppercase tracking-wider text-white/60">Boleta</p>
-                            <p class="text-sm font-bold truncate" x-text="expedienteMenu()?.nurej_code || 'Expediente'"></p>
-                        </div>
-                        <button type="button" @click="menuAbierto = null" aria-label="Cerrar"
-                            class="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20 transition">
-                            <i class="fa-solid fa-xmark text-xs"></i>
-                        </button>
-                    </div>
-
-                    <div class="p-3">
-                        <section class="rounded-lg border border-white/10 bg-white/10 p-3">
-                            <div class="flex items-center gap-2 mb-2">
-                                <i class="fa-solid fa-file-lines text-white/80 text-xs"></i>
-                                <h3 class="text-[11px] font-bold uppercase tracking-wide">Boleta de apertura</h3>
-                            </div>
-                            <div class="space-y-1.5">
-                                <button type="button" x-show="expedienteMenu()?.boleta_apertura"
-                                    @click="imprimirDocumento(expedienteMenu()?.boleta_apertura, 'Boleta de apertura'); menuAbierto = null"
-                                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white text-[#0F4C3A] text-sm font-semibold hover:bg-white/90 transition">
-                                    <i class="fa-solid fa-print"></i> Imprimir boleta
-                                </button>
-                                <a x-show="expedienteMenu()?.boleta_apertura"
-                                    :href="expedienteMenu()?.boleta_apertura?.url"
-                                    @click="menuAbierto = null"
-                                    class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/10 bg-white/10 text-sm font-medium text-white hover:bg-white/20 transition">
-                                    <i class="fa-solid fa-download"></i> Descargar boleta
-                                </a>
-                                <p x-show="!expedienteMenu()?.boleta_apertura" class="text-xs text-white/60 text-center py-2">No disponible</p>
-                            </div>
-                        </section>
-                    </div>
-                </div>
-            </div>
-        </template>
     </div>
 
     <script>
@@ -238,13 +182,6 @@
                 cargando: false,
                 error: null,
                 filtros: { busqueda: '', estado: '' },
-                menuAbierto: null,
-                menuAbreArriba: false,
-                menuTop: 0,
-                menuBottom: 0,
-                menuLeft: 0,
-                menuWidth: 360,
-                menuMaxHeight: 260,
 
                 async cargar(pagina = 1) {
                     if (pagina < 1) {
@@ -252,7 +189,6 @@
                     }
                     this.cargando = true;
                     this.error = null;
-                    this.menuAbierto = null;
                     try {
                         const { ok, data } = await window.apiFetch(`/api/ventanilla/aperturas?page=${pagina}`);
                         if (!ok) {
@@ -273,7 +209,7 @@
                             next_page_url: m.next_page_url || null,
                         };
                     } catch (e) {
-                        this.error = e.message || 'Ocurrió un error al cargar el historial.';
+                        this.error = e.message || 'Ocurri+� un error al cargar el historial.';
                         this.expedientes = [];
                     } finally {
                         this.cargando = false;
@@ -321,91 +257,6 @@
                     return nombre || 'Sin asignar';
                 },
 
-                expedienteMenu() {
-                    return (this.expedientes || []).find((exp) => exp.id === this.menuAbierto) || null;
-                },
-
-                toggleMenu(id, event) {
-                    if (this.menuAbierto === id) {
-                        this.menuAbierto = null;
-                        return;
-                    }
-
-                    const rect = event.currentTarget.getBoundingClientRect();
-                    const margen = 8;
-                    const espacioAbajo = window.innerHeight - rect.bottom;
-                    const espacioArriba = rect.top;
-                    const abrirArriba = espacioAbajo < 240 && espacioArriba > espacioAbajo;
-                    const ancho = Math.min(360, window.innerWidth - margen * 2);
-
-                    this.menuAbierto = id;
-                    this.menuAbreArriba = abrirArriba;
-                    this.menuTop = rect.bottom + margen;
-                    this.menuBottom = window.innerHeight - rect.top + margen;
-                    this.menuWidth = ancho;
-                    this.menuLeft = Math.min(
-                        Math.max(margen, rect.right - ancho),
-                        window.innerWidth - ancho - margen
-                    );
-                    this.menuMaxHeight = abrirArriba
-                        ? Math.max(160, espacioArriba - margen * 2)
-                        : Math.max(160, espacioAbajo - margen * 2);
-                },
-
-                etiquetaEstado(exp) {
-                    const codigo = exp?.estado_actual?.codigo;
-                    if (!codigo) {
-                        return 'Sin asignar';
-                    }
-                    return exp?.estado_actual?.nombre || codigo;
-                },
-
-                claseEstado(codigo) {
-                    const map = {
-                        EN_PLANIFICACION: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                        EN_EVALUACION: 'bg-amber-50 text-amber-700 border-amber-200',
-                        PENDIENTE_SORTEO: 'bg-violet-50 text-violet-700 border-violet-200',
-                        SIN_ASIGNAR: 'bg-gray-100 text-gray-600 border-gray-200',
-                    };
-                    return map[codigo] || 'bg-gray-100 text-gray-600 border-gray-200';
-                },
-
-                rangoDesde() {
-                    if (this.meta.from) {
-                        return this.meta.from;
-                    }
-                    const total = this.meta.total || 0;
-                    if (!total) {
-                        return 0;
-                    }
-                    return ((this.meta.current_page || 1) - 1) * (this.meta.per_page || this.expedientes.length || 0) + 1;
-                },
-
-                rangoHasta() {
-                    if (this.meta.to) {
-                        return this.meta.to;
-                    }
-                    const desde = this.rangoDesde();
-                    if (!desde) {
-                        return 0;
-                    }
-                    return desde + this.expedientes.length - 1;
-                },
-
-                paginasVisibles() {
-                    const actual = this.meta.current_page || 1;
-                    const ultima = this.meta.last_page || 1;
-                    const tam = 5;
-                    let inicio = Math.max(1, actual - Math.floor(tam / 2));
-                    let fin = Math.min(ultima, inicio + tam - 1);
-                    inicio = Math.max(1, fin - tam + 1);
-                    const paginas = [];
-                    for (let i = inicio; i <= fin; i += 1) {
-                        paginas.push(i);
-                    }
-                    return paginas;
-                },
-
                 formatoFecha(valor) {
                     if (!valor) {
                         return '—';
@@ -418,15 +269,6 @@
                         dateStyle: 'short',
                         timeStyle: 'short',
                     }).format(fecha);
-                },
-
-                imprimirDocumento(documento, titulo) {
-                    if (documento?.url) {
-                        window.imprimirPdf({
-                            url: documento.url,
-                            titulo,
-                        });
-                    }
                 },
 
                 abrirDetalle(id) {

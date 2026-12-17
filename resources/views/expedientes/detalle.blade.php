@@ -1150,20 +1150,24 @@
                                     .reverse()
                                     .find(a => a.tipo_actuado?.codigo === 'ACT_OBSERVACION');
                                 if (observacion) {
-                                    window.imprimirPdf({
-                                        url: `/api/expedientes/${this.expedienteId}/actuados/${observacion.id}/formato-observacion`,
-                                        titulo: 'Formato de observación',
-                                    });
+                                    const enlace = document.createElement('a');
+                                    enlace.href = `/api/expedientes/${this.expedienteId}/actuados/${observacion.id}/formato-observacion`;
+                                    enlace.style.display = 'none';
+                                    document.body.appendChild(enlace);
+                                    enlace.click();
+                                    enlace.remove();
                                 }
                             } else if (this.resultadoEvaluacion?.resultado === 'ACT_RECHAZO') {
                                 const rechazo = [...(this.expediente?.actuados || [])]
                                     .reverse()
                                     .find(a => a.tipo_actuado?.codigo === 'ACT_RECHAZO');
                                 if (rechazo) {
-                                    window.imprimirPdf({
-                                        url: `/api/expedientes/${this.expedienteId}/actuados/${rechazo.id}/formato-rechazo`,
-                                        titulo: 'Formato de rechazo',
-                                    });
+                                    const enlace = document.createElement('a');
+                                    enlace.href = `/api/expedientes/${this.expedienteId}/actuados/${rechazo.id}/formato-rechazo`;
+                                    enlace.style.display = 'none';
+                                    document.body.appendChild(enlace);
+                                    enlace.click();
+                                    enlace.remove();
                                 }
                             }
                         } else {

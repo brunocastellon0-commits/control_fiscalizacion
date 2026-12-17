@@ -17,7 +17,7 @@
     }
 
     .doc-contenido {
-        padding-bottom: 26mm;
+        padding-bottom: 34mm;
     }
 
     .doc-encabezado {
@@ -37,12 +37,14 @@
     }
 
     .doc-logo-celda {
-        width: 138px;
-        padding-right: 10px;
+        width: 195px;
+        padding-right: 12px;
+        vertical-align: top;
     }
 
     .doc-logo {
-        width: 125px;
+        width: 180px;
+        display: block;
     }
 
     .doc-institucion {
@@ -289,12 +291,12 @@
     }
 
     .doc-pie-qr {
-        width: 62px;
+        width: 86px;
     }
 
     .doc-pie-qr img {
-        width: 54px;
-        height: 54px;
+        width: 78px;
+        height: 78px;
     }
 
     .doc-pie-texto {
