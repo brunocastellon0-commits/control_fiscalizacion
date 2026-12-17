@@ -365,3 +365,80 @@ it('cancela la deuda de plazo: al reanudar sin días hábiles restantes el lími
     expect($plazoEjecucion->estado)->toBe(DescargoFinancieroService::ESTADO_PLAZO_VIGENTE)
         ->and($plazoEjecucion->fecha_limite->format('Y-m-d'))->toBe(Carbon\Carbon::today()->format('Y-m-d'));
 });
+
+it('returns 422 and preserves the execution clock when the discharge parameter is unusable', function (array $parameterChanges, string $errorField) {
+    Storage::fake('local');
+
+    $semilla = descargoSemilla();
+    $expediente = descargoCrearExpediente($semilla['ejecucion']->id, $semilla['ac055']->id, $semilla['tecnico']->id);
+    descargoAsignar($expediente, $semilla['auditor']);
+    $plazoEjecucion = descargoAbrirPlazo($expediente);
+    $semilla['paramDescargos']->update($parameterChanges);
+    $actuadosPrevios = Actuado::query()->count();
+
+    Sanctum::actingAs($semilla['auditor'], ['*']);
+
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/comunicar", [
+        'descripcion' => 'Comunicacion para validar la configuracion del plazo de descargos.',
+        'adjunto' => UploadedFile::fake()->create('oficio_hallazgos.pdf', 100, 'application/pdf'),
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors($errorField);
+
+    expect($plazoEjecucion->refresh()->estado)->toBe(DescargoFinancieroService::ESTADO_PLAZO_VIGENTE)
+        ->and(Plazo::query()->where('expediente_id', $expediente->id)->where('tipo_plazo', 'DESCARGOS')->exists())->toBeFalse()
+        ->and(Actuado::query()->count())->toBe($actuadosPrevios);
+})->with([
+    'inactive parameter' => [['activo' => false], 'plazo'],
+    'unsupported FECHA_MPA mode' => [[
+        'activo' => true,
+        'modo_calculo' => ParametroPlazo::MODO_FECHA_MPA,
+        'dias_habiles' => null,
+    ], 'modo_calculo'],
+]);
+
+it('allows the discharge workflow for a regulation configured with its two actuados and parameter', function () {
+    Storage::fake('local');
+
+    $semilla = descargoSemilla();
+    foreach ([$semilla['actComunicar'], $semilla['actRecibir']] as $catalogo) {
+        DB::table('catalogo_actuado_roles')->insert([
+            'catalogo_actuado_id' => $catalogo->id,
+            'rol_id' => $semilla['auditor']->rol_id,
+            'reglamento_id' => $semilla['ac022']->id,
+        ]);
+    }
+    ParametroPlazo::create([
+        'reglamento_id' => $semilla['ac022']->id,
+        'tipo_plazo' => 'DESCARGOS',
+        'subtipo' => null,
+        'dias_habiles' => 7,
+        'activo' => true,
+    ]);
+
+    $expediente = descargoCrearExpediente($semilla['ejecucion']->id, $semilla['ac022']->id, $semilla['tecnico']->id);
+    descargoAsignar($expediente, $semilla['auditor']);
+    descargoAbrirPlazo($expediente);
+
+    Sanctum::actingAs($semilla['auditor'], ['*']);
+    $this->postMultipart("/api/expedientes/{$expediente->id}/descargos/comunicar", [
+        'descripcion' => 'Comunicacion autorizada por la configuracion del reglamento.',
+        'adjunto' => UploadedFile::fake()->create('oficio_hallazgos.pdf', 100, 'application/pdf'),
+    ])->assertCreated();
+
+    expect(Plazo::query()->where('expediente_id', $expediente->id)->where('tipo_plazo', 'DESCARGOS')->value('dias_habiles_otorgados'))->toBe(7);
+});
+
+it('returns the configured discharge duration and role in workstation metadata', function () {
+    $semilla = descargoSemilla();
+    $expediente = descargoCrearExpediente($semilla['ejecucion']->id, $semilla['ac055']->id, $semilla['tecnico']->id);
+    descargoAsignar($expediente, $semilla['auditor']);
+
+    Sanctum::actingAs($semilla['auditor'], ['*']);
+
+    $this->getJson("/api/expedientes/{$expediente->id}")
+        ->assertOk()
+        ->assertJsonPath('meta.descargos_configurados', true)
+        ->assertJsonPath('meta.descargos_dias_habiles', 5)
+        ->assertJsonPath('meta.descargos_puede_comunicar', true)
+        ->assertJsonPath('meta.descargos_puede_recibir', true);
+});

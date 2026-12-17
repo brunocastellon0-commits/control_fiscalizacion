@@ -4,7 +4,11 @@ namespace App\Http\Resources;
 
 use App\Http\Resources\Concerns\IncluyeDocumentosExpediente;
 use App\Models\Expediente;
+use App\Models\Usuario;
+use App\Services\AmpliacionService;
+use App\Services\DescargoFinancieroService;
 use App\Services\PasosExpedienteService;
+use App\Services\PlanificacionService;
 use App\Services\RecepcionBandejaService;
 use App\Services\SemaforoPlazoService;
 use App\Services\TransparenciaService;
@@ -84,6 +88,31 @@ class ExpedienteResource extends JsonResource
             'boleta_apertura' => $this->documentoBoletaApertura($expediente),
             'ficha_sorteo' => $this->documentoFichaSorteo($expediente),
             'sem_plazo' => $this->semPlazoMasUrgente($expediente),
+        ];
+    }
+
+    /**
+     * Metadata que consume el workstation, junto con las comprobaciones de autorización de backend.
+     *
+     * @return array<string, mixed>
+     */
+    public static function metadataWorkstation(Usuario $usuario, Expediente $expediente): array
+    {
+        $ampliacion = app(AmpliacionService::class)->configuracionWorkstation($expediente);
+        $descargos = app(DescargoFinancieroService::class)->configuracionWorkstation($expediente);
+        $ampliacion['ampliacion_puede_solicitar'] = $ampliacion['ampliacion_configurada']
+            && $usuario->can('solicitarAmpliacion', $expediente);
+        $descargos['descargos_puede_comunicar'] = $descargos['descargos_configurados']
+            && $usuario->can('comunicarHallazgos', $expediente);
+        $descargos['descargos_puede_recibir'] = $descargos['descargos_configurados']
+            && $usuario->can('recibirDescargos', $expediente);
+
+        return [
+            'planificacion_actuado_codigo' => $usuario->can('cargarPlanificacion', $expediente)
+                ? PlanificacionService::catalogoPlanificacionParaRol($expediente, $usuario->rol_id)?->codigo
+                : null,
+            ...$ampliacion,
+            ...$descargos,
         ];
     }
 

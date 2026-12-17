@@ -77,7 +77,7 @@ class DescargoFinancieroService
         ?string $ipOrigen = null,
     ): Actuado {
         return DB::transaction(function () use ($expediente, $auditor, $descripcion, $adjunto, $ipOrigen) {
-            $this->validarReglamento($expediente);
+            $this->validarReglamento($expediente, $auditor);
             $this->validarEstado($expediente, static::ESTADO_EJECUCION);
             $this->validarRelojEjecucionVigente($expediente);
             $this->validarSinDescargosPrevios($expediente);
@@ -123,6 +123,7 @@ class DescargoFinancieroService
         ?string $ipOrigen = null,
     ): Actuado {
         return DB::transaction(function () use ($expediente, $auditor, $descripcion, $adjunto, $ipOrigen) {
+            $this->validarActuadoHabilitado($expediente, $auditor, static::CODIGO_ACT_RECEPCION);
             $subReloj = $this->plazoDescargosVigente($expediente);
             $relojPrincipal = $this->plazoEjecucionSuspendido($expediente);
 
@@ -180,13 +181,80 @@ class DescargoFinancieroService
      * La fase de descargos aplica exclusivamente a la auditorÃ­a financiera
      * (Acuerdo AC-055).
      */
-    protected function validarReglamento(Expediente $expediente): void
+    protected function validarReglamento(Expediente $expediente, Usuario $auditor): void
     {
-        if ($expediente->reglamento?->codigo !== static::REGLAMENTO_AC055) {
+        $this->validarActuadoHabilitado($expediente, $auditor, static::CODIGO_ACT_COMUNICACION);
+    }
+
+    protected function validarActuadoHabilitado(Expediente $expediente, Usuario $usuario, string $codigoActuado): void
+    {
+        $catalogo = $this->catalogoActivo($codigoActuado);
+
+        if ($catalogo === null || ! $catalogo->perteneceAlRolConReglamento(
+            rolId: $usuario->rol_id,
+            reglamentoId: $expediente->reglamento_id,
+        )) {
             throw ValidationException::withMessages([
-                'expediente' => 'La fase de descargos aplica solo al Acuerdo AC-055.',
+                'expediente' => 'El reglamento no habilita este actuado de descargos para el rol del operador.',
             ]);
         }
+    }
+
+    /**
+     * Configuración disponible para los indicadores y acciones del workstation.
+     *
+     * @return array{descargos_configurados: bool, descargos_dias_habiles: ?int}
+     */
+    public function configuracionWorkstation(Expediente $expediente): array
+    {
+        $comunicacion = $this->catalogoConfigurado($expediente, static::CODIGO_ACT_COMUNICACION);
+        $recepcion = $this->catalogoConfigurado($expediente, static::CODIGO_ACT_RECEPCION);
+        $parametro = null;
+
+        try {
+            $parametro = $this->parametroDescargos($expediente);
+        } catch (ValidationException) {
+        }
+
+        $configurados = $comunicacion !== null && $recepcion !== null && $parametro !== null;
+
+        return [
+            'descargos_configurados' => $configurados,
+            'descargos_dias_habiles' => $configurados ? $parametro->dias_habiles : null,
+        ];
+    }
+
+    protected function catalogoConfigurado(Expediente $expediente, string $codigoActuado): ?CatalogoActuado
+    {
+        $catalogo = $this->catalogoActivo($codigoActuado);
+
+        if ($catalogo === null) {
+            return null;
+        }
+
+        if ($catalogo->roles()->exists()) {
+            return $catalogo->roles()
+                ->where(function ($query) use ($expediente) {
+                    $query->whereNull('catalogo_actuado_roles.reglamento_id')
+                        ->orWhere('catalogo_actuado_roles.reglamento_id', $expediente->reglamento_id);
+                })
+                ->exists()
+                ? $catalogo
+                : null;
+        }
+
+        return $catalogo->rol_id !== null
+            && ($catalogo->reglamento_id === null || (int) $catalogo->reglamento_id === $expediente->reglamento_id)
+            ? $catalogo
+            : null;
+    }
+
+    protected function catalogoActivo(string $codigoActuado): ?CatalogoActuado
+    {
+        return CatalogoActuado::query()
+            ->where('codigo', $codigoActuado)
+            ->where('activo', true)
+            ->first();
     }
 
     /**
@@ -255,12 +323,39 @@ class DescargoFinancieroService
      * Abre el sub-reloj estricto de descargos por los dÃ­as hÃ¡biles del
      * parÃ¡metro normativo (AC055), calculados desde hoy.
      */
-    protected function abrirSubRelojDescargos(Expediente $expediente, Actuado $actuado): void
+    protected function parametroDescargos(Expediente $expediente): ParametroPlazo
     {
-        $parametro = ParametroPlazo::where('reglamento_id', $expediente->reglamento_id)
+        $parametro = ParametroPlazo::query()
+            ->where('reglamento_id', $expediente->reglamento_id)
             ->where('tipo_plazo', static::TIPO_PLAZO_DESCARGOS)
             ->whereNull('subtipo')
-            ->firstOrFail();
+            ->where('activo', true)
+            ->first();
+
+        if ($parametro === null) {
+            throw ValidationException::withMessages([
+                'plazo' => 'No hay un parámetro activo de DESCARGOS para el reglamento del expediente.',
+            ]);
+        }
+
+        if (($parametro->modo_calculo ?? ParametroPlazo::MODO_DIAS_HABILES) !== ParametroPlazo::MODO_DIAS_HABILES) {
+            throw ValidationException::withMessages([
+                'modo_calculo' => 'El reloj de DESCARGOS requiere un parámetro configurado por días hábiles.',
+            ]);
+        }
+
+        if ($parametro->dias_habiles === null || $parametro->dias_habiles < 1) {
+            throw ValidationException::withMessages([
+                'dias_habiles' => 'El parámetro activo de DESCARGOS requiere una cantidad válida de días hábiles.',
+            ]);
+        }
+
+        return $parametro;
+    }
+
+    protected function abrirSubRelojDescargos(Expediente $expediente, Actuado $actuado): void
+    {
+        $parametro = $this->parametroDescargos($expediente);
 
         Plazo::create([
             'expediente_id' => $expediente->id,

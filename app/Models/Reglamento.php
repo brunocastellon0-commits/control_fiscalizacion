@@ -78,7 +78,8 @@ class Reglamento extends Model
 
     public function catalogoActuados(): HasMany
     {
-        return $this->hasMany(CatalogoActuado::class, 'reglamento_id');
+        return $this->hasMany(CatalogoActuado::class, 'reglamento_id')
+            ->orWhereNull((new CatalogoActuado)->qualifyColumn('reglamento_id'));
     }
 
     public function catalogoRequisitos(): HasMany

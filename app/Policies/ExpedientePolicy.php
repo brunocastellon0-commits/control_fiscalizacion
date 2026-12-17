@@ -363,23 +363,7 @@ class ExpedientePolicy
             return false;
         }
 
-        $codigoCatalogo = match ($expediente->reglamento?->codigo) {
-            PlanificacionService::REGLAMENTO_AC022 => PlanificacionService::CODIGO_ACT_CRONOGRAMA,
-            PlanificacionService::REGLAMENTO_AC054,
-            PlanificacionService::REGLAMENTO_AC055 => PlanificacionService::CODIGO_ACT_MPA,
-            default => null,
-        };
-
-        if ($codigoCatalogo === null) {
-            return false;
-        }
-
-        $catalogo = CatalogoActuado::where('codigo', $codigoCatalogo)->first();
-
-        return $catalogo?->perteneceAlRolConReglamento(
-            rolId: $user->rol_id,
-            reglamentoId: $expediente->reglamento_id,
-        ) ?? false;
+        return PlanificacionService::catalogoPlanificacionParaRol($expediente, $user->rol_id) !== null;
     }
 
     /**
@@ -634,7 +618,7 @@ class ExpedientePolicy
      */
     public function comunicarHallazgos(Usuario $user, Expediente $expediente): bool
     {
-        return $this->puedeTramitarDescargos($user, $expediente);
+        return $this->puedeTramitarDescargos($user, $expediente, DescargoFinancieroService::CODIGO_ACT_COMUNICACION);
     }
 
     /**
@@ -643,20 +627,16 @@ class ExpedientePolicy
      */
     public function recibirDescargos(Usuario $user, Expediente $expediente): bool
     {
-        return $this->puedeTramitarDescargos($user, $expediente);
+        return $this->puedeTramitarDescargos($user, $expediente, DescargoFinancieroService::CODIGO_ACT_RECEPCION);
     }
 
     /**
      * Requisitos comunes de la fase de descargos: rol Auditor Financiero
      * activo, bandeja propia y expediente en ejecución bajo el AC055.
      */
-    private function puedeTramitarDescargos(Usuario $user, Expediente $expediente): bool
+    private function puedeTramitarDescargos(Usuario $user, Expediente $expediente, string $codigoActuado): bool
     {
         if (! $user->activo) {
-            return false;
-        }
-
-        if (($user->rol?->codigo ?? null) !== Rol::CODIGO_AUD_FINANCIERO) {
             return false;
         }
 
@@ -668,7 +648,10 @@ class ExpedientePolicy
             return false;
         }
 
-        $catalogo = CatalogoActuado::where('codigo', DescargoFinancieroService::CODIGO_ACT_COMUNICACION)->first();
+        $catalogo = CatalogoActuado::query()
+            ->where('codigo', $codigoActuado)
+            ->where('activo', true)
+            ->first();
 
         return $catalogo?->perteneceAlRolConReglamento(
             rolId: $user->rol_id,

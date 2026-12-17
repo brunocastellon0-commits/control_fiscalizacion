@@ -28,12 +28,12 @@
             <div class="p-4 space-y-3">
                 <template x-if="tieneActuado('ACT_APROBAR_AMPLIACION')">
                     <p class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-                        <i class="fa-solid fa-circle-check mr-1.5"></i> Ampliación excepcional de 5 días hábiles aprobada por la Encargada.
+                        <i class="fa-solid fa-circle-check mr-1.5"></i> Ampliación excepcional de <span x-text="expediente?.ampliacion_dias_habiles"></span> días hábiles aprobada por la Encargada.
                     </p>
                 </template>
                 <template x-if="!tieneActuado('ACT_APROBAR_AMPLIACION') && !tieneActuado('ACT_SOLICITAR_AMPLIACION')">
                     <p class="text-xs text-gris">
-                        La ampliación excepcional de 5 días hábiles requiere respaldo PDF y aprobación de la Encargada.
+                        La ampliación excepcional de <span x-text="expediente?.ampliacion_dias_habiles"></span> días hábiles requiere respaldo PDF y aprobación de la Encargada.
                     </p>
                 </template>
                 <template x-if="tieneActuado('ACT_SOLICITAR_AMPLIACION') && !tieneActuado('ACT_APROBAR_AMPLIACION')">
@@ -43,7 +43,7 @@
                 </template>
 
                 <form @submit.prevent="submitAmpliacion()"
-                    x-show="!esEncargada() && pasoEditable() && estadoCodigo() === 'EN_EJECUCION' && !tieneActuado('ACT_SOLICITAR_AMPLIACION')"
+                    x-show="!esEncargada() && expediente?.ampliacion_puede_solicitar && pasoEditable() && estadoCodigo() === 'EN_EJECUCION' && !tieneActuado('ACT_SOLICITAR_AMPLIACION')"
                     x-cloak class="space-y-3 border-t border-gris-claro pt-3">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <input type="file" accept="application/pdf,.pdf"
@@ -51,7 +51,7 @@
                             title="PDF obligatorio de respaldo de la solicitud de ampliación."
                             class="archivo-pdf text-xs text-grafito">
                         <button type="submit" :disabled="submittingAmpliacion || !archivoAmpliacion"
-                            title="Solicita 5 días hábiles adicionales sujetos a aprobación de la Encargada"
+                            :title="`Solicita ${expediente?.ampliacion_dias_habiles} días hábiles adicionales sujetos a aprobación de la Encargada`"
                             class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-verde-institucional bg-verde-institucional/10 text-verde-profundo text-xs font-semibold hover:bg-verde-institucional hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                             <i class="fa-solid fa-paper-plane"></i> Solicitar ampliación
                         </button>

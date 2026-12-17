@@ -316,6 +316,12 @@ class ReglamentoAdminService
 
     protected function clonarConfiguracion(Reglamento $origen, Reglamento $nueva): void
     {
+        if (CatalogoActuado::query()->where('reglamento_id', $origen->id)->exists()) {
+            throw ValidationException::withMessages([
+                'reglamento' => 'No se puede clonar esta versión porque contiene actuados exclusivos. El código del catálogo es único globalmente y esos actuados requieren una equivalencia definida para la nueva versión.',
+            ]);
+        }
+
         $requisitos = CatalogoRequisito::query()->where('reglamento_id', $origen->id)->get();
         foreach ($requisitos as $r) {
             CatalogoRequisito::create([
@@ -341,30 +347,25 @@ class ReglamentoAdminService
             ]);
         }
 
-        $actuados = CatalogoActuado::query()->where('reglamento_id', $origen->id)->with('roles')->get();
-        foreach ($actuados as $a) {
-            $nuevo = CatalogoActuado::create([
-                'codigo' => $a->codigo,
-                'nombre' => $a->nombre,
-                'fase' => $a->fase,
-                'rol_id' => $a->rol_id,
+        $permisosOrigen = DB::table('catalogo_actuado_roles')
+            ->join('catalogo_actuados', 'catalogo_actuados.id', '=', 'catalogo_actuado_roles.catalogo_actuado_id')
+            ->where('catalogo_actuado_roles.reglamento_id', $origen->id)
+            ->whereNull('catalogo_actuados.reglamento_id')
+            ->get(['catalogo_actuado_roles.catalogo_actuado_id', 'catalogo_actuado_roles.rol_id']);
+
+        foreach ($permisosOrigen as $permiso) {
+            $permisoDestino = [
+                'catalogo_actuado_id' => $permiso->catalogo_actuado_id,
+                'rol_id' => $permiso->rol_id,
                 'reglamento_id' => $nueva->id,
-                'estado_origen_id' => $a->estado_origen_id,
-                'estado_destino_id' => $a->estado_destino_id,
-                'es_automatico' => $a->es_automatico,
-                'requiere_adjunto' => $a->requiere_adjunto,
-                'descripcion' => $a->descripcion,
-                'activo' => $a->activo,
-                'orden' => $a->orden,
-                'abre_tipo_plazo' => $a->abre_tipo_plazo,
-                'cierra_tipos_plazo' => $a->cierra_tipos_plazo,
-            ]);
-            foreach ($a->roles as $rol) {
-                DB::table('catalogo_actuado_roles')->insert([
-                    'catalogo_actuado_id' => $nuevo->id,
-                    'rol_id' => $rol->id,
-                    'reglamento_id' => $nueva->id,
-                ]);
+            ];
+
+            $yaExiste = DB::table('catalogo_actuado_roles')
+                ->where($permisoDestino)
+                ->exists();
+
+            if (! $yaExiste) {
+                DB::table('catalogo_actuado_roles')->insert($permisoDestino);
             }
         }
     }

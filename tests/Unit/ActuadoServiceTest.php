@@ -5,6 +5,8 @@ use App\Models\Adjunto;
 use App\Models\CatalogoActuado;
 use App\Models\CatalogoEstado;
 use App\Models\Expediente;
+use App\Models\ParametroPlazo;
+use App\Models\Plazo;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
@@ -58,6 +60,95 @@ function paso7ServicioActuado(): ActuadoService
 {
     return app(ActuadoService::class);
 }
+
+it('does not open a clock when its regulation parameter is inactive', function () {
+    [
+        'catalogoActuado' => $catalogoActuado,
+        'expediente' => $expediente,
+        'emisor' => $emisor,
+    ] = paso7SemillaActuadoService(false);
+
+    $catalogoActuado->update(['abre_tipo_plazo' => 'SUBSANACION']);
+    ParametroPlazo::create([
+        'reglamento_id' => $expediente->reglamento_id,
+        'tipo_plazo' => 'SUBSANACION',
+        'subtipo' => null,
+        'modo_calculo' => ParametroPlazo::MODO_DIAS_HABILES,
+        'dias_habiles' => 3,
+        'activo' => false,
+    ]);
+
+    paso7ServicioActuado()->registerActuado(
+        expediente: $expediente,
+        catalogoActuado: $catalogoActuado,
+        emisor: $emisor,
+        descripcion: 'Actuado con un plazo desactivado.',
+    );
+
+    expect(Plazo::query()->where('expediente_id', $expediente->id)->exists())->toBeFalse();
+});
+
+it('rejects FECHA_MPA without an explicit deadline before persisting the act', function () {
+    [
+        'catalogoActuado' => $catalogoActuado,
+        'expediente' => $expediente,
+        'emisor' => $emisor,
+    ] = paso7SemillaActuadoService(false);
+
+    $catalogoActuado->update(['abre_tipo_plazo' => 'SUBSANACION']);
+    ParametroPlazo::create([
+        'reglamento_id' => $expediente->reglamento_id,
+        'tipo_plazo' => 'SUBSANACION',
+        'subtipo' => null,
+        'modo_calculo' => ParametroPlazo::MODO_FECHA_MPA,
+        'dias_habiles' => null,
+        'activo' => true,
+    ]);
+    $actuadosPrevios = Actuado::query()->count();
+
+    try {
+        paso7ServicioActuado()->registerActuado(
+            expediente: $expediente,
+            catalogoActuado: $catalogoActuado,
+            emisor: $emisor,
+            descripcion: 'Actuado MPA sin fecha limite.',
+        );
+        $this->fail('Expected a ValidationException.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey('fecha_limite');
+    }
+
+    expect(Actuado::query()->count())->toBe($actuadosPrevios)
+        ->and(Plazo::query()->where('expediente_id', $expediente->id)->exists())->toBeFalse();
+});
+
+it('rejects an explicit deadline when the parameter requires business days', function () {
+    [
+        'catalogoActuado' => $catalogoActuado,
+        'expediente' => $expediente,
+        'emisor' => $emisor,
+    ] = paso7SemillaActuadoService(false);
+
+    $catalogoActuado->update(['abre_tipo_plazo' => 'SUBSANACION']);
+    ParametroPlazo::create([
+        'reglamento_id' => $expediente->reglamento_id,
+        'tipo_plazo' => 'SUBSANACION',
+        'subtipo' => null,
+        'modo_calculo' => ParametroPlazo::MODO_DIAS_HABILES,
+        'dias_habiles' => 3,
+        'activo' => true,
+    ]);
+
+    expect(fn () => paso7ServicioActuado()->registerActuado(
+        expediente: $expediente,
+        catalogoActuado: $catalogoActuado,
+        emisor: $emisor,
+        descripcion: 'Actuado con fecha incompatible con su modo.',
+        fechaLimiteExplicita: now()->addDays(10),
+    ))->toThrow(ValidationException::class);
+
+    expect(Actuado::query()->where('expediente_id', $expediente->id)->exists())->toBeFalse();
+});
 
 it('registra un actuado con adjunto, transiciona estado y deja el hash de custodia', function () {
     Storage::fake('local');

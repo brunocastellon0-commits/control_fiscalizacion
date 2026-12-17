@@ -426,13 +426,44 @@ class ActuadoService
         $parametro = ParametroPlazo::where('reglamento_id', $expediente->reglamento_id)
             ->where('tipo_plazo', $tipoPlazo)
             ->where('subtipo', $subtipo)
+            ->where('activo', true)
             ->first();
 
         if ($parametro === null && $subtipo !== null) {
             $parametro = ParametroPlazo::where('reglamento_id', $expediente->reglamento_id)
                 ->where('tipo_plazo', $tipoPlazo)
                 ->whereNull('subtipo')
+                ->where('activo', true)
                 ->first();
+        }
+
+        $modoCalculo = $parametro?->modo_calculo
+            ?? ($fechaLimiteExplicita !== null ? ParametroPlazo::MODO_FECHA_MPA : ParametroPlazo::MODO_DIAS_HABILES);
+
+        if ($parametro !== null && ! in_array($modoCalculo, ParametroPlazo::MODOS, true)) {
+            throw ValidationException::withMessages([
+                'modo_calculo' => 'El parámetro de plazo tiene un modo de cálculo no válido.',
+            ]);
+        }
+
+        if ($modoCalculo === ParametroPlazo::MODO_FECHA_MPA && $fechaLimiteExplicita === null) {
+            throw ValidationException::withMessages([
+                'fecha_limite' => 'El modo FECHA_MPA requiere una fecha límite explícita.',
+            ]);
+        }
+
+        if ($modoCalculo === ParametroPlazo::MODO_DIAS_HABILES && $fechaLimiteExplicita !== null) {
+            throw ValidationException::withMessages([
+                'fecha_limite' => 'El parámetro está configurado para calcular el plazo por días hábiles.',
+            ]);
+        }
+
+        if ($parametro !== null
+            && $modoCalculo === ParametroPlazo::MODO_DIAS_HABILES
+            && ($parametro->dias_habiles === null || $parametro->dias_habiles < 1)) {
+            throw ValidationException::withMessages([
+                'dias_habiles' => 'El parámetro activo requiere una cantidad válida de días hábiles.',
+            ]);
         }
 
         if ($parametro === null && $fechaLimiteExplicita === null) {
@@ -455,7 +486,7 @@ class ActuadoService
             'reglamento_version' => $expediente->reglamento?->version,
             'tipo_plazo' => $tipoPlazo,
             'subtipo' => $parametro?->subtipo ?? $subtipo,
-            'modo_calculo' => $parametro?->modo_calculo ?? ($fechaLimiteExplicita !== null ? ParametroPlazo::MODO_FECHA_MPA : ParametroPlazo::MODO_DIAS_HABILES),
+            'modo_calculo' => $modoCalculo,
             'dias_habiles' => $parametro?->dias_habiles,
             'base_legal' => $parametro?->base_legal,
         ];

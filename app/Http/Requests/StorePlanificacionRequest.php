@@ -29,7 +29,10 @@ class StorePlanificacionRequest extends FormRequest
     {
         $expediente = $this->expedienteDeRuta();
 
-        $esMpa = $expediente?->reglamento?->codigo !== PlanificacionService::REGLAMENTO_AC022;
+        $catalogo = $expediente === null
+            ? null
+            : PlanificacionService::catalogoPlanificacionParaRol($expediente, $this->user()->rol_id);
+        $esMpa = $catalogo?->codigo === PlanificacionService::CODIGO_ACT_MPA;
 
         return [
             'descripcion' => ['nullable', 'string', 'max:10000'],

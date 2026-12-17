@@ -580,3 +580,53 @@ it('devuelve 403 si un operador intenta usar el endpoint de devolución', functi
         'justificacion' => 'Intento de devolución por parte de un operador (test).',
     ])->assertForbidden();
 });
+
+it('uses the configured planning actuado for the regulation instead of its code', function () {
+    Carbon::setTestNow('2026-09-10 10:00:00');
+    Storage::fake('local');
+    Notification::fake();
+
+    $semilla = planificacionSemilla();
+    DB::table('catalogo_actuado_roles')
+        ->where('catalogo_actuado_id', $semilla['actCronograma']->id)
+        ->where('reglamento_id', $semilla['ac022']->id)
+        ->delete();
+    DB::table('catalogo_actuado_roles')->insert([
+        'catalogo_actuado_id' => $semilla['actMpa']->id,
+        'rol_id' => $semilla['audJuridico']->rol_id,
+        'reglamento_id' => $semilla['ac022']->id,
+    ]);
+    ParametroPlazo::query()
+        ->where('reglamento_id', $semilla['ac022']->id)
+        ->where('tipo_plazo', 'EJECUCION')
+        ->where('subtipo', 'JURISDICCIONAL')
+        ->update([
+            'modo_calculo' => ParametroPlazo::MODO_FECHA_MPA,
+            'dias_habiles' => null,
+        ]);
+
+    $expediente = planificacionCrearExpediente($semilla['planificacion']->id, $semilla['ac022']->id, 'INGRESO_VERBAL', $semilla['audJuridico']->id);
+    planificacionAsignar($expediente, $semilla['audJuridico']);
+
+    Sanctum::actingAs($semilla['audJuridico'], ['*']);
+    $this->postJson("/api/expedientes/{$expediente->id}/planificacion", [
+        'descripcion' => 'MPA habilitado para esta version mediante su configuracion.',
+        'fecha_limite_propuesta' => '2026-10-15',
+        'adjunto' => UploadedFile::fake()->create('mpa.pdf', 100, 'application/pdf'),
+    ])->assertCreated()
+        ->assertJsonPath('data.tipo_actuado.codigo', PlanificacionService::CODIGO_ACT_MPA);
+
+    Carbon::setTestNow();
+});
+
+it('returns the configured planning actuado in workstation metadata', function () {
+    $semilla = planificacionSemilla();
+    $expediente = planificacionCrearExpediente($semilla['planificacion']->id, $semilla['ac022']->id, 'INGRESO_VERBAL', $semilla['tecnico']->id);
+    planificacionAsignar($expediente, $semilla['tecnico']);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $this->getJson("/api/expedientes/{$expediente->id}")
+        ->assertOk()
+        ->assertJsonPath('meta.planificacion_actuado_codigo', PlanificacionService::CODIGO_ACT_CRONOGRAMA);
+});

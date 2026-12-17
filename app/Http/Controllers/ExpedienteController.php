@@ -127,13 +127,13 @@ class ExpedienteController extends Controller
     public function show(Request $request, Expediente $expediente): JsonResource
     {
         $this->authorize('view', $expediente);
-
         $recienRecepcionado = $this->recepcionBandejaService->registrarSiCorresponde($expediente, $request->user()) !== null;
 
         return (new ExpedienteResource($expediente->load($this->relacionesDetalle())))
             ->additional(['meta' => [
                 'recepcion_registrada' => $recienRecepcionado,
                 'paso_activo_inicial' => 'recepcion',
+                ...ExpedienteResource::metadataWorkstation($request->user(), $expediente),
             ]]);
     }
 

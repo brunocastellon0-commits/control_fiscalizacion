@@ -344,7 +344,7 @@ function gestionCatalogoActuados() {
                 cierra_tipos_plazo: Array.isArray(a.cierra_tipos_plazo) ? [...a.cierra_tipos_plazo] : [],
                 requiere_adjunto: !!a.requiere_adjunto, es_automatico: !!a.es_automatico, activo: !!a.activo,
                 descripcion: a.descripcion || '',
-                roles_asignados: (a.roles_asignados || []).map(r => ({ rol_id: r.id, reglamento_id: r.reglamento_id ?? '' })),
+                roles_asignados: (a.roles_asignados_completos || a.roles_asignados || []).map(r => ({ rol_id: r.id, reglamento_id: r.reglamento_id ?? '' })),
             };
             this.modalAbierto = true;
         },

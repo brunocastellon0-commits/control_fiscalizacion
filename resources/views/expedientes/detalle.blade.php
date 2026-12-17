@@ -107,7 +107,7 @@
                     <aside class="space-y-6">
                         @include('expedientes.detalle.estado-expediente')
 
-                        <template x-if="esAc022()">
+                        <template x-if="ampliacionConfigurada()">
                             <div>@include('expedientes.detalle.ampliacion')</div>
                         </template>
                     </aside>
@@ -365,12 +365,16 @@
                     window.open(`/api/adjuntos/${adjunto.id}/descargar`, '_blank', 'noopener');
                 },
 
-                esAc022() {
-                    return this.expediente?.reglamento?.codigo === 'AC_022_2018';
+                usaCronograma() {
+                    return this.expediente?.planificacion_actuado_codigo === 'ACT_CRONOGRAMA_TRABAJO';
                 },
 
-                esAc055() {
-                    return this.expediente?.reglamento?.codigo === 'AC_055_2018';
+                ampliacionConfigurada() {
+                    return this.expediente?.ampliacion_configurada === true;
+                },
+
+                descargosConfigurados() {
+                    return this.expediente?.descargos_configurados === true;
                 },
 
                 estadoCodigo() {
@@ -906,7 +910,7 @@
                     try {
                         const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}`);
                         if (ok) {
-                            this.expediente = data.data || data;
+                            this.expediente = { ...(data.data || data), ...(data.meta || {}) };
 
                             const pasosValidos = ['recepcion', 'admisibilidad', 'planificacion', 'ejecucion', 'cierre'];
                             let pasoGuardado = null;
@@ -1275,7 +1279,7 @@
                     this.errorPlanificacion = null;
                     try {
                         const formData = new FormData();
-                        if (!this.esAc022()) {
+                        if (!this.usaCronograma()) {
                             formData.append('fecha_limite_propuesta', this.formPlanificacion.fecha_limite_propuesta);
                         }
                         if (this.archivoPlanificacion) {
