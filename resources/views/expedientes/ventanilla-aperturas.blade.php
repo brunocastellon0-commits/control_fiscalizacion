@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('titulo', 'Mis aperturas')
-@section('subtitulo', 'Historial de solo lectura de los expedientes que registr+� desde Ventanilla.')
+@section('subtitulo', 'Historial de solo lectura de los expedientes que registró desde Ventanilla.')
 
 @section('contenido')
     <div class="p-6 flex flex-col gap-3 lg:h-[calc(100dvh-4.5rem)]" x-data="historialAperturasVentanilla()" x-init="cargar(1)"
@@ -9,7 +9,7 @@
         <div class="bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-3 shrink-0">
             <div class="flex flex-col lg:flex-row lg:items-center gap-3">
                 <div class="flex items-center gap-2 shrink-0">
-                    <h2 class="text-base font-bold text-slate-800 whitespace-nowrap">Filtros de b+�squeda</h2>
+                    <h2 class="text-base font-bold text-slate-800 whitespace-nowrap">Filtros de búsqueda</h2>
                 </div>
 
                 <div class="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2 w-full lg:w-auto lg:ml-auto">
@@ -53,8 +53,8 @@
         <template x-if="!cargando && !error && expedientes.length === 0">
             <div class="bg-white rounded-xl shadow-sm p-10 text-center text-gris">
                 <i class="fa-solid fa-folder-open text-4xl mb-3 opacity-40"></i>
-                <p class="font-medium text-grafito">A+�n no registr+� expedientes</p>
-                <p class="text-sm mt-1">Los expedientes que aperture aparecer+�n aqu+� para consulta.</p>
+                <p class="font-medium text-grafito">Aún no registró expedientes</p>
+                <p class="text-sm mt-1">Los expedientes que aperture aparecerán aquí para consulta.</p>
             </div>
         </template>
 
@@ -86,7 +86,7 @@
                             <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap">
                                 <span class="inline-flex items-center gap-1.5">
                                     <svg class="w-3.5 h-3.5 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                    V+�a
+                                    Vía
                                 </span>
                             </th>
                             <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap">
@@ -123,8 +123,8 @@
                                     <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-gray-50 border border-gray-200 font-mono text-[12px] font-semibold text-verde-profundo whitespace-nowrap" x-text="exp.nurej_code"></span>
                                 </td>
                                 <td class="px-3 py-3 border-b border-gray-300 text-gray-600 whitespace-nowrap" x-text="formatoFecha(exp.fecha_ingreso)"></td>
-                                <td class="px-3 py-3 border-b border-gray-300 text-gray-600" x-text="exp.via === 'INGRESO_DISTRITAL' ? 'Ingreso desde distrital' : (exp.via === 'INGRESO_VERBAL' ? 'Ingreso verbal' : (exp.via || '���'))"></td>
-                                <td class="px-3 py-3 border-b border-gray-300 text-gray-600" x-text="exp.reglamento?.nombre || exp.reglamento?.codigo || '���'"></td>
+                                <td class="px-3 py-3 border-b border-gray-300 text-gray-600" x-text="exp.via === 'INGRESO_DISTRITAL' ? 'Ingreso desde distrital' : (exp.via === 'INGRESO_VERBAL' ? 'Ingreso verbal' : (exp.via || '—'))"></td>
+                                <td class="px-3 py-3 border-b border-gray-300 text-gray-600" x-text="exp.reglamento?.nombre || exp.reglamento?.codigo || '—'"></td>
                                 <td class="px-3 py-3 border-b border-gray-300">
                                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium border"
                                         :class="claseEstado(exp.estado_actual?.codigo)"
@@ -156,7 +156,7 @@
             </p>
             <div class="flex items-center gap-1.5">
                 <button type="button" @click="cargar(meta.current_page - 1)" :disabled="!meta.prev_page_url || cargando"
-                    class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="P+�gina anterior">
+                    class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Página anterior">
                     <i class="fa-solid fa-chevron-left text-xs"></i>
                 </button>
                 <template x-for="pagina in paginasVisibles()" :key="`p-${pagina}`">
@@ -166,7 +166,7 @@
                         x-text="pagina"></button>
                 </template>
                 <button type="button" @click="cargar(meta.current_page + 1)" :disabled="!meta.next_page_url || cargando"
-                    class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="P+�gina siguiente">
+                    class="w-9 h-9 rounded-lg bg-gray-100 text-slate-600 hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Página siguiente">
                     <i class="fa-solid fa-chevron-right text-xs"></i>
                 </button>
             </div>
@@ -209,7 +209,7 @@
                             next_page_url: m.next_page_url || null,
                         };
                     } catch (e) {
-                        this.error = e.message || 'Ocurri+� un error al cargar el historial.';
+                        this.error = e.message || 'Ocurrió un error al cargar el historial.';
                         this.expedientes = [];
                     } finally {
                         this.cargando = false;

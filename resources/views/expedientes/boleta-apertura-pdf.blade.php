@@ -95,9 +95,6 @@
             </table>
         @endif
 
-        <div class="doc-seccion">Resumen de los hechos</div>
-        <p class="doc-texto">{{ $expediente->resumen_hechos ?: 'Sin resumen registrado.' }}</p>
-
         <div class="doc-nota">
             Constancia informativa de recepción. No sustituye a los actuados procesales del expediente.
         </div>

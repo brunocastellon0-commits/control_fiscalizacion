@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('titulo', 'Reglamentos')
 @section('subtitulo', 'Gestione versiones normativas, vigencia, documento PDF y configuración asociada.')

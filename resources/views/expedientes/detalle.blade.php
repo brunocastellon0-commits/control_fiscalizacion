@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('titulo', 'Detalle de Expediente')
 
@@ -62,7 +62,7 @@
 
                 <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
                     <div class="xl:col-span-2 flex flex-col gap-6">
-                        <div x-show="pasoActivo === 'recepcion'">
+                        <div x-show="pasoActivo === 'recepcion'" class="flex flex-col gap-6">
                             @include('expedientes.detalle.recepcion')
                         </div>
 
@@ -94,7 +94,7 @@
                         </template>
 
                         <template x-if="estadoCodigo() === 'EN_SUBSANACION' && catalogoActuados.some(c => c.codigo === 'ACT_SUBSANACION_ACEPTADA')">
-                            <div>@include('expedientes.detalle.subsanacion')</div>
+                            <div id="tarjeta-subsanacion" class="ring-2 ring-verde-institucional/20 rounded-xl">@include('expedientes.detalle.subsanacion')</div>
                         </template>
 
                         <div>@include('expedientes.detalle.historial-actuados')</div>
@@ -129,7 +129,7 @@
                             <i class="fa-solid fa-inbox"></i>
                         </span>
                         <div>
-                            <h3 class="font-bold text-base text-white">RecepciÃ³n del expediente</h3>
+                            <h3 class="font-bold text-base text-white">Recepción del expediente</h3>
                             <p class="text-[11px] text-emerald-100/80">Primer ingreso a la bandeja</p>
                         </div>
                     </div>
@@ -139,16 +139,16 @@
                 </div>
                 <div class="p-6 space-y-4">
                     <p class="text-sm text-grafito/80 leading-relaxed">
-                        El expediente llegÃ³ a su bandeja mediante el sorteo de la Encargada. Este paso es informativo y no requiere ninguna acciÃ³n adicional.
+                        El expediente llegó a su bandeja mediante el sorteo de la Encargada. Este paso es informativo y no requiere ninguna acción adicional.
                     </p>
                     <div class="flex items-start gap-3 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
                         <span class="mt-0.5 text-amber-600 shrink-0"><i class="fa-solid fa-circle-check"></i></span>
-                        <p class="text-sm font-medium text-amber-800">Al abrirlo se marcÃ³ como recepcionado.</p>
+                        <p class="text-sm font-medium text-amber-800">Al abrirlo se marcó como recepcionado.</p>
                     </div>
                     <div class="flex justify-end pt-1">
                         <button type="button" @click="mostrarModalRecepcion = false"
                             class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:opacity-90 transition shadow-sm">
-                            EstÃ¡ bien
+                            Está bien
                         </button>
                     </div>
                 </div>
@@ -157,19 +157,19 @@
         <div x-show="modalRechazarIncompetenciaOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-grafito/60 p-4" x-cloak>
             <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-gris-claro" @click.away="modalRechazarIncompetenciaOpen = false">
                 <div class="bg-gris-claro px-5 py-3.5 flex justify-between items-center border-b border-gris-claro">
-                    <h3 class="font-bold text-sm text-grafito uppercase"><i class="fa-solid fa-xmark text-[#B53F12] mr-2"></i> Rechazar derivaciÃ³n a Transparencia</h3>
+                    <h3 class="font-bold text-sm text-grafito uppercase"><i class="fa-solid fa-xmark text-[#B53F12] mr-2"></i> Rechazar derivación a Transparencia</h3>
                     <button type="button" @click="modalRechazarIncompetenciaOpen = false" class="text-gris hover:text-grafito" aria-label="Cerrar">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
                 <form @submit.prevent="confirmarRechazoIncompetencia()" class="p-5 space-y-4">
                     <p class="text-sm text-grafito/80">
-                        La solicitud serÃ¡ devuelta al operador asignado y se reanudarÃ¡n los plazos que estaban congelados.
+                        La solicitud será devuelta al operador asignado y se reanudarán los plazos que estaban congelados.
                     </p>
                     <div>
                         <label class="block text-xs font-semibold text-grafito uppercase mb-1">Observaciones (opcional)</label>
                         <textarea x-model="observacionesRechazoIncompetencia" rows="3"
-                            placeholder="Indique el motivo de la observaciÃ³n para el operador..."
+                            placeholder="Indique el motivo de la observación para el operador..."
                             class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 focus:border-verde-institucional focus:ring-verde-institucional text-grafito"></textarea>
                     </div>
                     <div class="flex justify-end gap-2 pt-3 border-t border-gris-claro">
@@ -184,6 +184,54 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <div x-show="modalRechazoRemitidoOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4" x-cloak>
+            <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-gris-claro">
+                <div class="bg-verde-institucional px-5 py-3.5 flex justify-between items-center border-b border-verde-institucional/80">
+                    <h3 class="font-bold text-sm text-white uppercase">
+                        <i class="fa-solid fa-circle-check mr-2"></i> Rechazo remitido a la Encargada
+                    </h3>
+                </div>
+                <div class="p-5 space-y-4">
+                    <p class="text-sm text-grafito leading-relaxed">
+                        El rechazo ha sido registrado correctamente y el expediente fue remitido a la Encargada de la unidad para su conocimiento y gestión correspondiente.
+                    </p>
+                    <p class="text-sm text-grafito leading-relaxed">
+                        A partir de este momento, usted ya no cuenta con acciones pendientes sobre este expediente en su bandeja de trabajo.
+                    </p>
+                    <div class="flex justify-end pt-3 border-t border-gris-claro">
+                        <button type="button" @click="window.location.href = '/operativo/historial'"
+                            class="px-4 py-2 rounded-lg bg-verde-institucional text-white text-xs font-semibold hover:bg-verde-institucional/90">
+                            <i class="fa-solid fa-clock-rotate-left mr-1"></i> Ir al historial de expedientes
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div x-show="modalObservacionRegistradaOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4" x-cloak>
+            <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-gris-claro">
+                <div class="bg-verde-institucional px-5 py-3.5 flex justify-between items-center border-b border-verde-institucional/80">
+                    <h3 class="font-bold text-sm text-white uppercase">
+                        <i class="fa-solid fa-circle-check mr-2"></i> Observación registrada
+                    </h3>
+                </div>
+                <div class="p-5 space-y-4">
+                    <p class="text-sm text-grafito leading-relaxed">
+                        La observación ha sido registrada correctamente. El expediente queda en espera de la subsanación por parte del interesado.
+                    </p>
+                    <p class="text-sm text-grafito leading-relaxed">
+                        El plazo para presentar la subsanación es de <span class="font-semibold">3 días hábiles</span>.
+                    </p>
+                    <div class="flex justify-end pt-3 border-t border-gris-claro">
+                        <button type="button" @click="modalObservacionRegistradaOpen = false"
+                            class="px-4 py-2 rounded-lg bg-verde-institucional text-white text-xs font-semibold hover:bg-verde-institucional/90">
+                            <i class="fa-solid fa-check mr-1"></i> Entendido
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -206,7 +254,7 @@
                 trazabilidadAbierta: false,
                 seguimientoPestana: 'plazos',
 
-                // Actuados / catÃ¡logo (B4.5)
+                // Actuados / catálogo (B4.5)
                 modalActuadoOpen: false,
                 confirmarFaseModalOpen: false,
                 submittingPasarFase: false,
@@ -220,7 +268,7 @@
                 errorActuado: null,
                 formActuado: { catalogo_actuado_id: '', descripcion: '' },
 
-                // EvaluaciÃ³n (B4.1)
+                // Evaluación (B4.1)
                 requisitos: [],
                 cargandoRequisitos: false,
                 errorRequisitos: null,
@@ -236,16 +284,16 @@
                 formResolucion: { justificacion: '' },
                 archivoResolucion: null,
 
-                // SubsanaciÃ³n en tres tiempos (RN-03): presentar | aceptar | rechazar
+                // Subsanación en tres tiempos (RN-03): presentar | aceptar | rechazar
                 formSubsanacion: {
                     descripcion: '',
-                    aceptarDescripcion: 'SubsanaciÃ³n presentada por el interesado y verificada por el operador.',
+                    aceptarDescripcion: 'Subsanación presentada por el interesado y verificada por el operador.',
                 },
                 archivosSubsanacion: {},
                 submittingSubsanacion: false,
                 errorSubsanacion: null,
 
-                // PlanificaciÃ³n (paso 3)
+                // Planificación (paso 3)
                 submittingPlanificacion: false,
                 errorPlanificacion: null,
                 formPlanificacion: { descripcion: '', fecha_limite_propuesta: '' },
@@ -257,7 +305,7 @@
                 formDevolverPlanificacion: { justificacion: '' },
                 archivoDevolverPlanificacion: null,
 
-                // EjecuciÃ³n (paso 4)
+                // Ejecución (paso 4)
                 submittingAmpliacion: false,
                 formAmpliacion: { justificacion: '' },
                 archivoAmpliacion: null,
@@ -273,7 +321,7 @@
                 submittingReparto: false,
                 formReparto: { destino: '', justificacion: '' },
                 archivoReparto: null,
-                destinosReparto: ['Juzgado Disciplinario', 'Sumariante', 'AsesorÃ­a Legal', 'AsesorÃ­a JurÃ­dica'],
+                destinosReparto: ['Juzgado Disciplinario', 'Sumariante', 'Asesoría Legal', 'Asesoría Jurídica'],
 
                 // Enmienda de actuado (Fase B)
                 modalEnmiendaActuadoOpen: false,
@@ -283,7 +331,14 @@
                 formEnmiendaActuado: { descripcion: '', motivo: '' },
                 archivoEnmiendaActuado: null,
 
-                // RemisiÃ³n/recepciÃ³n (B4.9 / CTR-04,05)
+                // Rechazo remitido a Encargada (cierre de trabajo del operador)
+                modalRechazoRemitidoOpen: false,
+
+                // Observación registrada (informativo para el operador)
+                modalObservacionRegistradaOpen: false,
+                evaluacionAbierta: true,
+
+                // Remisión/recepción (B4.9 / CTR-04,05)
                 modalRemisionOpen: false,
                 modoRemision: 'remitir',
                 submittingRemision: false,
@@ -337,7 +392,7 @@
 
                 subestado() {
                     const estado = this.expediente?.estado_actual;
-                    return estado?.estado_padre ? (estado?.nombre || 'â€”') : 'â€”';
+                    return estado?.estado_padre ? (estado?.nombre || '—') : '—';
                 },
 
                 plazoVigenteFase() {
@@ -395,7 +450,7 @@
 
                 etiquetaPaso(codigo) {
                     const etiquetas = { completado: 'Completado', activo: 'En curso', bloqueado: 'Bloqueado' };
-                    return etiquetas[this.pasoPorCodigo(codigo)?.estado] || 'â€”';
+                    return etiquetas[this.pasoPorCodigo(codigo)?.estado] || '—';
                 },
 
                 pasoActivoServicio() {
@@ -427,14 +482,14 @@
                 etiquetaProgresoPasos() {
                     const paso = this.pasoActivoServicio();
                     if (paso) {
-                        return `Paso ${paso.numero} de ${this.pasos.length} Â· ${paso.nombre}`;
+                        return `Paso ${paso.numero} de ${this.pasos.length} · ${paso.nombre}`;
                     }
 
                     const completados = this.pasos.filter(paso => paso.estado === 'completado');
                     const ultimo = completados[completados.length - 1];
 
                     return ultimo
-                        ? `Paso ${ultimo.numero} de ${this.pasos.length} Â· ${ultimo.nombre} Â· completado`
+                        ? `Paso ${ultimo.numero} de ${this.pasos.length} · ${ultimo.nombre} · completado`
                         : '';
                 },
 
@@ -577,7 +632,7 @@
                     if (['PENDIENTE_SORTEO', 'EN_EVALUACION'].includes(estado) && !this.tieneActuado('ACT_ADMISION')) {
                         return {
                             tipo: 'pendiente',
-                            etiqueta: 'Pendiente de admisiÃ³n',
+                            etiqueta: 'Pendiente de admisión',
                             icono: 'fa-hourglass-half',
                             caja: 'bg-slate-50 border-slate-200',
                             circulo: 'bg-slate-200 text-slate-600',
@@ -702,7 +757,7 @@
                     }
 
                     if (!this.esEvaluacionEditable()) {
-                        return 'La evaluaciÃ³n solo puede guardarse desde el estado En evaluaciÃ³n.';
+                        return 'La evaluación solo puede guardarse desde el estado En evaluación.';
                     }
 
                     if (this.forzarRechazo) {
@@ -712,8 +767,8 @@
                     const resultado = this.resultadoEvaluacionVista()?.resultado;
                     if (resultado === 'ACT_OBSERVACION') {
                         return (this.detalleObservacion || '').trim().length < 10
-                            ? 'Complete el detalle de la observaciÃ³n (mÃ­nimo 10 caracteres) y adjunte el PDF del actuado.'
-                            : 'Adjunte el PDF del actuado de observaciÃ³n para habilitar el guardado.';
+                            ? 'Complete el detalle de la observación (mínimo 10 caracteres) y adjunte el PDF del actuado.'
+                            : 'Adjunte el PDF del actuado de observación para habilitar el guardado.';
                     }
 
                     if (resultado === 'ACT_RECHAZO') {
@@ -801,8 +856,8 @@
                         return;
                     }
 
-                    // EjecuciÃ³n: subir la primera actividad de control habilita "Siguiente paso",
-                    // pero el paso 4 se marca completado reciÃ©n al hacer clic aquÃ­.
+                    // Ejecución: subir la primera actividad de control habilita "Siguiente paso",
+                    // pero el paso 4 se marca completado recién al hacer clic aquí.
                     if (actual && actual.codigo === 'ejecucion' && actual.estado === 'activo' && this.tieneActividadControl()) {
                         actual.estado = 'completado';
                         actual.mensaje_bloqueo = null;
@@ -820,8 +875,8 @@
 
                 etiquetaResultadoEvaluacion(codigo) {
                     const etiquetas = {
-                        ACT_ADMISION: 'AdmisiÃ³n',
-                        ACT_OBSERVACION: 'ObservaciÃ³n',
+                        ACT_ADMISION: 'Admisión',
+                        ACT_OBSERVACION: 'Observación',
                         ACT_RECHAZO: 'Rechazo',
                     };
                     return etiquetas[codigo] || codigo || 'Registrado';
@@ -835,10 +890,10 @@
                         return 'Todos los requisitos de admisibilidad cumplidos.';
                     }
                     if (resumen.resultado === 'ACT_OBSERVACION') {
-                        return `${Number(resumen.requisitos_faltantes || 0)} requisito(s) no crÃ­tico(s) sin cumplir.`;
+                        return `${Number(resumen.requisitos_faltantes || 0)} requisito(s) no crítico(s) sin cumplir.`;
                     }
                     if (resumen.resultado === 'ACT_RECHAZO') {
-                        return `${(resumen.faltantes_criticos || []).length} requisito(s) crÃ­tico(s) ausente(s).`;
+                        return `${(resumen.faltantes_criticos || []).length} requisito(s) crítico(s) ausente(s).`;
                     }
                     return '';
                 },
@@ -982,7 +1037,7 @@
                     await this.cargarCatalogoActuados();
                     const cat = (this.catalogoActuados || []).find(c => c.codigo === 'ACT_ACTIVIDAD_CONTROL');
                     if (!cat) {
-                        window.apiToast('error', 'No se encontrÃ³ el tipo \"Actividad de control\". Ejecute el seeder de catÃ¡logo.');
+                        window.apiToast('error', 'No se encontró el tipo \"Actividad de control\". Ejecute el seeder de catálogo.');
                         return;
                     }
                     await this.abrirModalActuado(cat.id, true);
@@ -1129,6 +1184,7 @@
                         this.requisitos = [];
                     } finally {
                         this.cargandoRequisitos = false;
+                        this.evaluacionAbierta = this.esEvaluacionEditable();
                     }
                 },
 
@@ -1168,29 +1224,29 @@
                             this.forzarRechazo = false;
                             this.quitarActuadoPdf();
                             if (this.resultadoEvaluacion?.resultado === 'ACT_RECHAZO') {
-                                // Un solo paso: el rechazo ya se remitiÃ³ a la Encargada.
-                                // No se recarga porque el operador pierde el acceso.
+                                // Un solo paso: el rechazo ya se remitió a la Encargada.
+                                // No se recarga ni se abre el formato porque el operador pierde el acceso.
                                 window.apiToast('exito', 'Rechazo registrado y enviado a la Encargada.');
-                                this.imprimirBoletaRechazo(data?.actuado_id);
+                                this.modalRechazoRemitidoOpen = true;
                             } else {
-                                window.apiToast('exito', 'EvaluaciÃ³n de admisibilidad registrada.');
+                                window.apiToast('exito', 'Evaluación de admisibilidad registrada.');
                                 await this.recargarTrasAccion();
                                 if (this.resultadoEvaluacion?.resultado === 'ACT_OBSERVACION') {
-                                    const observacion = [...(this.expediente?.actuados || [])]
-                                        .reverse()
-                                        .find(a => a.tipo_actuado?.codigo === 'ACT_OBSERVACION');
-                                    if (observacion) {
-                                        window.imprimirPdf({
-                                            url: `/api/expedientes/${this.expedienteId}/actuados/${observacion.id}/formato-observacion`,
-                                            titulo: 'Formato de observaciÃ³n',
-                                        });
+                                    this.evaluacionAbierta = false;
+                                    this.modalObservacionRegistradaOpen = true;
+                                    this.$nextTick(() => {
+                                        const tarjeta = document.getElementById('tarjeta-subsanacion');
+                                        if (tarjeta) {
+                                            tarjeta.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                        }
+                                    });
                                 }
                             }
                         } else {
-                            window.apiToast('error', data?.message || 'No se pudo registrar la evaluaciÃ³n.', data?.errors);
+                            window.apiToast('error', data?.message || 'No se pudo registrar la evaluación.', data?.errors);
                         }
                     } catch (e) {
-                        window.apiToast('error', e.message || 'Error al registrar la evaluaciÃ³n.');
+                        window.apiToast('error', e.message || 'Error al registrar la evaluación.');
                     } finally {
                         this.submittingEvaluacion = false;
                     }
@@ -1276,7 +1332,7 @@
                     }
 
                     if (!this.archivoResolucion) {
-                        window.apiToast('error', 'Debe adjuntar el PDF de respaldo de la resoluciÃ³n.');
+                        window.apiToast('error', 'Debe adjuntar el PDF de respaldo de la resolución.');
                         return;
                     }
 
@@ -1292,7 +1348,7 @@
                         });
 
                         if (ok || status === 200) {
-                            window.apiToast('exito', 'Rechazo ratificado. El expediente quedÃ³ archivado.');
+                            window.apiToast('exito', 'Rechazo ratificado. El expediente quedó archivado.');
                             this.formResolucion = { justificacion: '' };
                             await this.recargarTrasAccion();
                         } else {
@@ -1311,7 +1367,7 @@
                     }
 
                     if (!this.archivoResolucion) {
-                        window.apiToast('error', 'Debe adjuntar el PDF de respaldo de la resoluciÃ³n.');
+                        window.apiToast('error', 'Debe adjuntar el PDF de respaldo de la resolución.');
                         return;
                     }
 
@@ -1327,7 +1383,7 @@
                         });
 
                         if (ok || status === 200) {
-                            window.apiToast('exito', 'Rechazo revocado. El expediente pasÃ³ a planificaciÃ³n.');
+                            window.apiToast('exito', 'Rechazo revocado. El expediente pasó a planificación.');
                             this.formResolucion = { justificacion: '' };
                             await this.recargarTrasAccion();
                         } else {
@@ -1342,7 +1398,7 @@
 
                 async submitPlanificacion() {
                     if (!this.archivoPlanificacion) {
-                        this.errorPlanificacion = 'Debe adjuntar el PDF de la planificaciÃ³n.';
+                        this.errorPlanificacion = 'Debe adjuntar el PDF de la planificación.';
                         return;
                     }
                     this.submittingPlanificacion = true;
@@ -1360,16 +1416,16 @@
                             body: formData,
                         });
                         if (ok || status === 201) {
-                            window.apiToast('exito', data?.message || 'PlanificaciÃ³n registrada correctamente.');
+                            window.apiToast('exito', data?.message || 'Planificación registrada correctamente.');
                             this.formPlanificacion = { descripcion: '', fecha_limite_propuesta: '' };
                             this.archivoPlanificacion = null;
                             await this.recargarTrasAccion();
                         } else {
-                            this.errorPlanificacion = data?.message || 'No se pudo registrar la planificaciÃ³n.';
+                            this.errorPlanificacion = data?.message || 'No se pudo registrar la planificación.';
                             window.apiToast('error', this.errorPlanificacion, data?.errors);
                         }
                     } catch (e) {
-                        this.errorPlanificacion = e.message || 'Error al registrar la planificaciÃ³n.';
+                        this.errorPlanificacion = e.message || 'Error al registrar la planificación.';
                     } finally {
                         this.submittingPlanificacion = false;
                     }
@@ -1377,7 +1433,7 @@
 
                 async submitVistoBuenoPlanificacion() {
                     if (!this.archivoVistoBuenoPlanificacion) {
-                        window.apiToast('error', 'Debe adjuntar el PDF de aprobaciÃ³n.');
+                        window.apiToast('error', 'Debe adjuntar el PDF de aprobación.');
                         return;
                     }
                     this.submittingVistoBuenoPlanificacion = true;
@@ -1391,13 +1447,13 @@
                             body: formData,
                         });
                         if (ok) {
-                            window.apiToast('exito', data?.message || 'PlanificaciÃ³n aprobada.');
+                            window.apiToast('exito', data?.message || 'Planificación aprobada.');
                             await this.recargarTrasAccion();
                         } else {
-                            window.apiToast('error', data?.message || 'No se pudo aprobar la planificaciÃ³n.', data?.errors);
+                            window.apiToast('error', data?.message || 'No se pudo aprobar la planificación.', data?.errors);
                         }
                     } catch (e) {
-                        window.apiToast('error', e.message || 'Error al aprobar la planificaciÃ³n.');
+                        window.apiToast('error', e.message || 'Error al aprobar la planificación.');
                     } finally {
                         this.submittingVistoBuenoPlanificacion = false;
                     }
@@ -1405,7 +1461,7 @@
 
                 async submitDevolverPlanificacion() {
                     if (!this.archivoDevolverPlanificacion) {
-                        window.apiToast('error', 'Debe adjuntar el PDF de devoluciÃ³n.');
+                        window.apiToast('error', 'Debe adjuntar el PDF de devolución.');
                         return;
                     }
                     this.submittingDevolverPlanificacion = true;
@@ -1419,13 +1475,13 @@
                             body: formData,
                         });
                         if (ok) {
-                            window.apiToast('exito', data?.message || 'PlanificaciÃ³n devuelta con observaciones.');
+                            window.apiToast('exito', data?.message || 'Planificación devuelta con observaciones.');
                             await this.recargarTrasAccion();
                         } else {
-                            window.apiToast('error', data?.message || 'No se pudo devolver la planificaciÃ³n.', data?.errors);
+                            window.apiToast('error', data?.message || 'No se pudo devolver la planificación.', data?.errors);
                         }
                     } catch (e) {
-                        window.apiToast('error', e.message || 'Error al devolver la planificaciÃ³n.');
+                        window.apiToast('error', e.message || 'Error al devolver la planificación.');
                     } finally {
                         this.submittingDevolverPlanificacion = false;
                     }
@@ -1433,7 +1489,7 @@
 
                 async submitAmpliacion() {
                     if (!this.archivoAmpliacion) {
-                        window.apiToast('error', 'Debe adjuntar el PDF de respaldo de la ampliaciÃ³n.');
+                        window.apiToast('error', 'Debe adjuntar el PDF de respaldo de la ampliación.');
                         return;
                     }
                     this.submittingAmpliacion = true;
@@ -1447,7 +1503,7 @@
                             body: formData,
                         });
                         if (ok || status === 201) {
-                            const mensaje = data?.message || 'Solicitud de ampliaciÃ³n enviada. El expediente quedÃ³ en la bandeja de la Encargada hasta su aprobaciÃ³n.';
+                            const mensaje = data?.message || 'Solicitud de ampliación enviada. El expediente quedó en la bandeja de la Encargada hasta su aprobación.';
                             this.formAmpliacion = { justificacion: '' };
                             try {
                                 sessionStorage.setItem('avisoBandeja', mensaje);
@@ -1457,10 +1513,10 @@
                             window.location.href = '/expedientes';
                             return;
                         } else {
-                            window.apiToast('error', data?.message || 'No se pudo solicitar la ampliaciÃ³n.', data?.errors);
+                            window.apiToast('error', data?.message || 'No se pudo solicitar la ampliación.', data?.errors);
                         }
                     } catch (e) {
-                        window.apiToast('error', e.message || 'Error al solicitar la ampliaciÃ³n.');
+                        window.apiToast('error', e.message || 'Error al solicitar la ampliación.');
                     } finally {
                         this.submittingAmpliacion = false;
                     }
@@ -1482,7 +1538,7 @@
                             body: formData,
                         });
                         if (ok || status === 201) {
-                            window.apiToast('exito', data?.message || 'OperaciÃ³n registrada correctamente.');
+                            window.apiToast('exito', data?.message || 'Operación registrada correctamente.');
                             this.formDescargos[tipo].descripcion = '';
                             if (tipo === 'comunicar') {
                                 this.archivoComunicacion = null;
@@ -1491,10 +1547,10 @@
                             }
                             await this.recargarTrasAccion();
                         } else {
-                            window.apiToast('error', data?.message || 'No se pudo registrar la operaciÃ³n.', data?.errors);
+                            window.apiToast('error', data?.message || 'No se pudo registrar la operación.', data?.errors);
                         }
                     } catch (e) {
-                        window.apiToast('error', e.message || 'Error al registrar la operaciÃ³n.');
+                        window.apiToast('error', e.message || 'Error al registrar la operación.');
                     } finally {
                         this.submittingDescargos = false;
                     }
@@ -1502,7 +1558,7 @@
 
                 async submitVistoBuenoFinal() {
                     if (!this.archivoVistoBuenoFinal) {
-                        window.apiToast('error', 'Debe adjuntar el PDF de aprobaciÃ³n.');
+                        window.apiToast('error', 'Debe adjuntar el PDF de aprobación.');
                         return;
                     }
                     this.submittingVistoBuenoFinal = true;
@@ -1569,7 +1625,7 @@
                     if (!actuado) {
                         return false;
                     }
-                    // El sorteo jamÃ¡s se enmienda (solo se consulta).
+                    // El sorteo jamás se enmienda (solo se consulta).
                     if (actuado.tipo_actuado?.codigo === 'ACT_SORTEO_INICIAL') {
                         return false;
                     }
@@ -1577,7 +1633,7 @@
                     if ((actuado.actuado_referencia_id ?? null) !== null || this.esActuadoEnmendado(actuado)) {
                         return false;
                     }
-                    // Solo el autor del actuado puede enmendarlo; los demÃ¡s
+                    // Solo el autor del actuado puede enmendarlo; los demás
                     // lo leen pero no lo modifican.
                     return (actuado.usuario?.id ?? null) === (this.usuarioId ?? null);
                 },
@@ -1607,7 +1663,7 @@
                 imprimirFormatoObservacion(actuado) {
                     window.imprimirPdf({
                         url: `/api/expedientes/${this.expedienteId}/actuados/${actuado.id}/formato-observacion`,
-                        titulo: 'Formato de observaciÃ³n',
+                        titulo: 'Formato de observación',
                     });
                 },
 
@@ -1679,7 +1735,7 @@
                     if (this.submittingSubsanacion) return;
                     this.errorSubsanacion = null;
                     if (!this.hayArchivosSubsanacion()) {
-                        this.errorSubsanacion = 'Debe adjuntar al menos un PDF de subsanaciÃ³n.';
+                        this.errorSubsanacion = 'Debe adjuntar al menos un PDF de subsanación.';
                         return;
                     }
                     this.submittingSubsanacion = true;
@@ -1690,14 +1746,14 @@
                             body: formData,
                         });
                         if (ok || status === 201) {
-                            window.apiToast('exito', data?.message || 'PresentaciÃ³n de subsanaciÃ³n registrada.');
+                            window.apiToast('exito', data?.message || 'Presentación de subsanación registrada.');
                             await this.recargarTrasAccion();
                         } else {
-                            this.errorSubsanacion = data?.message || 'No se pudo registrar la presentaciÃ³n.';
+                            this.errorSubsanacion = data?.message || 'No se pudo registrar la presentación.';
                             if (data?.errors) window.apiToast('error', this.errorSubsanacion, data.errors);
                         }
                     } catch (e) {
-                        this.errorSubsanacion = e.message || 'Error al registrar la presentaciÃ³n.';
+                        this.errorSubsanacion = e.message || 'Error al registrar la presentación.';
                     } finally {
                         this.submittingSubsanacion = false;
                     }
@@ -1707,7 +1763,7 @@
                     if (this.submittingSubsanacion) return;
                     this.errorSubsanacion = null;
                     if (!this.hayArchivosSubsanacion()) {
-                        this.errorSubsanacion = 'Debe adjuntar al menos un PDF de subsanaciÃ³n.';
+                        this.errorSubsanacion = 'Debe adjuntar al menos un PDF de subsanación.';
                         return;
                     }
                     this.submittingSubsanacion = true;
@@ -1718,15 +1774,15 @@
                             body: formData,
                         });
                         if (ok || status === 201) {
-                            window.apiToast('exito', data?.message || 'SubsanaciÃ³n aceptada correctamente.');
+                            window.apiToast('exito', data?.message || 'Subsanación aceptada correctamente.');
                             this.limpiarArchivosSubsanacion();
                             await this.recargarTrasAccion();
                         } else {
-                            this.errorSubsanacion = data?.message || 'No se pudo aceptar la subsanaciÃ³n.';
+                            this.errorSubsanacion = data?.message || 'No se pudo aceptar la subsanación.';
                             if (data?.errors) window.apiToast('error', this.errorSubsanacion, data.errors);
                         }
                     } catch (e) {
-                        this.errorSubsanacion = e.message || 'Error al aceptar la subsanaciÃ³n.';
+                        this.errorSubsanacion = e.message || 'Error al aceptar la subsanación.';
                     } finally {
                         this.submittingSubsanacion = false;
                     }
@@ -1736,7 +1792,7 @@
                     if (this.submittingSubsanacion) return;
                     this.errorSubsanacion = null;
                     if (!this.hayArchivosSubsanacion()) {
-                        this.errorSubsanacion = 'Debe adjuntar al menos un PDF de subsanaciÃ³n.';
+                        this.errorSubsanacion = 'Debe adjuntar al menos un PDF de subsanación.';
                         return;
                     }
                     this.submittingSubsanacion = true;
@@ -1747,15 +1803,15 @@
                             body: formData,
                         });
                         if (ok || status === 201) {
-                            window.apiToast('exito', data?.message || 'SubsanaciÃ³n rechazada y enviada a la Encargada.');
+                            window.apiToast('exito', data?.message || 'Subsanación rechazada y enviada a la Encargada.');
                             this.limpiarArchivosSubsanacion();
-                            this.imprimirBoletaRechazo(data?.actuado_id);
+                            this.modalRechazoRemitidoOpen = true;
                         } else {
-                            this.errorSubsanacion = data?.message || 'No se pudo rechazar la subsanaciÃ³n.';
+                            this.errorSubsanacion = data?.message || 'No se pudo rechazar la subsanación.';
                             if (data?.errors) window.apiToast('error', this.errorSubsanacion, data.errors);
                         }
                     } catch (e) {
-                        this.errorSubsanacion = e.message || 'Error al rechazar la subsanaciÃ³n.';
+                        this.errorSubsanacion = e.message || 'Error al rechazar la subsanación.';
                     } finally {
                         this.submittingSubsanacion = false;
                     }
@@ -1853,15 +1909,15 @@
                             body: formData,
                         });
                         if (ok || status === 201) {
-                            window.apiToast('exito', data?.message || 'Solicitud de derivaciÃ³n enviada.');
+                            window.apiToast('exito', data?.message || 'Solicitud de derivación enviada.');
                             this.modalIncompetenciaOpen = false;
                             this.ocultarPanelSolicitud = false;
                             await this.cargarExpediente();
                         } else {
-                            window.apiToast('error', data?.message || 'No se pudo enviar la solicitud de derivaciÃ³n.', data?.errors);
+                            window.apiToast('error', data?.message || 'No se pudo enviar la solicitud de derivación.', data?.errors);
                         }
                     } catch (e) {
-                        window.apiToast('error', e.message || 'Error al solicitar la derivaciÃ³n.');
+                        window.apiToast('error', e.message || 'Error al solicitar la derivación.');
                     } finally {
                         this.submittingIncompetencia = false;
                     }
@@ -1924,13 +1980,13 @@
                             body,
                         });
                         if (ok) {
-                            window.apiToast('exito', data?.message || (aprobado ? 'DerivaciÃ³n aprobada.' : 'DerivaciÃ³n rechazada.'));
+                            window.apiToast('exito', data?.message || (aprobado ? 'Derivación aprobada.' : 'Derivación rechazada.'));
                             await this.recargarTrasAccion();
                         } else {
-                            window.apiToast('error', data?.message || 'No se pudo resolver la derivaciÃ³n.', data?.errors);
+                            window.apiToast('error', data?.message || 'No se pudo resolver la derivación.', data?.errors);
                         }
                     } catch (e) {
-                        window.apiToast('error', e.message || 'Error al resolver la derivaciÃ³n.');
+                        window.apiToast('error', e.message || 'Error al resolver la derivación.');
                     } finally {
                         this.submittingVbIncompetencia = false;
                     }
@@ -1984,11 +2040,11 @@
 
                         const { ok, status, data } = await window.apiFetch(endpoint, { method: 'POST', body: formData });
                         if (ok || status === 201) {
-                            window.apiToast('exito', data?.message || (this.modoRemision === 'remitir' ? 'Causa remitida correctamente.' : 'RecepciÃ³n registrada correctamente.'));
+                            window.apiToast('exito', data?.message || (this.modoRemision === 'remitir' ? 'Causa remitida correctamente.' : 'Recepción registrada correctamente.'));
                             this.modalRemisionOpen = false;
                             await this.cargarExpediente();
                         } else {
-                            this.errorRemision = data?.message || 'No se pudo completar la operaciÃ³n.';
+                            this.errorRemision = data?.message || 'No se pudo completar la operación.';
                             if (data?.errors) window.apiToast('error', this.errorRemision, data.errors);
                         }
                     } catch (e) {
@@ -2002,8 +2058,8 @@
                     return [...(this.expediente?.plazos || [])].sort((a, b) => new Date(a.fecha_limite || 0) - new Date(b.fecha_limite || 0));
                 },
                 semEtiqueta(color) {
-                    const map = { VERDE: 'En plazo', AMARILLO: 'PrÃ³ximo a vencer', ROJO: 'Vence pronto', FUERA_DE_PLAZO: 'Fuera de plazo' };
-                    return map[color] || (color || 'Sin semÃ¡foro');
+                    const map = { VERDE: 'En plazo', AMARILLO: 'Próximo a vencer', ROJO: 'Vence pronto', FUERA_DE_PLAZO: 'Fuera de plazo' };
+                    return map[color] || (color || 'Sin semáforo');
                 },
                 getSemaforoClass(color) {
                     const map = {

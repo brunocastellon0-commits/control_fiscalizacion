@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('titulo', 'Consulta del historial')
 @section('subtitulo', 'Información completa del expediente. Vista de solo lectura.')

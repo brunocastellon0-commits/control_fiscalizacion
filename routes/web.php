@@ -14,10 +14,18 @@ use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\VerificacionDocumentoController;
 use App\Http\Controllers\WorkstationController;
 use App\Http\Middleware\EnsureAdmin;
+use App\Models\Usuario;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return redirect('/login');
+Route::get('/', function (Request $request) {
+    $user = $request->user();
+
+    if ($user instanceof Usuario) {
+        return redirect($user->homeUrl());
+    }
+
+    return redirect()->route('login');
 })->name('home');
 
 Route::get('/login', function () {

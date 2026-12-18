@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('titulo', 'Detalle de apertura')
 @section('subtitulo', 'Información general de la causa registrada desde Ventanilla.')
@@ -25,12 +25,12 @@
                     <span class="px-2 text-[10px] font-semibold uppercase tracking-wide text-emerald-100/80">Carátula</span>
                     <a x-show="expediente?.boleta_apertura" :href="expediente.boleta_apertura?.url"
                         class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
-                        title="Imprimir carátula de apertura">
+                        title="Descargar carátula de apertura">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                         </svg>
-                        Imprimir
+                        Descargar
                     </a>
                     <span x-show="!expediente?.boleta_apertura" class="px-2.5 py-1.5 text-xs text-white/50">No
                         disponible</span>

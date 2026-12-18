@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('titulo', 'Tipos de actuado')
 @section('subtitulo', 'Parametrice los tipos de actuado, su flujo (origen/destino), roles habilitados y plazos.')

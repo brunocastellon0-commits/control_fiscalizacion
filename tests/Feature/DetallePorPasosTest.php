@@ -247,18 +247,6 @@ it('deniega 403 al operador sin asignación que intenta usar un formulario de pa
     ])->assertForbidden();
 });
 
-it('muestra la ruta de navegación con el NURED como último nivel no clicable', function () {
-    ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_PLANIFICACION', ['ACT_ADMISION']);
-
-    actingAs($usuario)
-        ->get('/expedientes/'.$expediente->id)
-        ->assertOk()
-        ->assertSee('Inicio')
-        ->assertSee('Expedientes')
-        ->assertSee($expediente->nured_code)
-        ->assertSee('aria-current="page"', false);
-});
-
 it('muestra el botón para avanzar al siguiente paso al pie del detalle', function () {
     ['expediente' => $expediente, 'usuario' => $usuario] = pasosSemilla('EN_PLANIFICACION', ['ACT_ADMISION']);
 

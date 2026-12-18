@@ -95,7 +95,7 @@ class DocumentoPdfService
     public function qrBase64(string $contenido, int $tamano = 240): string
     {
         $renderer = new ImageRenderer(
-            new RendererStyle($tamano, 2),
+            new RendererStyle($tamano, 1),
             new SvgImageBackEnd,
         );
 

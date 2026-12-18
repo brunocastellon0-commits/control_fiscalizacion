@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('titulo', 'Bandeja de supervisión')
 @section('subtitulo', 'Causas que requieren su revisión o decisión como Encargada.')
@@ -123,7 +123,7 @@
                     </div>
 
                     <div x-show="estaAbierto(item.expediente_id)" x-transition
-                        class="border-t border-gray-200 bg-gray-50/70 px-4 py-3">
+                        class="border-t border-gray-200 bg-gray-50/70 pl-10 pr-4 py-3">
                         <div class="flex items-center justify-between gap-2 mb-2">
                             <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Notificaciones del expediente</p>
                             <p class="text-[11px] text-gray-500">Selecciona una notificación para revisarla en el expediente.</p>

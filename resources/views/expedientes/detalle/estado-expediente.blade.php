@@ -1,7 +1,7 @@
 <div class="space-y-6">
 <div class="bg-white rounded-xl border border-verde-institucional/45 shadow-sm overflow-hidden">
-    <div class="bg-verde-institucional/15 px-4 py-3 rounded-t-xl border-b border-verde-institucional/25">
-        <h3 class="text-sm font-bold text-verde-profundo uppercase"><i class="fa-solid fa-circle-check text-verde-institucional mr-2"></i> Estado del expediente</h3>
+    <div class="bg-[#0F4C3A] px-4 py-2 border-b border-[#0F4C3A]">
+        <h3 class="text-xs font-bold text-white uppercase tracking-wide"><i class="fa-solid fa-circle-check text-white/85 mr-2"></i> Estado del expediente</h3>
     </div>
     <div class="p-4 space-y-4 bg-verde-institucional/[0.06]">
         <div class="flex items-center justify-between gap-3 rounded-lg border p-3"

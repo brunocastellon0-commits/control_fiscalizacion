@@ -24,26 +24,6 @@
                     <span class="px-2 text-[10px] font-semibold uppercase tracking-wide text-emerald-100/80">Carátula</span>
                     <a x-show="expediente?.boleta_apertura" :href="expediente.boleta_apertura?.url"
                         class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
-                        title="Imprimir carátula de apertura">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                        </svg>
-                        Imprimir
-                    </a>
-                    <button type="button" x-show="expediente?.boleta_apertura"
-                        @click="verDocumento(expediente.boleta_apertura)"
-                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
-                        title="Ver carátula de apertura">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                        </svg>
-                        Ver
-                    </button>
-                    <a x-show="expediente?.boleta_apertura" :href="expediente.boleta_apertura?.url_descarga || expediente.boleta_apertura?.url"
-                        target="_blank" rel="noopener"
-                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
                         title="Descargar carátula de apertura">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -59,26 +39,6 @@
                 <div class="inline-flex items-center rounded-lg bg-white/10 border border-white/15 p-0.5 gap-0.5">
                     <span class="px-2 text-[10px] font-semibold uppercase tracking-wide text-emerald-100/80">Ficha</span>
                     <a x-show="expediente?.ficha_sorteo" :href="expediente.ficha_sorteo?.url"
-                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
-                        title="Imprimir ficha de sorteo">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                        </svg>
-                        Imprimir
-                    </a>
-                    <button type="button" x-show="expediente?.ficha_sorteo"
-                        @click="verDocumento(expediente.ficha_sorteo)"
-                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
-                        title="Ver ficha de sorteo">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                        </svg>
-                        Ver
-                    </button>
-                    <a x-show="expediente?.ficha_sorteo" :href="expediente.ficha_sorteo?.url_descarga || expediente.ficha_sorteo?.url"
-                        target="_blank" rel="noopener"
                         class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white hover:bg-white/15 transition"
                         title="Descargar ficha de sorteo">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -610,11 +570,13 @@
                             this.expediente.ficha_sorteo = data?.data || null;
                             window.apiToast('exito', 'Ficha de sorteo generada correctamente.');
 
-                            if (this.expediente.ficha_sorteo) {
-                                window.imprimirPdf({
-                                    url: this.expediente.ficha_sorteo.url,
-                                    titulo: 'Ficha de sorteo',
-                                });
+                            if (this.expediente.ficha_sorteo?.url) {
+                                const enlace = document.createElement('a');
+                                enlace.href = this.expediente.ficha_sorteo.url;
+                                enlace.style.display = 'none';
+                                document.body.appendChild(enlace);
+                                enlace.click();
+                                enlace.remove();
                             }
                         } else {
                             window.apiToast('error', data?.message || 'No se pudo generar la ficha de sorteo.');

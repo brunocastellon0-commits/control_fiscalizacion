@@ -17,7 +17,7 @@
     }
 
     .doc-contenido {
-        padding-bottom: 34mm;
+        padding-bottom: 56mm;
     }
 
     .doc-encabezado {
@@ -37,13 +37,13 @@
     }
 
     .doc-logo-celda {
-        width: 195px;
+        width: 245px;
         padding-right: 12px;
         vertical-align: top;
     }
 
     .doc-logo {
-        width: 180px;
+        width: 230px;
         display: block;
     }
 
@@ -284,6 +284,7 @@
     .doc-pie-tabla {
         width: 100%;
         border-collapse: collapse;
+        table-layout: fixed;
     }
 
     .doc-pie-tabla td {
@@ -291,20 +292,23 @@
     }
 
     .doc-pie-qr {
-        width: 86px;
+        width: 125px;
+        padding: 0;
     }
 
     .doc-pie-qr img {
-        width: 78px;
-        height: 78px;
+        display: block;
+        width: 125px;
+        height: 125px;
     }
 
     .doc-pie-texto {
-        padding-left: 7px;
+        padding-left: 0;
+        padding-right: 10px;
     }
 
     .doc-pie-titulo {
-        font-size: 8px;
+        font-size: 9px;
         font-weight: bold;
         color: #0f4c3a;
         text-transform: uppercase;
@@ -312,36 +316,38 @@
     }
 
     .doc-pie-descripcion {
-        font-size: 6.8px;
+        font-size: 7.5px;
         color: #4b5563;
         margin-top: 1px;
         line-height: 1.25;
     }
 
     .doc-pie-url {
-        font-size: 6.2px;
+        font-size: 6.8px;
         color: #6b7280;
         margin-top: 2px;
         line-height: 1.2;
         word-break: break-all;
+        overflow-wrap: break-word;
+        word-wrap: break-word;
     }
 
     .doc-pie-tipo {
-        width: 112px;
+        width: 145px;
         text-align: right;
         vertical-align: middle;
     }
 
     .doc-pie-tipo strong {
         display: block;
-        font-size: 7.5px;
+        font-size: 8px;
         color: #0f4c3a;
         line-height: 1.25;
     }
 
     .doc-pie-tipo span {
         display: block;
-        font-size: 6.5px;
+        font-size: 7px;
         color: #6b7280;
         margin-top: 2px;
         line-height: 1.2;
