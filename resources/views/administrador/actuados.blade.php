@@ -273,6 +273,8 @@
 </div>
 <script>
 function gestionCatalogoActuados() {
+    const formularioVacio = () => ({ codigo:'', nombre:'', fase:'ADMISIBILIDAD', orden:0, estado_origen_id:'', estado_destino_id:'', abre_tipo_plazo:'', cierra_tipos_plazo:[], requiere_adjunto:false, es_automatico:false, activo:true, descripcion:'', roles_asignados:[] });
+
     return {
         actuados: [],
         reglamentos: [],
@@ -289,11 +291,8 @@ function gestionCatalogoActuados() {
         filtros: { buscar: '', reglamento_id: '', fase: '', rol_id: '', activo: '' },
         pagina: 1,
         porPagina: 15,
-        formulario: this.formVacio(),
-
-        formVacio() {
-            return { codigo:'', nombre:'', fase:'ADMISIBILIDAD', orden:0, estado_origen_id:'', estado_destino_id:'', abre_tipo_plazo:'', cierra_tipos_plazo:[], requiere_adjunto:false, es_automatico:false, activo:true, descripcion:'', roles_asignados:[] };
-        },
+        formulario: formularioVacio(),
+        formVacio: formularioVacio,
         nombreTipoPlazo(codigo) {
             if (!codigo) return '-';
             return this.tiposPlazo.find(t => t.codigo === codigo)?.nombre || codigo;

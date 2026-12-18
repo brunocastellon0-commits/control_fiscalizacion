@@ -58,10 +58,12 @@
 
         <template x-if="cargando && expedientes.length === 0">
             <div class="space-y-3">
-                <div x-for="n in 3" :key="n" class="bg-white rounded-xl shadow-sm p-5 border border-gray-200">
-                    <div class="h-4 w-1/3 bg-gray-200 rounded animate-pulse mb-3"></div>
-                    <div class="h-3 w-2/3 bg-gray-200 rounded animate-pulse"></div>
-                </div>
+                <template x-for="n in 3" :key="n">
+                    <div class="bg-white rounded-xl shadow-sm p-5 border border-gray-200">
+                        <div class="h-4 w-1/3 bg-gray-200 rounded animate-pulse mb-3"></div>
+                        <div class="h-3 w-2/3 bg-gray-200 rounded animate-pulse"></div>
+                    </div>
+                </template>
             </div>
         </template>
 

@@ -8,6 +8,7 @@ use App\Services\DescargoFinancieroService;
 use App\Services\EnmiendaService;
 use App\Services\EvaluacionAdmisibilidadService;
 use App\Services\ImpugnacionService;
+use App\Services\NuredHijoService;
 use App\Services\RecepcionBandejaService;
 use App\Services\TransferenciaUnidadService;
 use App\Services\TransparenciaService;
@@ -24,6 +25,7 @@ class StoreActuadoRequest extends FormRequest
      * CTR-03.
      */
     public const TIPOS_FLUJO_ESPECIALIZADO = [
+        NuredHijoService::CODIGO_ACT_CREACION,
         EnmiendaService::CODIGO_ACTUADO,
         TransferenciaUnidadService::CODIGO_ACT_REMISION_UNIDAD,
         TransferenciaUnidadService::CODIGO_ACT_RECEPCION_UNIDAD,

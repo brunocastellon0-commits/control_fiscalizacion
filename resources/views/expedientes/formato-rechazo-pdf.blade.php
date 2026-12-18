@@ -229,7 +229,11 @@
                 <td>{{ $plazo->dias_habiles_otorgados }}</td>
             </tr>
         </table>
-        <p class="descripcion">Plazo de 1 día hábil para remitir la impugnación (RN-08).</p>
+        @if ($plazo->dias_habiles_otorgados > 0)
+            <p class="descripcion">Plazo de {{ $plazo->dias_habiles_otorgados }} días hábiles para remitir la impugnación (RN-08).</p>
+        @else
+            <p class="descripcion">La impugnación debe remitirse hasta la fecha límite indicada, conforme al plazo configurado (RN-08).</p>
+        @endif
     @else
         <p class="descripcion">Sin plazo de impugnación parametrizado para este reglamento.</p>
     @endif

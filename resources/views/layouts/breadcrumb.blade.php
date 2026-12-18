@@ -11,7 +11,7 @@
 
     $padreExpedientes = match ($rol) {
         \App\Models\Rol::CODIGO_ADMIN => route('administrador.monitoreo'),
-        \App\Models\Rol::CODIGO_ENCARGADA => route('encargada.bandeja-supervision'),
+        \App\Models\Rol::CODIGO_ENCARGADA => route('encargada.bandeja.index'),
         default => route('expedientes.index'),
     };
 
@@ -36,8 +36,11 @@
             ['etiqueta' => 'Reportes', 'url' => null],
         ],
         'encargada.dashboard' => [],
-        'encargada.bandeja-supervision' => [
-            ['etiqueta' => 'Bandeja de supervisiÃ³n', 'url' => null],
+        'encargada.bandeja.index' => [
+            ['etiqueta' => 'Bandeja de supervisión', 'url' => null],
+        ],
+        'expedientes.bandeja-sorteo' => [
+            ['etiqueta' => 'Sorteo de expedientes', 'url' => null],
         ],
         'financiero.dashboard' => [],
         'administrador.dashboard' => [],
@@ -66,7 +69,7 @@
 
 @if (count($items) > 1)
     <div class="px-6 pt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <nav aria-label="Ruta de navegaciÃ³n">
+            <nav aria-label="Ruta de navegación">
             <ol class="flex flex-wrap items-center gap-1.5 text-xs text-gris">
                 @foreach ($items as $item)
                     <li class="flex items-center gap-1.5">

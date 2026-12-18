@@ -62,12 +62,12 @@
                     <span class="sidebar-label">Panel de encargada</span>
                 </a>
 
-                <a href="/encargada/bandeja-supervision" title="Bandeja de supervisiÃƒÂ³n"
+                <a href="/encargada/bandeja-supervision" title="Bandeja de supervisión"
                     :class="(activo('/encargada/bandeja-supervision') || (window.location.pathname.startsWith('/expedientes/') && window.location.pathname !== '/expedientes/nuevo')) ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
                     class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
                     <i class="fa-solid fa-list-check w-5 text-center text-[15px]"
                         :class="(activo('/encargada/bandeja-supervision') || (window.location.pathname.startsWith('/expedientes/') && window.location.pathname !== '/expedientes/nuevo')) ? 'text-verde-profundo' : 'text-white/70'"></i>
-                    <span class="sidebar-label">Bandeja de supervisiÃƒÂ³n</span>
+                    <span class="sidebar-label">Bandeja de supervisión</span>
                 </a>
                 <a x-show="window.location.pathname.startsWith('/expedientes/') && window.location.pathname !== '/expedientes/nuevo'"
                     :href="window.location.pathname" title="Detalle del expediente"
@@ -156,7 +156,7 @@
         <template x-if="usuario?.rol === 'ADMIN'">
             <div class="space-y-1 mt-1">
                 <div class="sidebar-section px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
-                    AdministraciÃƒÂ³n
+                    Administración
                 </div>
 
                 <a href="/administrador/dashboard" title="Panel administrativo"
@@ -271,9 +271,9 @@
 
         <button @click="cerrarSesion" :disabled="cerrandoSesion"
             class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/35 text-xs font-medium text-white hover:bg-white/10 transition focus:outline-none focus:ring-2 focus:ring-white/40 disabled:opacity-60 disabled:cursor-not-allowed"
-            :class="sidebarOpen ? '' : 'lg:py-3'" aria-label="Cerrar sesiÃƒÂ³n">
+            :class="sidebarOpen ? '' : 'lg:py-3'" aria-label="Cerrar sesión">
             <i class="fa-solid" :class="cerrandoSesion ? 'fa-spinner fa-spin' : 'fa-arrow-right-from-bracket'"></i>
-            <span class="sidebar-label" x-text="cerrandoSesion ? 'Cerrando...' : 'Cerrar sesiÃƒÂ³n'"></span>
+            <span class="sidebar-label" x-text="cerrandoSesion ? 'Cerrando...' : 'Cerrar sesión'"></span>
         </button>
     </div>
 </aside>

@@ -43,6 +43,7 @@ class ExpedienteResource extends JsonResource
                 'id' => $expediente->reglamento->id,
                 'codigo' => $expediente->reglamento->codigo,
                 'nombre' => $expediente->reglamento->nombre,
+                'version' => $expediente->reglamento->version,
             ] : null),
             'estado_actual' => $this->whenLoaded('estadoActual', fn () => $expediente->estadoActual ? [
                 'id' => $expediente->estadoActual->id,

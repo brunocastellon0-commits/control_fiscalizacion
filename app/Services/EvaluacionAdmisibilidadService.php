@@ -602,13 +602,23 @@ class EvaluacionAdmisibilidadService
 
         $esRechazo = $catalogoCodigo === static::CODIGO_ACT_RECHAZO;
         $titulo = $esRechazo ? 'Aviso de rechazo de admisibilidad' : 'Aviso de observación de admisibilidad';
-        $detalle = $esRechazo
-            ? 'La documentación presentada no cumple requisitos de carácter crítico. Se emite el presente aviso y podrá interponer impugnación dentro del plazo de 1 día hábil desde la notificación.'
-            : 'La documentación presentada requiere subsanación de requisitos no críticos. Se emite el presente aviso y dispone de 3 días hábiles para presentar la subsanación.';
-
         $plazo = Plazo::where('expediente_id', $expediente->id)
             ->where('actuado_disparador_id', $actuado->id)
             ->first();
+        $accionPlazo = $plazo?->dias_habiles_otorgados > 0
+            ? ($esRechazo
+                ? "podrá interponer impugnación dentro de {$plazo->dias_habiles_otorgados} días hábiles desde la notificación."
+                : "dispone de {$plazo->dias_habiles_otorgados} días hábiles para presentar la subsanación.")
+            : ($plazo?->fecha_limite !== null
+                ? ($esRechazo
+                    ? 'podrá interponer impugnación hasta el '.$plazo->fecha_limite->format('d/m/Y').'.'
+                    : 'deberá presentar la subsanación hasta el '.$plazo->fecha_limite->format('d/m/Y').'.')
+                : ($esRechazo
+                    ? 'la impugnación se regirá por la normativa aplicable.'
+                    : 'la subsanación se regirá por la normativa aplicable.'));
+        $detalle = $esRechazo
+            ? "La documentación presentada no cumple requisitos de carácter crítico. Se emite el presente aviso y {$accionPlazo}"
+            : "La documentación presentada requiere subsanación de requisitos no críticos. Se emite el presente aviso y {$accionPlazo}";
 
         $contenidoPdf = $this->documentoPdfService->renderizar('expedientes.aviso-admisibilidad-pdf', [
             'expediente' => $expediente,

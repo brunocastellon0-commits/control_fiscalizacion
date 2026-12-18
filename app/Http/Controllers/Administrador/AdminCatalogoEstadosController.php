@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Administrador;
 
 use App\Http\Controllers\Controller;
+use App\Models\Actuado;
 use App\Models\CatalogoEstado;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,9 @@ class AdminCatalogoEstadosController extends Controller
             'activo' => ['sometimes', 'boolean'],
             'es_critico' => ['sometimes', 'boolean'],
         ]);
+        if (($datos['es_critico'] ?? false) && ! ($datos['activo'] ?? true)) {
+            throw ValidationException::withMessages(['activo' => 'No se puede crear un estado crítico inactivo.']);
+        }
         $estado = CatalogoEstado::create($datos);
 
         return response()->json(['message' => 'Estado creado.', 'data' => $this->formatear($estado->load('padre'))], 201);
@@ -71,9 +75,17 @@ class AdminCatalogoEstadosController extends Controller
         if (! empty($datos['estado_padre_id'])) {
             $this->assertNoCiclo($catalogoEstado->id, (int) $datos['estado_padre_id']);
         }
-        if (($catalogoEstado->es_critico || $catalogoEstado->expedientes()->exists() || $catalogoEstado->actuadosOrigen()->exists() || $catalogoEstado->actuadosDestino()->exists()) && array_key_exists('activo', $datos) && ! $datos['activo']) {
-            if ($catalogoEstado->es_critico || $catalogoEstado->expedientes()->exists()) {
-                throw ValidationException::withMessages(['activo' => 'No se puede desactivar un estado crítico o referenciado por expedientes.']);
+        if (array_key_exists('activo', $datos) && ! $datos['activo']) {
+            if ($catalogoEstado->es_critico || ($datos['es_critico'] ?? false)) {
+                throw ValidationException::withMessages(['activo' => 'No se puede desactivar un estado crítico.']);
+            }
+
+            if ($catalogoEstado->subestados()->exists()) {
+                throw ValidationException::withMessages(['activo' => 'No se puede desactivar un estado que tiene subestados. Primero resuelva las dependencias jerárquicas.']);
+            }
+
+            if ($this->tieneReferenciasOperativas($catalogoEstado)) {
+                throw ValidationException::withMessages(['activo' => 'No se puede desactivar un estado con referencias operativas.']);
             }
         }
 
@@ -85,10 +97,16 @@ class AdminCatalogoEstadosController extends Controller
     public function destroy(Request $request, CatalogoEstado $catalogoEstado): JsonResponse
     {
         $this->authorize('gestionar', CatalogoEstado::class);
-        if ($catalogoEstado->es_critico || $catalogoEstado->expedientes()->exists() || $catalogoEstado->actuadosOrigen()->exists() || $catalogoEstado->actuadosDestino()->exists()) {
-            $catalogoEstado->update(['activo' => false]);
+        if ($catalogoEstado->es_critico) {
+            throw ValidationException::withMessages(['estado' => 'No se puede eliminar un estado crítico.']);
+        }
 
-            return response()->json(['message' => 'Estado referenciado: se desactivó en lugar de eliminar.', 'data' => $this->formatear($catalogoEstado->fresh('padre'))]);
+        if ($this->tieneReferenciasOperativas($catalogoEstado)) {
+            throw ValidationException::withMessages(['estado' => 'No se puede eliminar un estado con referencias operativas.']);
+        }
+
+        if ($catalogoEstado->subestados()->exists()) {
+            throw ValidationException::withMessages(['estado' => 'No se puede eliminar un estado que tiene subestados.']);
         }
         $catalogoEstado->delete();
 
@@ -98,14 +116,30 @@ class AdminCatalogoEstadosController extends Controller
     private function assertNoCiclo(int $estadoId, int $padreId): void
     {
         $visitado = $padreId;
-        $guard = 0;
-        while ($visitado && $guard < 50) {
+        $vistos = [];
+        while ($visitado !== null) {
             if ($visitado === $estadoId) {
                 throw ValidationException::withMessages(['estado_padre_id' => 'La jerarquía de estados genera un ciclo.']);
             }
+            if (isset($vistos[$visitado])) {
+                throw ValidationException::withMessages(['estado_padre_id' => 'La jerarquía existente contiene un ciclo y no puede modificarse.']);
+            }
+            $vistos[$visitado] = true;
             $visitado = CatalogoEstado::whereKey($visitado)->value('estado_padre_id');
-            $guard++;
         }
+    }
+
+    private function tieneReferenciasOperativas(CatalogoEstado $estado): bool
+    {
+        return $estado->expedientes()->exists()
+            || $estado->actuadosOrigen()->exists()
+            || $estado->actuadosDestino()->exists()
+            || Actuado::query()
+                ->where(function ($query) use ($estado): void {
+                    $query->where('estado_anterior_id', $estado->id)
+                        ->orWhere('estado_nuevo_id', $estado->id);
+                })
+                ->exists();
     }
 
     private function formatear(CatalogoEstado $estado): array

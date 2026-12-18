@@ -118,6 +118,7 @@
 
         @include('expedientes.detalle.modal-actuado')
         @include('expedientes.detalle.modal-enmienda-actuado')
+        @include('expedientes.detalle.nured-hijo')
         @include('expedientes.detalle.remision-unidad')
         @include('expedientes.detalle.modal-hash')
 
@@ -208,6 +209,10 @@
 
                 // Actuados / catálogo (B4.5)
                 modalActuadoOpen: false,
+                modalNuredHijoOpen: false,
+                submittingNuredHijo: false,
+                errorNuredHijo: null,
+                formNuredHijo: { informe_actuado_id: '', motivo: '', via_destino: 'JURIDICO' },
                 confirmarFaseModalOpen: false,
                 submittingPasarFase: false,
                 catalogoActuados: [],
@@ -322,6 +327,58 @@
 
                 esEncargada() {
                     return this.rolUsuarioActual() === 'ENCARGADA';
+                },
+
+                esInformeTecnicoConRecomendacion(actuado) {
+                    return [
+                        'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION',
+                        'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION',
+                    ].includes(actuado?.tipo_actuado?.codigo);
+                },
+
+                informesTecnicosConRecomendacion() {
+                    return (this.expediente?.actuados || []).filter(actuado => this.esInformeTecnicoConRecomendacion(actuado));
+                },
+
+                puedeCrearNuredHijo() {
+                    return this.esEncargada()
+                        && this.expediente?.reglamento?.codigo === 'AC_022_2018'
+                        && this.informesTecnicosConRecomendacion().length > 0;
+                },
+
+                abrirModalNuredHijo(informeActuado = null) {
+                    const informes = this.informesTecnicosConRecomendacion();
+                    this.formNuredHijo = {
+                        informe_actuado_id: informeActuado?.id ? String(informeActuado.id) : String(informes[0]?.id || ''),
+                        motivo: '',
+                        via_destino: 'JURIDICO',
+                    };
+                    this.errorNuredHijo = null;
+                    this.modalNuredHijoOpen = true;
+                },
+
+                async crearNuredHijo() {
+                    if (this.submittingNuredHijo) return;
+                    this.submittingNuredHijo = true;
+                    this.errorNuredHijo = null;
+                    try {
+                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/nured-hijo`, {
+                            method: 'POST',
+                            body: this.formNuredHijo,
+                        });
+                        if (ok || status === 201) {
+                            this.modalNuredHijoOpen = false;
+                            window.apiToast('exito', 'NUREJ hijo creado y enviado a la bandeja de sorteo.');
+                            await this.recargarTrasAccion();
+                        } else {
+                            this.errorNuredHijo = data?.message || 'No se pudo crear el NUREJ hijo.';
+                            if (data?.errors) window.apiToast('error', this.errorNuredHijo, data.errors);
+                        }
+                    } catch (e) {
+                        this.errorNuredHijo = e.message || 'Error al crear el NUREJ hijo.';
+                    } finally {
+                        this.submittingNuredHijo = false;
+                    }
                 },
 
                 esAdmin() {
@@ -777,6 +834,12 @@
                         && actual.estado === 'activo'
                         && !!this.pasoSiguiente()
                         && this.tieneActividadControl();
+                },
+
+                puedeEmitirActuado() {
+                    return this.pasoEditable()
+                        && this.catalogoCargado
+                        && this.catalogoActuadosFiltrados().length > 0;
                 },
 
                 puedeAvanzarPaso() {

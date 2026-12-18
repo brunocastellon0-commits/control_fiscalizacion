@@ -98,7 +98,9 @@ class SorteoAlgorithmService
             ]);
         }
 
-        $codigoRol = $this->rolParaReglamento($reglamento);
+        $codigoRol = $expediente->expediente_padre_id !== null
+            ? Rol::CODIGO_AUD_JURIDICO
+            : $this->rolParaReglamento($reglamento);
 
         return Usuario::query()
             ->where('activo', true)

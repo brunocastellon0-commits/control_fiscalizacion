@@ -33,6 +33,11 @@ class ReglamentoAdminService
     {
         return DB::transaction(function () use ($datos, $pdf, $admin, $ip): Reglamento {
             $this->validarRolSorteo($datos['rol_sorteo_id'] ?? null, false);
+            $this->validarVigenciaSinSuperposicion(
+                $datos['codigo'],
+                $datos['vigente_desde'],
+                $datos['vigente_hasta'] ?? null,
+            );
 
             $reglamento = Reglamento::create([
                 'codigo' => $datos['codigo'],
@@ -63,6 +68,14 @@ class ReglamentoAdminService
 
             if ($reglamento->estaCongelado()) {
                 $this->assertSoloTransicionVigencia($reglamento, $datos);
+                $this->validarVigenciaSinSuperposicion(
+                    $reglamento->codigo,
+                    $datos['vigente_desde'] ?? $reglamento->vigente_desde->toDateString(),
+                    array_key_exists('vigente_hasta', $datos)
+                        ? $datos['vigente_hasta']
+                        : $reglamento->vigente_hasta?->toDateString(),
+                    $reglamento->id,
+                );
                 $reglamento->update([
                     'vigente_desde' => $datos['vigente_desde'] ?? $reglamento->vigente_desde,
                     'vigente_hasta' => array_key_exists('vigente_hasta', $datos) ? $datos['vigente_hasta'] : $reglamento->vigente_hasta,
@@ -74,6 +87,12 @@ class ReglamentoAdminService
             }
 
             $this->validarRolSorteo($datos['rol_sorteo_id'] ?? null, false);
+            $this->validarVigenciaSinSuperposicion(
+                $datos['codigo'],
+                $datos['vigente_desde'],
+                $datos['vigente_hasta'] ?? null,
+                $reglamento->id,
+            );
 
             $reglamento->fill([
                 'codigo' => $datos['codigo'],
@@ -113,6 +132,12 @@ class ReglamentoAdminService
             if ($reglamento->vigente_desde === null) {
                 throw ValidationException::withMessages(['vigente_desde' => 'La fecha de vigencia desde es obligatoria para publicar.']);
             }
+            $this->validarVigenciaSinSuperposicion(
+                $reglamento->codigo,
+                $reglamento->vigente_desde->toDateString(),
+                $reglamento->vigente_hasta?->toDateString(),
+                $reglamento->id,
+            );
 
             $antes = $this->snapshot($reglamento);
             $estadoNuevo = $reglamento->ventanaVigenciaActiva() ? Reglamento::ESTADO_VIGENTE : Reglamento::ESTADO_PUBLICADO;
@@ -140,6 +165,12 @@ class ReglamentoAdminService
             if ($reglamento->esBorrador()) {
                 throw ValidationException::withMessages(['reglamento' => 'Un borrador no puede marcarse como histórico.']);
             }
+            $this->validarVigenciaSinSuperposicion(
+                $reglamento->codigo,
+                $reglamento->vigente_desde->toDateString(),
+                $reglamento->vigente_hasta?->toDateString() ?? now()->toDateString(),
+                $reglamento->id,
+            );
             $antes = $this->snapshot($reglamento);
             $reglamento->forceFill([
                 'estado_publicacion' => Reglamento::ESTADO_HISTORICO,
@@ -165,6 +196,12 @@ class ReglamentoAdminService
             if (! $reglamento->ventanaVigenciaActiva()) {
                 throw ValidationException::withMessages(['vigente_desde' => 'La ventana de vigencia no está activa para la fecha actual.']);
             }
+            $this->validarVigenciaSinSuperposicion(
+                $reglamento->codigo,
+                $reglamento->vigente_desde->toDateString(),
+                $reglamento->vigente_hasta?->toDateString(),
+                $reglamento->id,
+            );
             $antes = $this->snapshot($reglamento);
             $reglamento->forceFill(['estado_publicacion' => Reglamento::ESTADO_VIGENTE, 'activo' => true])->save();
             $this->marcarOtrasVersionesComoHistorico($reglamento, $admin, $ip);
@@ -181,6 +218,11 @@ class ReglamentoAdminService
             if ($origen->esBorrador()) {
                 throw ValidationException::withMessages(['reglamento' => 'La versión origen debe estar publicada o histórica; edite el borrador existente.']);
             }
+            $this->validarVigenciaSinSuperposicion(
+                $origen->codigo,
+                $datos['vigente_desde'],
+                $datos['vigente_hasta'] ?? null,
+            );
 
             $nueva = Reglamento::create([
                 'codigo' => $origen->codigo,
@@ -270,6 +312,42 @@ class ReglamentoAdminService
         $rol = Rol::query()->find($rolSorteoId);
         if ($rol === null || ! in_array($rol->codigo, [Rol::CODIGO_TECNICO, Rol::CODIGO_AUD_JURIDICO, Rol::CODIGO_AUD_FINANCIERO], true)) {
             throw ValidationException::withMessages(['rol_sorteo_id' => 'El rol de sorteo debe ser Técnico, Auditor Jurídico o Auditor Financiero.']);
+        }
+    }
+
+    protected function validarVigenciaSinSuperposicion(
+        string $codigo,
+        string $vigenteDesde,
+        ?string $vigenteHasta,
+        ?int $ignorarId = null,
+    ): void {
+        if ($vigenteHasta !== null && $vigenteHasta < $vigenteDesde) {
+            throw ValidationException::withMessages([
+                'vigente_hasta' => 'La fecha hasta no puede ser anterior a la fecha desde.',
+            ]);
+        }
+
+        $versiones = Reglamento::query()
+            ->where('codigo', $codigo)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get(['id', 'vigente_desde', 'vigente_hasta']);
+
+        foreach ($versiones as $version) {
+            if ($ignorarId !== null && (int) $version->id === $ignorarId) {
+                continue;
+            }
+
+            $versionComienzaAntesDelFin = $vigenteHasta === null
+                || $version->vigente_desde->toDateString() <= $vigenteHasta;
+            $versionTerminaDespuesDelInicio = $version->vigente_hasta === null
+                || $version->vigente_hasta->toDateString() >= $vigenteDesde;
+
+            if ($versionComienzaAntesDelFin && $versionTerminaDespuesDelInicio) {
+                throw ValidationException::withMessages([
+                    'vigente_desde' => 'El periodo de vigencia se superpone con otra versión del mismo reglamento.',
+                ]);
+            }
         }
     }
 

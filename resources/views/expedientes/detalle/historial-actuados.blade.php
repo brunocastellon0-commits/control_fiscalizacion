@@ -61,6 +61,12 @@
                                     class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#7C3AED] bg-white text-xs font-semibold text-[#7C3AED] hover:bg-[#7C3AED]/10 transition-colors">
                                     <i class="fa-solid fa-pen-to-square"></i> Enmendar
                                 </button>
+                                <button type="button" x-show="puedeCrearNuredHijo() && esInformeTecnicoConRecomendacion(actuado)"
+                                    @click="abrirModalNuredHijo(actuado)"
+                                    title="Crear un NUREJ hijo a partir de este informe recomendado"
+                                    class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-verde-institucional bg-white text-xs font-semibold text-verde-profundo hover:bg-verde-institucional/10 transition-colors">
+                                    <i class="fa-solid fa-code-branch"></i> Crear NUREJ hijo
+                                </button>
                                 <button type="button" @click="abrirAdjuntoActuado(actuado)"
                                     :disabled="!(actuado.adjuntos || []).length"
                                     :title="(actuado.adjuntos || []).length

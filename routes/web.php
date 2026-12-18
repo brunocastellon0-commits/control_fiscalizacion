@@ -12,7 +12,10 @@ use App\Http\Controllers\Encargada\EncargadaHistorialController;
 use App\Http\Controllers\ExpedienteController;
 use App\Http\Controllers\Financiero\FinancieroDashboardController;
 use App\Http\Controllers\VerificacionDocumentoController;
+use App\Http\Controllers\WorkstationController;
 use App\Http\Middleware\EnsureAdmin;
+use App\Models\Rol;
+use App\Models\Unidad;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -23,7 +26,24 @@ use Illuminate\Support\Facades\Route;
 
 // Rutas web (cargas la vista login)
 Route::get('/', function () {
-    return redirect('/login');
+    if (! auth()->check()) {
+        return redirect('/login');
+    }
+
+    $usuario = auth()->user()->loadMissing(['rol', 'unidad']);
+    $rol = $usuario->rol?->codigo;
+    $unidad = $usuario->unidad?->codigo;
+
+    if ($unidad !== null && $unidad !== Unidad::CODIGO_CONTROL) {
+        return redirect('/expedientes');
+    }
+
+    return match ($rol) {
+        Rol::CODIGO_ADMIN => redirect('/administrador/dashboard'),
+        Rol::CODIGO_ENCARGADA => redirect('/encargada/dashboard'),
+        Rol::CODIGO_VENTANILLA => redirect('/ventanilla/aperturas'),
+        default => redirect('/expedientes'),
+    };
 })->name('home');
 
 // Login
@@ -45,9 +65,11 @@ Route::middleware('auth')->group(function () {
         return view('expedientes.apertura');
     })->name('ventanilla.apertura.create');
 
-    Route::get('/ventanilla/aperturas', function () {
-        return view('expedientes.ventanilla-aperturas');
-    })->name('ventanilla.aperturas.index');
+    Route::get('/ventanilla/aperturas', [WorkstationController::class, 'historialAperturas'])
+        ->name('ventanilla.aperturas.index');
+
+    Route::get('/ventanilla/aperturas/{expediente}', [WorkstationController::class, 'detalleApertura'])
+        ->name('ventanilla.aperturas.show');
 });
 
 /*
@@ -71,6 +93,9 @@ Route::middleware(['auth'])->group(function () {
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth'])->group(function () {
+    Route::get('/bandeja/sorteo', [WorkstationController::class, 'bandejaSorteo'])
+        ->name('expedientes.bandeja-sorteo');
+
     Route::get('/encargada/bandeja-supervision', [EncargadaBandejaController::class, 'index'])
         ->name('encargada.bandeja.index');
 
@@ -82,6 +107,12 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/encargada/historial/{expediente}', [EncargadaHistorialController::class, 'show'])
         ->name('encargada.historial.show');
+
+    Route::get('/operativo/historial', [WorkstationController::class, 'historialOperativo'])
+        ->name('operativo.historial.index');
+
+    Route::get('/operativo/historial/{expediente}', [WorkstationController::class, 'detalleHistorialOperativo'])
+        ->name('operativo.historial.show');
 });
 
 /*
@@ -138,6 +169,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/expedientes', [ExpedienteController::class, 'index'])
         ->name('expedientes.index');
 
-    Route::get('/expedientes/{expediente}', [ExpedienteController::class, 'show'])
+    Route::get('/expedientes/{expediente}', [WorkstationController::class, 'detalle'])
         ->name('expedientes.show');
 });

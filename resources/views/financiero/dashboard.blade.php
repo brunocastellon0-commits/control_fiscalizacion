@@ -47,7 +47,7 @@
                 <div class="bg-white rounded-xl shadow p-5">
                     <p class="text-xs text-gris uppercase">En plazo de aclaración</p>
                     <p class="text-2xl font-bold text-amber-600 mt-1" x-text="datos.plazos.en_aclaracion"></p>
-                    <p class="text-[11px] text-gris mt-0.5">hasta 5 días hábiles (AC055)</p>
+                    <p class="text-[11px] text-gris mt-0.5">según el plazo configurado para cada reglamento</p>
                 </div>
                 <div class="bg-white rounded-xl shadow p-5">
                     <p class="text-xs text-gris uppercase">Pendientes de informe final</p>
@@ -82,7 +82,7 @@
                     <h2 class="font-semibold text-grafito mb-3">Descargos y aclaraciones</h2>
                     <div class="space-y-3 text-sm">
                         <div class="flex items-center justify-between p-3 rounded-lg bg-gris-claro/40">
-                            <span class="text-grafito">En plazo de aclaración (5 días hábiles)</span>
+                            <span class="text-grafito">En plazo de descargos configurado</span>
                             <span class="font-semibold text-amber-700" x-text="datos.plazos.en_aclaracion"></span>
                         </div>
                         <div class="flex items-center justify-between p-3 rounded-lg bg-gris-claro/40">

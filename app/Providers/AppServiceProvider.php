@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Rol;
+use App\Models\Unidad;
 use App\Services\SemaforoPlazoService;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -31,5 +34,28 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()));
+
+        RedirectIfAuthenticated::redirectUsing(function (Request $request): string {
+            $usuario = $request->user();
+
+            if (! $usuario) {
+                return '/login';
+            }
+
+            $usuario->loadMissing(['rol', 'unidad']);
+            $rol = $usuario->rol?->codigo;
+            $unidad = $usuario->unidad?->codigo;
+
+            if ($unidad !== null && $unidad !== Unidad::CODIGO_CONTROL) {
+                return '/expedientes';
+            }
+
+            return match ($rol) {
+                Rol::CODIGO_ADMIN => '/administrador/dashboard',
+                Rol::CODIGO_ENCARGADA => '/encargada/dashboard',
+                Rol::CODIGO_VENTANILLA => '/ventanilla/aperturas',
+                default => '/expedientes',
+            };
+        });
     }
 }
