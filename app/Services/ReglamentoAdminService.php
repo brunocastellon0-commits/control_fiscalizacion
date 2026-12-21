@@ -33,6 +33,11 @@ class ReglamentoAdminService
     {
         return DB::transaction(function () use ($datos, $pdf, $admin, $ip): Reglamento {
             $this->validarRolSorteo($datos['rol_sorteo_id'] ?? null, false);
+            $this->validarVigenciaSinSuperposicion(
+                $datos['codigo'],
+                $datos['vigente_desde'],
+                $datos['vigente_hasta'] ?? null,
+            );
 
             $reglamento = Reglamento::create([
                 'codigo' => $datos['codigo'],
@@ -63,6 +68,14 @@ class ReglamentoAdminService
 
             if ($reglamento->estaCongelado()) {
                 $this->assertSoloTransicionVigencia($reglamento, $datos);
+                $this->validarVigenciaSinSuperposicion(
+                    $reglamento->codigo,
+                    $datos['vigente_desde'] ?? $reglamento->vigente_desde->toDateString(),
+                    array_key_exists('vigente_hasta', $datos)
+                        ? $datos['vigente_hasta']
+                        : $reglamento->vigente_hasta?->toDateString(),
+                    $reglamento->id,
+                );
                 $reglamento->update([
                     'vigente_desde' => $datos['vigente_desde'] ?? $reglamento->vigente_desde,
                     'vigente_hasta' => array_key_exists('vigente_hasta', $datos) ? $datos['vigente_hasta'] : $reglamento->vigente_hasta,
@@ -74,6 +87,12 @@ class ReglamentoAdminService
             }
 
             $this->validarRolSorteo($datos['rol_sorteo_id'] ?? null, false);
+            $this->validarVigenciaSinSuperposicion(
+                $datos['codigo'],
+                $datos['vigente_desde'],
+                $datos['vigente_hasta'] ?? null,
+                $reglamento->id,
+            );
 
             $reglamento->fill([
                 'codigo' => $datos['codigo'],
@@ -113,6 +132,12 @@ class ReglamentoAdminService
             if ($reglamento->vigente_desde === null) {
                 throw ValidationException::withMessages(['vigente_desde' => 'La fecha de vigencia desde es obligatoria para publicar.']);
             }
+            $this->validarVigenciaSinSuperposicion(
+                $reglamento->codigo,
+                $reglamento->vigente_desde->toDateString(),
+                $reglamento->vigente_hasta?->toDateString(),
+                $reglamento->id,
+            );
 
             $antes = $this->snapshot($reglamento);
             $estadoNuevo = $reglamento->ventanaVigenciaActiva() ? Reglamento::ESTADO_VIGENTE : Reglamento::ESTADO_PUBLICADO;
@@ -140,6 +165,12 @@ class ReglamentoAdminService
             if ($reglamento->esBorrador()) {
                 throw ValidationException::withMessages(['reglamento' => 'Un borrador no puede marcarse como histórico.']);
             }
+            $this->validarVigenciaSinSuperposicion(
+                $reglamento->codigo,
+                $reglamento->vigente_desde->toDateString(),
+                $reglamento->vigente_hasta?->toDateString() ?? now()->toDateString(),
+                $reglamento->id,
+            );
             $antes = $this->snapshot($reglamento);
             $reglamento->forceFill([
                 'estado_publicacion' => Reglamento::ESTADO_HISTORICO,
@@ -165,6 +196,12 @@ class ReglamentoAdminService
             if (! $reglamento->ventanaVigenciaActiva()) {
                 throw ValidationException::withMessages(['vigente_desde' => 'La ventana de vigencia no está activa para la fecha actual.']);
             }
+            $this->validarVigenciaSinSuperposicion(
+                $reglamento->codigo,
+                $reglamento->vigente_desde->toDateString(),
+                $reglamento->vigente_hasta?->toDateString(),
+                $reglamento->id,
+            );
             $antes = $this->snapshot($reglamento);
             $reglamento->forceFill(['estado_publicacion' => Reglamento::ESTADO_VIGENTE, 'activo' => true])->save();
             $this->marcarOtrasVersionesComoHistorico($reglamento, $admin, $ip);
@@ -181,6 +218,11 @@ class ReglamentoAdminService
             if ($origen->esBorrador()) {
                 throw ValidationException::withMessages(['reglamento' => 'La versión origen debe estar publicada o histórica; edite el borrador existente.']);
             }
+            $this->validarVigenciaSinSuperposicion(
+                $origen->codigo,
+                $datos['vigente_desde'],
+                $datos['vigente_hasta'] ?? null,
+            );
 
             $nueva = Reglamento::create([
                 'codigo' => $origen->codigo,
@@ -273,6 +315,42 @@ class ReglamentoAdminService
         }
     }
 
+    protected function validarVigenciaSinSuperposicion(
+        string $codigo,
+        string $vigenteDesde,
+        ?string $vigenteHasta,
+        ?int $ignorarId = null,
+    ): void {
+        if ($vigenteHasta !== null && $vigenteHasta < $vigenteDesde) {
+            throw ValidationException::withMessages([
+                'vigente_hasta' => 'La fecha hasta no puede ser anterior a la fecha desde.',
+            ]);
+        }
+
+        $versiones = Reglamento::query()
+            ->where('codigo', $codigo)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get(['id', 'vigente_desde', 'vigente_hasta']);
+
+        foreach ($versiones as $version) {
+            if ($ignorarId !== null && (int) $version->id === $ignorarId) {
+                continue;
+            }
+
+            $versionComienzaAntesDelFin = $vigenteHasta === null
+                || $version->vigente_desde->toDateString() <= $vigenteHasta;
+            $versionTerminaDespuesDelInicio = $version->vigente_hasta === null
+                || $version->vigente_hasta->toDateString() >= $vigenteDesde;
+
+            if ($versionComienzaAntesDelFin && $versionTerminaDespuesDelInicio) {
+                throw ValidationException::withMessages([
+                    'vigente_desde' => 'El periodo de vigencia se superpone con otra versión del mismo reglamento.',
+                ]);
+            }
+        }
+    }
+
     protected function marcarOtrasVersionesComoHistorico(Reglamento $vigente, Usuario $admin, ?string $ip): void
     {
         $otras = Reglamento::query()
@@ -316,6 +394,12 @@ class ReglamentoAdminService
 
     protected function clonarConfiguracion(Reglamento $origen, Reglamento $nueva): void
     {
+        if (CatalogoActuado::query()->where('reglamento_id', $origen->id)->exists()) {
+            throw ValidationException::withMessages([
+                'reglamento' => 'No se puede clonar esta versión porque contiene actuados exclusivos. El código del catálogo es único globalmente y esos actuados requieren una equivalencia definida para la nueva versión.',
+            ]);
+        }
+
         $requisitos = CatalogoRequisito::query()->where('reglamento_id', $origen->id)->get();
         foreach ($requisitos as $r) {
             CatalogoRequisito::create([
@@ -341,30 +425,25 @@ class ReglamentoAdminService
             ]);
         }
 
-        $actuados = CatalogoActuado::query()->where('reglamento_id', $origen->id)->with('roles')->get();
-        foreach ($actuados as $a) {
-            $nuevo = CatalogoActuado::create([
-                'codigo' => $a->codigo,
-                'nombre' => $a->nombre,
-                'fase' => $a->fase,
-                'rol_id' => $a->rol_id,
+        $permisosOrigen = DB::table('catalogo_actuado_roles')
+            ->join('catalogo_actuados', 'catalogo_actuados.id', '=', 'catalogo_actuado_roles.catalogo_actuado_id')
+            ->where('catalogo_actuado_roles.reglamento_id', $origen->id)
+            ->whereNull('catalogo_actuados.reglamento_id')
+            ->get(['catalogo_actuado_roles.catalogo_actuado_id', 'catalogo_actuado_roles.rol_id']);
+
+        foreach ($permisosOrigen as $permiso) {
+            $permisoDestino = [
+                'catalogo_actuado_id' => $permiso->catalogo_actuado_id,
+                'rol_id' => $permiso->rol_id,
                 'reglamento_id' => $nueva->id,
-                'estado_origen_id' => $a->estado_origen_id,
-                'estado_destino_id' => $a->estado_destino_id,
-                'es_automatico' => $a->es_automatico,
-                'requiere_adjunto' => $a->requiere_adjunto,
-                'descripcion' => $a->descripcion,
-                'activo' => $a->activo,
-                'orden' => $a->orden,
-                'abre_tipo_plazo' => $a->abre_tipo_plazo,
-                'cierra_tipos_plazo' => $a->cierra_tipos_plazo,
-            ]);
-            foreach ($a->roles as $rol) {
-                DB::table('catalogo_actuado_roles')->insert([
-                    'catalogo_actuado_id' => $nuevo->id,
-                    'rol_id' => $rol->id,
-                    'reglamento_id' => $nueva->id,
-                ]);
+            ];
+
+            $yaExiste = DB::table('catalogo_actuado_roles')
+                ->where($permisoDestino)
+                ->exists();
+
+            if (! $yaExiste) {
+                DB::table('catalogo_actuado_roles')->insert($permisoDestino);
             }
         }
     }

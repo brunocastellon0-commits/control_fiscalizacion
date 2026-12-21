@@ -10,6 +10,7 @@ use App\Models\Plazo;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\ActuadoService;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
@@ -69,10 +70,10 @@ function nuredHijoSemilla(): array
     );
 }
 
-function nuredHijoCrearPadre(array $semilla, bool $conHistorial = false): Expediente
+function nuredHijoCrearPadre(array $semilla, bool $conHistorial = false, string $nuredCode = '30101260001'): Expediente
 {
     $padre = Expediente::create([
-        'nured_code' => '30101260001',
+        'nured_code' => $nuredCode,
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => $semilla['ac022']->id,
         'estado_actual_id' => $semilla['ejecucion']->id,
@@ -148,6 +149,32 @@ function nuredHijoCrearPadre(array $semilla, bool $conHistorial = false): Expedi
     return $padre;
 }
 
+function nuredHijoInformeOrigenId(Expediente $padre): int
+{
+    return (int) $padre->actuados()
+        ->whereHas('tipoActuado', fn ($query) => $query->whereIn('codigo', [
+            'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION',
+            'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION',
+        ]))
+        ->latest('id')
+        ->value('id');
+}
+
+it('registrar un informe técnico con recomendación no crea automáticamente un NUREJ hijo', function () {
+    $semilla = nuredHijoSemilla();
+    $padre = nuredHijoCrearPadre($semilla);
+
+    $informe = app(ActuadoService::class)->registerActuado(
+        expediente: $padre,
+        catalogoActuado: $semilla['actInformeConRec'],
+        emisor: $semilla['tecnico'],
+        descripcion: 'Informe técnico con recomendación registrado por el técnico.',
+    );
+
+    expect($informe->exists)->toBeTrue()
+        ->and(Expediente::where('expediente_padre_id', $padre->id)->exists())->toBeFalse();
+});
+
 it('la Encargada deriva un NURED Hijo: emite ACT_CREACION_NUREJ_HIJO, padre conserva estado', function () {
     $semilla = nuredHijoSemilla();
     $padre = nuredHijoCrearPadre($semilla);
@@ -156,6 +183,7 @@ it('la Encargada deriva un NURED Hijo: emite ACT_CREACION_NUREJ_HIJO, padre cons
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'El informe final del operador recomienda auditoría especializada sobre los hallazgos.',
+        'informe_actuado_id' => nuredHijoInformeOrigenId($padre),
         'via_destino' => 'JURIDICO',
     ])->assertCreated()
         ->assertJsonPath('data.nured_code', '30101260001-01')
@@ -192,6 +220,8 @@ it('la Encargada deriva un NURED Hijo: emite ACT_CREACION_NUREJ_HIJO, padre cons
         ->and($actuadoDerivacion->estado_nuevo_id)->toBe($semilla['ejecucion']->id)
         ->and($actuadoDerivacion->contenido['descripcion'])->toBe('El informe final del operador recomienda auditoría especializada sobre los hallazgos.')
         ->and($actuadoDerivacion->contenido['expediente_hijo_id'])->toBe($hijo->id)
+        ->and($actuadoDerivacion->contenido['informe_origen']['actuado_id'])->toBe(nuredHijoInformeOrigenId($padre))
+        ->and($actuadoDerivacion->contenido['expediente_hijo']['expediente_id'])->toBe($hijo->id)
         ->and($actuadoDerivacion->contenido['nured_hijo_code'])->toBe('30101260001-01');
 });
 
@@ -207,6 +237,7 @@ it('el NURED Hijo nace con línea de tiempo en cero: actuados, plazos y asignaci
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Hallazgos de auditoría que requieren causa independiente para su profundización.',
+        'informe_actuado_id' => nuredHijoInformeOrigenId($padre),
         'via_destino' => 'JURIDICO',
     ])->assertCreated();
 
@@ -226,6 +257,7 @@ it('el padre opera en paralelo: conserva su historial, plazos y bandeja tras der
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Derivación por recomendación de informe final con alcance de auditoría especial.',
+        'informe_actuado_id' => nuredHijoInformeOrigenId($padre),
         'via_destino' => 'JURIDICO',
     ])->assertCreated();
 
@@ -284,4 +316,52 @@ it('devuelve 422 si el motivo de la derivación es demasiado corto', function ()
         'motivo' => 'Corto.',
     ])->assertStatus(422)
         ->assertJsonValidationErrors('motivo');
+});
+
+it('devuelve 422 si no se selecciona el informe técnico que fundamenta la creación', function () {
+    $semilla = nuredHijoSemilla();
+    $padre = nuredHijoCrearPadre($semilla);
+
+    Sanctum::actingAs($semilla['encargada'], ['*']);
+
+    $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
+        'motivo' => 'La encargada debe seleccionar el informe que fundamenta al hijo.',
+        'via_destino' => 'JURIDICO',
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors('informe_actuado_id');
+
+    expect(Expediente::where('expediente_padre_id', $padre->id)->exists())->toBeFalse();
+});
+
+it('rechaza registrar ACT_CREACION_NUREJ_HIJO mediante el endpoint genérico de actuados', function () {
+    $semilla = nuredHijoSemilla();
+    $padre = nuredHijoCrearPadre($semilla);
+
+    Sanctum::actingAs($semilla['encargada'], ['*']);
+
+    $this->postJson("/api/expedientes/{$padre->id}/actuados", [
+        'catalogo_actuado_id' => $semilla['actCreacionHijo']->id,
+        'descripcion' => 'Intento de registrar la creación sin crear el expediente hijo.',
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors('catalogo_actuado_id');
+
+    expect($padre->actuados()->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_CREACION_NUREJ_HIJO'))->exists())->toBeFalse()
+        ->and(Expediente::where('expediente_padre_id', $padre->id)->exists())->toBeFalse();
+});
+
+it('devuelve 422 si la Encargada selecciona un informe que pertenece a otro expediente', function () {
+    $semilla = nuredHijoSemilla();
+    $padre = nuredHijoCrearPadre($semilla);
+    $otroPadre = nuredHijoCrearPadre($semilla, nuredCode: '30101260002');
+
+    Sanctum::actingAs($semilla['encargada'], ['*']);
+
+    $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
+        'motivo' => 'La recomendación seleccionada pertenece a otro expediente padre.',
+        'informe_actuado_id' => nuredHijoInformeOrigenId($otroPadre),
+        'via_destino' => 'JURIDICO',
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors('informe_actuado_id');
+
+    expect(Expediente::where('expediente_padre_id', $padre->id)->exists())->toBeFalse();
 });

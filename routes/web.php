@@ -131,6 +131,10 @@ Route::middleware(['auth', EnsureAdmin::class])
             return view('administrador.estados');
         })->name('estados');
 
+        Route::get('/tipos-plazo', function () {
+            return view('administrador.tipos-plazo');
+        })->name('tipos-plazo');
+
         Route::get('/parametros', function () {
             return view('administrador.parametros');
         })->name('parametros');

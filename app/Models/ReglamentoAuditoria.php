@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ReglamentoAuditoria extends Model
 {
+    public const UPDATED_AT = null;
+
     public const ACCION_CREAR = 'CREAR';
 
     public const ACCION_EDITAR_BORRADOR = 'EDITAR_BORRADOR';
@@ -24,8 +26,6 @@ class ReglamentoAuditoria extends Model
     public const ACCION_NUEVA_VERSION = 'NUEVA_VERSION';
 
     protected $table = 'reglamento_auditorias';
-
-    public $timestamps = false;
 
     protected $fillable = [
         'reglamento_id',

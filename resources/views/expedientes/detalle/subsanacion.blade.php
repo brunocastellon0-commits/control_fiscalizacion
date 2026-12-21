@@ -100,7 +100,7 @@
             <form @submit.prevent="rechazarSubsanacion()" class="space-y-3 rounded-lg border border-red-200 bg-red-50/40 p-3">
                 <div>
                     <p class="text-xs font-semibold text-grafito uppercase">2. Rechazar subsanación</p>
-                    <p class="text-[11px] text-gris mt-0.5">Pasa el expediente a RECHAZADO y abre 1 día hábil para remitir la impugnación.</p>
+                    <p class="text-[11px] text-gris mt-0.5">Pasa el expediente a RECHAZADO y abre el plazo de impugnación configurado para el reglamento.</p>
                 </div>
 
                 <div class="flex justify-end">

@@ -34,7 +34,10 @@ it('lista los estados ordenados por codigo con la estructura del recurso', funct
 
     $response->assertJsonStructure(['data' => [['id', 'codigo', 'nombre', 'es_final', 'estado_padre']]]);
 
-    $codigos = array_column($response->json('data'), 'codigo');
+    $codigos = collect($response->json('data'))
+        ->pluck('codigo')
+        ->filter(fn (string $codigo): bool => in_array($codigo, ['AA', 'ZZ'], true))
+        ->values()->all();
     expect($codigos)->toBe(['AA', 'ZZ']);
 });
 

@@ -43,6 +43,28 @@ class PlanificacionService
 
     public const METADATO_FECHA_LIMITE = 'fecha_limite';
 
+    public static function catalogoPlanificacionParaRol(Expediente $expediente, int $rolId): ?CatalogoActuado
+    {
+        $catalogos = CatalogoActuado::query()
+            ->activos()
+            ->whereIn('codigo', [static::CODIGO_ACT_CRONOGRAMA, static::CODIGO_ACT_MPA])
+            ->where(function ($query) use ($expediente, $rolId) {
+                $query->whereHas('roles', function ($roles) use ($expediente, $rolId) {
+                    $roles->where('roles.id', $rolId)
+                        ->where(function ($pivote) use ($expediente) {
+                            $pivote->whereNull('catalogo_actuado_roles.reglamento_id')
+                                ->orWhere('catalogo_actuado_roles.reglamento_id', $expediente->reglamento_id);
+                        });
+                })->orWhere(function ($legacy) use ($rolId) {
+                    $legacy->whereDoesntHave('roles')
+                        ->where('rol_id', $rolId);
+                });
+            })
+            ->get();
+
+        return $catalogos->count() === 1 ? $catalogos->first() : null;
+    }
+
     public function __construct(
         protected ActuadoService $actuadoService,
         protected PlazoCalculatorService $calculadoraPlazo,
@@ -72,7 +94,7 @@ class PlanificacionService
         return DB::transaction(function () use ($expediente, $emisor, $descripcion, $fechaLimitePropuesta, $adjunto, $diasHabilesPropuestos) {
             $this->validarEstado($expediente, static::ESTADO_PLANIFICACION);
 
-            $catalogo = $this->catalogoSegunReglamento($expediente);
+            $catalogo = $this->catalogoSegunReglamento($expediente, $emisor->rol_id);
             $esCronograma = $catalogo->codigo === static::CODIGO_ACT_CRONOGRAMA;
 
             $metadatos = ['tipo' => 'PLANIFICACION'];
@@ -243,13 +265,10 @@ class PlanificacionService
      * AC_022_2018 → Cronograma; AC_054/055 → MPA. Otros acuerdos no soportan
      * planificación en esta etapa.
      */
-    protected function catalogoSegunReglamento(Expediente $expediente): CatalogoActuado
+    protected function catalogoSegunReglamento(Expediente $expediente, int $rolId): CatalogoActuado
     {
-        $codigo = match ($expediente->reglamento?->codigo) {
-            static::REGLAMENTO_AC022 => static::CODIGO_ACT_CRONOGRAMA,
-            static::REGLAMENTO_AC054, static::REGLAMENTO_AC055 => static::CODIGO_ACT_MPA,
-            default => null,
-        };
+        $catalogo = static::catalogoPlanificacionParaRol($expediente, $rolId);
+        $codigo = $catalogo?->codigo;
 
         if ($codigo === null) {
             throw ValidationException::withMessages([
@@ -257,7 +276,7 @@ class PlanificacionService
             ]);
         }
 
-        return $this->catalogoPorCodigo($codigo);
+        return $catalogo;
     }
 
     /**

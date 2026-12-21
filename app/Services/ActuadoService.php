@@ -150,8 +150,9 @@ class ActuadoService
             $this->verificarPlazoSubsanacionNoVencido($expediente, $catalogoActuado);
 
             $estadoAnteriorId = $expediente->estado_actual_id;
-            $estadoNuevoId = $estadoNuevoIdExplicito ?? $catalogoActuado->estado_destino_id;
-            $hayTransicion = $estadoNuevoId !== null && $estadoNuevoId !== $estadoAnteriorId;
+            $estadoNuevoIdDestino = $estadoNuevoIdExplicito ?? $catalogoActuado->estado_destino_id;
+            $hayTransicion = $estadoNuevoIdDestino !== null && $estadoNuevoIdDestino !== $estadoAnteriorId;
+            $estadoNuevoIdPersistido = $estadoNuevoIdDestino ?? $estadoAnteriorId;
 
             // P1: solo puede haber un cambio de fase pendiente por expediente.
             if ($hayTransicion && $this->fasePendiente($expediente) !== null) {
@@ -180,7 +181,7 @@ class ActuadoService
                 'catalogo_actuado_id' => $catalogoActuado->id,
                 'usuario_id' => $emisor->id,
                 'estado_anterior_id' => $estadoAnteriorId,
-                'estado_nuevo_id' => $estadoNuevoId,
+                'estado_nuevo_id' => $estadoNuevoIdPersistido,
                 'contenido' => $contenido,
                 'actuado_referencia_id' => null,
                 'ip_origen' => $ipOrigen,
@@ -191,9 +192,9 @@ class ActuadoService
             // instancia para que queden disponibles sin recargar el registro.
             $actuado->refresh();
 
-            if ($aplicarTransicion && $estadoNuevoId !== null) {
+            if ($aplicarTransicion && $estadoNuevoIdDestino !== null) {
                 $expediente->update([
-                    'estado_actual_id' => $estadoNuevoId,
+                    'estado_actual_id' => $estadoNuevoIdDestino,
                 ]);
             }
 
@@ -217,15 +218,11 @@ class ActuadoService
             // revocación del rechazo; en la misma transacción el expediente
             // continúa a EN_PLANIFICACION con un actuado formal encadenado.
             if ($aplicarTransicion
-                && $estadoNuevoId !== null
-                && $estadoAnteriorId !== $estadoNuevoId
-                && $estadoNuevoId === $this->estadoAdmitidoId()) {
+                && $estadoNuevoIdDestino !== null
+                && $estadoAnteriorId !== $estadoNuevoIdDestino
+                && $estadoNuevoIdDestino === $this->estadoAdmitidoId()) {
                 $this->registrarPasoPlanificacion($expediente, $emisor);
             }
-            // Derivación automática: si el informe técnico recomienda auditoría (AC_022),
-            // se crea el NURED hijo en PENDIENTE_SORTEO para sorteo por la Encargada
-            // (destino Auditoría Jurídica / AC_054). Actor = quien registró el informe.
-            $this->crearHijoPorRecomendacionSiAplica($expediente, $catalogoActuado, $emisor, $ipOrigen);
 
             return $actuado;
         }, 3);
@@ -475,13 +472,44 @@ class ActuadoService
         $parametro = ParametroPlazo::where('reglamento_id', $expediente->reglamento_id)
             ->where('tipo_plazo', $tipoPlazo)
             ->where('subtipo', $subtipo)
+            ->where('activo', true)
             ->first();
 
         if ($parametro === null && $subtipo !== null) {
             $parametro = ParametroPlazo::where('reglamento_id', $expediente->reglamento_id)
                 ->where('tipo_plazo', $tipoPlazo)
                 ->whereNull('subtipo')
+                ->where('activo', true)
                 ->first();
+        }
+
+        $modoCalculo = $parametro?->modo_calculo
+            ?? ($fechaLimiteExplicita !== null ? ParametroPlazo::MODO_FECHA_MPA : ParametroPlazo::MODO_DIAS_HABILES);
+
+        if ($parametro !== null && ! in_array($modoCalculo, ParametroPlazo::MODOS, true)) {
+            throw ValidationException::withMessages([
+                'modo_calculo' => 'El parámetro de plazo tiene un modo de cálculo no válido.',
+            ]);
+        }
+
+        if ($modoCalculo === ParametroPlazo::MODO_FECHA_MPA && $fechaLimiteExplicita === null) {
+            throw ValidationException::withMessages([
+                'fecha_limite' => 'El modo FECHA_MPA requiere una fecha límite explícita.',
+            ]);
+        }
+
+        if ($modoCalculo === ParametroPlazo::MODO_DIAS_HABILES && $fechaLimiteExplicita !== null) {
+            throw ValidationException::withMessages([
+                'fecha_limite' => 'El parámetro está configurado para calcular el plazo por días hábiles.',
+            ]);
+        }
+
+        if ($parametro !== null
+            && $modoCalculo === ParametroPlazo::MODO_DIAS_HABILES
+            && ($parametro->dias_habiles === null || $parametro->dias_habiles < 1)) {
+            throw ValidationException::withMessages([
+                'dias_habiles' => 'El parámetro activo requiere una cantidad válida de días hábiles.',
+            ]);
         }
 
         if ($parametro === null && $fechaLimiteExplicita === null) {
@@ -504,7 +532,7 @@ class ActuadoService
             'reglamento_version' => $expediente->reglamento?->version,
             'tipo_plazo' => $tipoPlazo,
             'subtipo' => $parametro?->subtipo ?? $subtipo,
-            'modo_calculo' => $parametro?->modo_calculo ?? ($fechaLimiteExplicita !== null ? ParametroPlazo::MODO_FECHA_MPA : ParametroPlazo::MODO_DIAS_HABILES),
+            'modo_calculo' => $modoCalculo,
             'dias_habiles' => $diasHabilesExplicitos ?? $parametro?->dias_habiles,
             'base_legal' => $parametro?->base_legal,
         ];
@@ -578,42 +606,6 @@ class ActuadoService
      * fecha explícita. La ampliación (+5, ambas naturalezas) usa
      * EJECUCION_AMPLIADA sin subtipo.
      */
-    /**
-     * Derivacion automatica de NURED hijo cuando el tecnico registra un informe
-     * final con recomendacion de auditoria (AC_022). Crea el hijo en
-     * PENDIENTE_SORTEO (destino Auditoria Juridica / AC_054) para que la
-     * Encargada lo sortee. El actor registrado es quien emitio el informe.
-     */
-    protected function crearHijoPorRecomendacionSiAplica(
-        Expediente $expediente,
-        CatalogoActuado $catalogoActuado,
-        Usuario $emisor,
-        ?string $ipOrigen = null,
-    ): void {
-        $codigosRecomendacion = [
-            'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION',
-            'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION',
-        ];
-
-        if (! in_array($catalogoActuado->codigo, $codigosRecomendacion, true)) {
-            return;
-        }
-
-        // Evitar duplicado si ya se genero un hijo para este expediente.
-        $yaTieneHijo = Expediente::where('expediente_padre_id', $expediente->id)->exists();
-        if ($yaTieneHijo) {
-            return;
-        }
-
-        app(NuredHijoService::class)->crearHijo(
-            padre: $expediente,
-            actor: $emisor,
-            motivo: 'Derivacion automatica por recomendacion de auditoria (informe tecnico).',
-            viaDestino: 'JURIDICO',
-            ipOrigen: $ipOrigen,
-        );
-    }
-
     protected function resolveSubtipoEjecucion(Expediente $expediente): ?string
     {
         return $expediente->naturaleza;

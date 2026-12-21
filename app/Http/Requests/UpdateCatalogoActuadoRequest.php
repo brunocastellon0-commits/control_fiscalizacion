@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\CatalogoActuado;
+use App\Models\CatalogoTipoPlazo;
 use App\Models\Rol;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -36,9 +37,9 @@ class UpdateCatalogoActuadoRequest extends FormRequest
             'descripcion' => ['sometimes', 'nullable', 'string', 'max:65535'],
             'activo' => ['sometimes', 'boolean'],
             'orden' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:65535'],
-            'abre_tipo_plazo' => ['sometimes', 'nullable', 'string', Rule::in(CatalogoActuado::TIPOS_PLAZO)],
+            'abre_tipo_plazo' => ['sometimes', 'nullable', 'string', CatalogoTipoPlazo::ruleActivo()],
             'cierra_tipos_plazo' => ['sometimes', 'nullable', 'array'],
-            'cierra_tipos_plazo.*' => ['string', 'distinct', Rule::in(CatalogoActuado::TIPOS_PLAZO)],
+            'cierra_tipos_plazo.*' => ['string', 'distinct', CatalogoTipoPlazo::ruleActivo()],
             'roles_asignados' => ['sometimes', 'nullable', 'array'],
             'roles_asignados.*.rol_id' => ['required', 'integer', 'exists:roles,id'],
             'roles_asignados.*.reglamento_id' => ['nullable', 'integer', 'exists:reglamentos,id'],

@@ -374,3 +374,89 @@ it('devuelve 422 si el expediente ya tiene una ampliación otorgada (única por 
 
     Carbon::setTestNow();
 });
+
+it('returns 422 and preserves the original clock when the extension parameter is unusable', function (array $parameterChanges, string $errorField) {
+    Carbon::setTestNow('2026-09-10 10:00:00');
+    Storage::fake('local');
+
+    $semilla = ampliacionSemilla();
+    $expediente = ampliacionCrearExpediente($semilla['ejecucion']->id, $semilla['ac022']->id, 'INGRESO_VERBAL', $semilla['tecnico']->id);
+    ampliacionAsignar($expediente, $semilla['tecnico']);
+    $plazoEjecucion = ampliacionPlazoEjecucion($expediente, $semilla['paramEjecucion']);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+    $this->postMultipart("/api/expedientes/{$expediente->id}/ampliacion", [
+        'justificacion' => 'Solicitud de ampliacion para comprobar su parametro.',
+        'adjunto' => adjuntoPdf(),
+    ])->assertCreated();
+
+    $semilla['paramAmpliacion']->update($parameterChanges);
+    $actuadosPrevios = Actuado::query()->count();
+
+    Sanctum::actingAs($semilla['encargada'], ['*']);
+    $this->postJson("/api/expedientes/{$expediente->id}/ampliacion/aprobar", [])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($errorField);
+
+    expect($plazoEjecucion->refresh()->estado)->toBe('VIGENTE')
+        ->and($expediente->refresh()->estado_actual_id)->toBe($semilla['pendienteAmpliacion']->id)
+        ->and(Plazo::query()->where('expediente_id', $expediente->id)->where('tipo_plazo', AmpliacionService::TIPO_PLAZO_EJECUCION_AMPLIADA)->exists())->toBeFalse()
+        ->and(Actuado::query()->count())->toBe($actuadosPrevios);
+
+    Carbon::setTestNow();
+})->with([
+    'inactive parameter' => [['activo' => false], 'plazo'],
+    'unsupported FECHA_MPA mode' => [[
+        'activo' => true,
+        'modo_calculo' => ParametroPlazo::MODO_FECHA_MPA,
+        'dias_habiles' => null,
+    ], 'modo_calculo'],
+]);
+
+it('allows an extension for another regulation when its actuado role and active parameter are configured', function () {
+    Carbon::setTestNow('2026-09-10 10:00:00');
+    Storage::fake('local');
+
+    $semilla = ampliacionSemilla();
+    DB::table('catalogo_actuado_roles')->insert([
+        'catalogo_actuado_id' => $semilla['actSolicitar']->id,
+        'rol_id' => $semilla['audJuridico']->rol_id,
+        'reglamento_id' => $semilla['ac054']->id,
+    ]);
+    $paramEjecucion = ParametroPlazo::create([
+        'reglamento_id' => $semilla['ac054']->id,
+        'tipo_plazo' => AmpliacionService::TIPO_PLAZO_EJECUCION,
+        'subtipo' => null,
+        'dias_habiles' => 10,
+        'activo' => true,
+    ]);
+    $paramAmpliacion = $semilla['paramAmpliacion']->replicate();
+    $paramAmpliacion->reglamento_id = $semilla['ac054']->id;
+    $paramAmpliacion->save();
+
+    $expediente = ampliacionCrearExpediente($semilla['ejecucion']->id, $semilla['ac054']->id, 'INGRESO_VERBAL', $semilla['audJuridico']->id);
+    ampliacionAsignar($expediente, $semilla['audJuridico']);
+    ampliacionPlazoEjecucion($expediente, $paramEjecucion);
+
+    Sanctum::actingAs($semilla['audJuridico'], ['*']);
+    $this->postMultipart("/api/expedientes/{$expediente->id}/ampliacion", [
+        'justificacion' => 'Solicitud permitida por la configuracion del reglamento.',
+        'adjunto' => adjuntoPdf(),
+    ])->assertCreated();
+
+    Carbon::setTestNow();
+});
+
+it('returns the configured extension duration and role in workstation metadata', function () {
+    $semilla = ampliacionSemilla();
+    $expediente = ampliacionCrearExpediente($semilla['ejecucion']->id, $semilla['ac022']->id, 'INGRESO_VERBAL', $semilla['tecnico']->id);
+    ampliacionAsignar($expediente, $semilla['tecnico']);
+
+    Sanctum::actingAs($semilla['tecnico'], ['*']);
+
+    $this->getJson("/api/expedientes/{$expediente->id}")
+        ->assertOk()
+        ->assertJsonPath('meta.ampliacion_configurada', true)
+        ->assertJsonPath('meta.ampliacion_dias_habiles', 5)
+        ->assertJsonPath('meta.ampliacion_puede_solicitar', true);
+});

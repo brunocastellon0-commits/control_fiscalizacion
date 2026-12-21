@@ -14,6 +14,7 @@ use App\Services\ExpedienteService;
 use App\Services\NuredHijoService;
 use App\Services\RecepcionBandejaService;
 use App\Services\TransferenciaUnidadService;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -26,6 +27,13 @@ class ExpedienteController extends Controller
         protected NuredHijoService $nuredHijoService,
         protected RecepcionBandejaService $recepcionBandejaService,
     ) {}
+
+    public function index(): View
+    {
+        $this->authorize('operadorBandeja', Expediente::class);
+
+        return view('expedientes.bandeja-operador');
+    }
 
     /**
      * Apertura de causa (rol VENTANILLA). Crea el expediente, el NUREJ, las
@@ -127,13 +135,13 @@ class ExpedienteController extends Controller
     public function show(Request $request, Expediente $expediente): JsonResource
     {
         $this->authorize('view', $expediente);
-
         $recienRecepcionado = $this->recepcionBandejaService->registrarSiCorresponde($expediente, $request->user()) !== null;
 
         return (new ExpedienteResource($expediente->load($this->relacionesDetalle())))
             ->additional(['meta' => [
                 'recepcion_registrada' => $recienRecepcionado,
                 'paso_activo_inicial' => 'recepcion',
+                ...ExpedienteResource::metadataWorkstation($request->user(), $expediente),
             ]]);
     }
 
@@ -212,6 +220,7 @@ class ExpedienteController extends Controller
             actor: $request->user(),
             motivo: $request->input('motivo') ?? '',
             viaDestino: $request->input('via_destino'),
+            informeActuadoId: (int) $request->validated()['informe_actuado_id'],
             ipOrigen: $request->ip(),
         );
 

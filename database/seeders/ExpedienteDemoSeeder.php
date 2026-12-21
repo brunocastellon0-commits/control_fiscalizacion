@@ -34,15 +34,21 @@ class ExpedienteDemoSeeder extends Seeder
 
         $ventanilla = Usuario::where('username', 'ventanilla')->first();
         $encargada = Usuario::where('username', 'encargada')->first();
-        $audJuridico = Usuario::where('username', 'aud_juridico')->first();
 
-        if (! $ventanilla || ! $encargada || ! $audJuridico) {
-            $this->command->error('Faltan usuarios base (ventanilla, encargada, aud_juridico). Ejecutar primero UsuarioSeeder.');
+        if (! $ventanilla || ! $encargada) {
+            $this->command->error('Faltan usuarios base (ventanilla, encargada). Ejecutar primero UsuarioSeeder.');
 
             return;
         }
 
         $reglamento = Reglamento::where('codigo', 'AC_022_2018')->firstOrFail();
+        $destino = $this->usuarioDestinoParaReglamento($reglamento);
+
+        if ($destino === null) {
+            $this->command->error('No existe un usuario activo para el rol de sorteo del reglamento '.$reglamento->codigo.'.');
+
+            return;
+        }
 
         $expedienteService = app(ExpedienteService::class);
         $actuadoService = app(ActuadoService::class);
@@ -50,14 +56,14 @@ class ExpedienteDemoSeeder extends Seeder
         $this->command->info('Creando 3 expedientes en PENDIENTE_SORTEO...');
         $this->crearPendientesSorteo($expedienteService, $ventanilla, $reglamento);
 
-        $this->command->info('Creando 1 expediente en EN_EVALUACION (asignado a auditor)...');
-        $this->crearEnEvaluacion($expedienteService, $actuadoService, $ventanilla, $encargada, $audJuridico, $reglamento);
+        $this->command->info('Creando 1 expediente en EN_EVALUACION (asignado por reglamento)...');
+        $this->crearEnEvaluacion($expedienteService, $actuadoService, $ventanilla, $encargada, $destino, $reglamento);
 
         $this->command->info('Creando 1 expediente con cadena de custodia (OBSERVADO)...');
-        $this->crearConCadena($expedienteService, $actuadoService, $ventanilla, $encargada, $audJuridico, $reglamento);
+        $this->crearConCadena($expedienteService, $actuadoService, $ventanilla, $encargada, $destino, $reglamento);
 
         $this->command->info('Creando 1 expediente con variantes de semaforo (plazos)...');
-        $this->crearVariantesPlazo($expedienteService, $actuadoService, $ventanilla, $encargada, $audJuridico, $reglamento);
+        $this->crearVariantesPlazo($expedienteService, $actuadoService, $ventanilla, $encargada, $destino, $reglamento);
 
         $this->command->info('Expedientes demo creados correctamente.');
     }
@@ -147,7 +153,7 @@ class ExpedienteDemoSeeder extends Seeder
         ActuadoService $actuadoService,
         Usuario $ventanilla,
         Usuario $encargada,
-        Usuario $audJuridico,
+        Usuario $destino,
         Reglamento $reglamento,
     ): void {
         $adjunto = $this->crearPdfDummy();
@@ -172,11 +178,11 @@ class ExpedienteDemoSeeder extends Seeder
             expediente: $expediente,
             catalogoActuado: $catalogoSorteo,
             emisor: $encargada,
-            descripcion: 'Sorteo inicial del expediente a auditoria juridica.',
-            usuarioDestinoId: $audJuridico->id,
+            descripcion: 'Sorteo inicial del expediente según reglamento.',
+            usuarioDestinoId: $destino->id,
             metadatos: ['tipo' => 'SORTEO_INICIAL'],
         );
-        $this->command->line('  - NURED: '.$expediente->fresh()->nured_code.' | EN_EVALUACION | asignado a aud_juridico');
+        $this->command->line('  - NURED: '.$expediente->fresh()->nured_code.' | EN_EVALUACION | asignado a '.$destino->username);
     }
 
     private function crearConCadena(
@@ -184,7 +190,7 @@ class ExpedienteDemoSeeder extends Seeder
         ActuadoService $actuadoService,
         Usuario $ventanilla,
         Usuario $encargada,
-        Usuario $audJuridico,
+        Usuario $destino,
         Reglamento $reglamento,
     ): void {
         $adjunto = $this->crearPdfDummy();
@@ -209,8 +215,8 @@ class ExpedienteDemoSeeder extends Seeder
             expediente: $expediente,
             catalogoActuado: $catalogoSorteo,
             emisor: $encargada,
-            descripcion: 'Sorteo a auditoria juridica para investigacion.',
-            usuarioDestinoId: $audJuridico->id,
+            descripcion: 'Sorteo inicial del expediente según reglamento.',
+            usuarioDestinoId: $destino->id,
             metadatos: ['tipo' => 'SORTEO_INICIAL'],
         );
         $this->command->line('  - NURED: '.$expediente->fresh()->nured_code.' | sorteo OK -> EN_EVALUACION');
@@ -219,7 +225,7 @@ class ExpedienteDemoSeeder extends Seeder
         $actuadoService->registerActuado(
             expediente: $expediente,
             catalogoActuado: $catalogoObservacion,
-            emisor: $audJuridico,
+            emisor: $destino,
             descripcion: 'Observacion: se requiere documentacion complementaria del expediente.',
             usuarioDestinoId: null,
             metadatos: ['tipo' => 'OBSERVACION'],
@@ -233,7 +239,7 @@ class ExpedienteDemoSeeder extends Seeder
         ActuadoService $actuadoService,
         Usuario $ventanilla,
         Usuario $encargada,
-        Usuario $audJuridico,
+        Usuario $destino,
         Reglamento $reglamento,
     ): void {
         $adjunto = $this->crearPdfDummy();
@@ -258,11 +264,11 @@ class ExpedienteDemoSeeder extends Seeder
             expediente: $expediente,
             catalogoActuado: $catalogoSorteo,
             emisor: $encargada,
-            descripcion: 'Sorteo a auditoria juridica para el expediente de variantes de plazo.',
-            usuarioDestinoId: $audJuridico->id,
+            descripcion: 'Sorteo inicial del expediente según reglamento.',
+            usuarioDestinoId: $destino->id,
             metadatos: ['tipo' => 'SORTEO_INICIAL'],
         );
-        $this->command->line('  - NURED: '.$expediente->fresh()->nured_code.' | EN_EVALUACION | asignado a aud_juridico');
+        $this->command->line('  - NURED: '.$expediente->fresh()->nured_code.' | EN_EVALUACION | asignado a '.$destino->username);
 
         // El sorteo abre el plazo EVALUACION natural de 2 días hábiles (AMARILLO).
         // Se agregan variantes manuales para cubrir el resto del semáforo.
@@ -300,6 +306,22 @@ class ExpedienteDemoSeeder extends Seeder
         }
 
         $this->command->line('  - NURED: '.$expediente->fresh()->nured_code.' | plazos VERDE/AMARILLO/ROJO/FUERA/CERRADO');
+    }
+
+    private function usuarioDestinoParaReglamento(Reglamento $reglamento): ?Usuario
+    {
+        $rolCodigo = $reglamento->rolSorteo?->codigo ?? match ($reglamento->codigo) {
+            'AC_022_2018' => Rol::CODIGO_TECNICO,
+            'AC_054_2018' => Rol::CODIGO_AUD_JURIDICO,
+            'AC_055_2018' => Rol::CODIGO_AUD_FINANCIERO,
+            default => Rol::CODIGO_TECNICO,
+        };
+
+        return Usuario::query()
+            ->where('activo', true)
+            ->whereHas('rol', fn ($query) => $query->where('codigo', $rolCodigo))
+            ->orderBy('id')
+            ->first();
     }
 
     private function crearPdfDummy(): UploadedFile

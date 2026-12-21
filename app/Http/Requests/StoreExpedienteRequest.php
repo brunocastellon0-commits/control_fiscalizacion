@@ -41,7 +41,6 @@ class StoreExpedienteRequest extends FormRequest
                 Rule::exists((new Reglamento)->getTable(), 'id')->where(function ($query): void {
                     $hoy = now()->toDateString();
                     $query->where('activo', true)
-                        ->whereIn('codigo', Reglamento::CODIGOS)
                         ->whereIn('estado_publicacion', [Reglamento::ESTADO_PUBLICADO, Reglamento::ESTADO_VIGENTE])
                         ->whereDate('vigente_desde', '<=', $hoy)
                         ->where(function ($q) use ($hoy): void {

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Actuado;
 use App\Models\CatalogoActuado;
 use App\Models\CatalogoEstado;
 use App\Models\Expediente;
@@ -13,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class NuredHijoService
 {
+    public const CODIGO_ACT_CREACION = 'ACT_CREACION_NUREJ_HIJO';
+
     /**
      * MATRIZ_DERIVACIONES §2 (filas M1-M4): actuados habilitantes de los
      * expedientes tramitados bajo el reglamento AC-022/2018. D-P1: sin uno
@@ -83,12 +86,12 @@ class NuredHijoService
         Usuario $actor,
         string $motivo,
         string $viaDestino,
+        int $informeActuadoId,
         ?string $ipOrigen = null,
     ): Expediente {
-        return DB::transaction(function () use ($padre, $actor, $motivo, $viaDestino, $ipOrigen) {
+        return DB::transaction(function () use ($padre, $actor, $motivo, $viaDestino, $informeActuadoId, $ipOrigen) {
             $nuredHijo = $this->nuredGenerator->generarHijo($padre->id);
-
-            $reglamentoDestino = $this->verificarDerivable($padre, $viaDestino);
+            [$reglamentoDestino, $informeOrigen] = $this->verificarDerivable($padre, $viaDestino, $informeActuadoId);
 
             $estadoPendienteSorteo = CatalogoEstado::where('codigo', 'PENDIENTE_SORTEO')->firstOrFail();
 
@@ -106,7 +109,7 @@ class NuredHijoService
 
             $this->copiarPartesVigentes($padre, $hijo);
 
-            $catalogoActuado = CatalogoActuado::where('codigo', 'ACT_CREACION_NUREJ_HIJO')->firstOrFail();
+            $catalogoActuado = CatalogoActuado::where('codigo', self::CODIGO_ACT_CREACION)->firstOrFail();
 
             $this->actuadoService->registerActuado(
                 expediente: $padre,
@@ -118,6 +121,12 @@ class NuredHijoService
                     'nured_hijo_code' => $nuredHijo,
                     'via_destino' => $viaDestino,
                     'reglamento_destino_id' => $reglamentoDestino->id,
+                    'informe_origen' => [
+                        'actuado_id' => $informeOrigen->id,
+                    ],
+                    'expediente_hijo' => [
+                        'expediente_id' => $hijo->id,
+                    ],
                 ],
                 ipOrigen: $ipOrigen,
                 estadoNuevoIdExplicito: $padre->estado_actual_id,
@@ -134,20 +143,26 @@ class NuredHijoService
      * AC-022/2018, el de las filas M1-M4 (M6/M7/M8), o (b) la especialidad
      * destino no está en la whitelist de la matriz (M5 u otra no listada).
      *
-     * @return Reglamento Reglamento destino resuelto server-side.
+     * @return array{0: Reglamento, 1: Actuado} Reglamento destino e informe habilitante.
      */
-    protected function verificarDerivable(Expediente $padre, string $viaDestino): Reglamento
+    protected function verificarDerivable(Expediente $padre, string $viaDestino, int $informeActuadoId): array
     {
-        $tieneHabilitante = $padre->reglamento?->codigo === Reglamento::CODIGO_AC_022
-            && $padre->actuados()
-                ->whereHas('tipoActuado', function ($query) {
-                    $query->whereIn('codigo', self::ACTUADOS_HABILITANTES);
-                })
-                ->exists();
+        $informeOrigen = $padre->actuados()
+            ->whereKey($informeActuadoId)
+            ->whereHas('tipoActuado', function ($query) {
+                $query->whereIn('codigo', self::ACTUADOS_HABILITANTES);
+            })
+            ->first();
 
-        if (! $tieneHabilitante) {
+        if ($informeOrigen === null) {
             throw ValidationException::withMessages([
-                'via_destino' => 'La derivación requiere un informe técnico con recomendación previo en un expediente del reglamento AC-022/2018 (RN-10, matriz de derivaciones M1-M4).',
+                'informe_actuado_id' => 'El informe seleccionado debe pertenecer al expediente padre y ser un informe técnico con recomendación.',
+            ]);
+        }
+
+        if ($padre->reglamento?->codigo !== Reglamento::CODIGO_AC_022) {
+            throw ValidationException::withMessages([
+                'informe_actuado_id' => 'La derivación requiere un informe técnico con recomendación en un expediente del reglamento AC-022/2018 (RN-10, matriz de derivaciones M1-M4).',
             ]);
         }
 
@@ -157,7 +172,10 @@ class NuredHijoService
             ]);
         }
 
-        return Reglamento::where('codigo', self::MAPA_VIA_DESTINO_REGLAMENTO[$viaDestino])->firstOrFail();
+        return [
+            Reglamento::where('codigo', self::MAPA_VIA_DESTINO_REGLAMENTO[$viaDestino])->firstOrFail(),
+            $informeOrigen,
+        ];
     }
 
     /**

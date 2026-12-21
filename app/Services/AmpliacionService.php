@@ -53,7 +53,7 @@ class AmpliacionService
         ?UploadedFile $adjunto = null,
     ): Actuado {
         return DB::transaction(function () use ($expediente, $tecnico, $justificacion, $ipOrigen, $adjunto) {
-            $this->validarReglamentoAmpliacion($expediente);
+            $this->validarReglamentoAmpliacion($expediente, $tecnico);
             $this->validarEstado($expediente, static::ESTADO_EJECUCION);
             $this->validarSinAmpliacionPrevia($expediente);
             $this->validarRelojEjecucionVigente($expediente);
@@ -156,15 +156,73 @@ class AmpliacionService
     }
 
     /**
-     * La ampliaciÃ³n de plazo aplica exclusivamente al Acuerdo AC-022.
+     * Valida que el reglamento habilite la solicitud y tenga un plazo ampliado configurado.
      */
-    protected function validarReglamentoAmpliacion(Expediente $expediente): void
+    protected function validarReglamentoAmpliacion(Expediente $expediente, Usuario $tecnico): void
     {
-        if ($expediente->reglamento?->codigo !== static::REGLAMENTO_AC022) {
+        $catalogo = $this->catalogoSolicitudAmpliacion($expediente);
+
+        if ($catalogo === null || ! $catalogo->perteneceAlRolConReglamento(
+            rolId: $tecnico->rol_id,
+            reglamentoId: $expediente->reglamento_id,
+        )) {
             throw ValidationException::withMessages([
-                'expediente' => 'La ampliaciÃ³n de plazo aplica solo al Acuerdo AC-022.',
+                'expediente' => 'El reglamento no habilita la solicitud de ampliaciÃ³n para el rol del operador.',
             ]);
         }
+
+        $this->parametroAmpliacion($expediente);
+    }
+
+    /**
+     * Configuración disponible para los indicadores y acciones del workstation.
+     *
+     * @return array{ampliacion_configurada: bool, ampliacion_dias_habiles: ?int}
+     */
+    public function configuracionWorkstation(Expediente $expediente): array
+    {
+        $catalogo = $this->catalogoSolicitudAmpliacion($expediente);
+        $parametro = null;
+
+        try {
+            $parametro = $this->parametroAmpliacion($expediente);
+        } catch (ValidationException) {
+        }
+
+        $configurada = $catalogo !== null && $parametro !== null;
+
+        return [
+            'ampliacion_configurada' => $configurada,
+            'ampliacion_dias_habiles' => $configurada ? $parametro->dias_habiles : null,
+        ];
+    }
+
+    protected function catalogoSolicitudAmpliacion(Expediente $expediente): ?CatalogoActuado
+    {
+        $catalogo = CatalogoActuado::query()
+            ->where('codigo', static::CODIGO_ACT_SOLICITAR_AMPLIACION)
+            ->where('activo', true)
+            ->first();
+
+        if ($catalogo === null) {
+            return null;
+        }
+
+        if ($catalogo->roles()->exists()) {
+            return $catalogo->roles()
+                ->where(function ($query) use ($expediente) {
+                    $query->whereNull('catalogo_actuado_roles.reglamento_id')
+                        ->orWhere('catalogo_actuado_roles.reglamento_id', $expediente->reglamento_id);
+                })
+                ->exists()
+                ? $catalogo
+                : null;
+        }
+
+        return $catalogo->rol_id !== null
+            && ($catalogo->reglamento_id === null || (int) $catalogo->reglamento_id === $expediente->reglamento_id)
+            ? $catalogo
+            : null;
     }
 
     /**
@@ -226,10 +284,31 @@ class AmpliacionService
      */
     protected function parametroAmpliacion(Expediente $expediente): ParametroPlazo
     {
-        return ParametroPlazo::where('reglamento_id', $expediente->reglamento_id)
+        $parametro = ParametroPlazo::where('reglamento_id', $expediente->reglamento_id)
             ->where('tipo_plazo', static::TIPO_PLAZO_EJECUCION_AMPLIADA)
             ->whereNull('subtipo')
-            ->firstOrFail();
+            ->where('activo', true)
+            ->first();
+
+        if ($parametro === null) {
+            throw ValidationException::withMessages([
+                'plazo' => 'No hay un parámetro activo de EJECUCION_AMPLIADA para el reglamento del expediente.',
+            ]);
+        }
+
+        if (($parametro->modo_calculo ?? ParametroPlazo::MODO_DIAS_HABILES) !== ParametroPlazo::MODO_DIAS_HABILES) {
+            throw ValidationException::withMessages([
+                'modo_calculo' => 'La ampliación requiere un parámetro configurado por días hábiles.',
+            ]);
+        }
+
+        if ($parametro->dias_habiles === null || $parametro->dias_habiles < 1) {
+            throw ValidationException::withMessages([
+                'dias_habiles' => 'El parámetro activo de ampliación requiere una cantidad válida de días hábiles.',
+            ]);
+        }
+
+        return $parametro;
     }
 
     /**

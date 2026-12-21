@@ -363,23 +363,7 @@ class ExpedientePolicy
             return false;
         }
 
-        $codigoCatalogo = match ($expediente->reglamento?->codigo) {
-            PlanificacionService::REGLAMENTO_AC022 => PlanificacionService::CODIGO_ACT_CRONOGRAMA,
-            PlanificacionService::REGLAMENTO_AC054,
-            PlanificacionService::REGLAMENTO_AC055 => PlanificacionService::CODIGO_ACT_MPA,
-            default => null,
-        };
-
-        if ($codigoCatalogo === null) {
-            return false;
-        }
-
-        $catalogo = CatalogoActuado::where('codigo', $codigoCatalogo)->first();
-
-        return $catalogo?->perteneceAlRolConReglamento(
-            rolId: $user->rol_id,
-            reglamentoId: $expediente->reglamento_id,
-        ) ?? false;
+        return PlanificacionService::catalogoPlanificacionParaRol($expediente, $user->rol_id) !== null;
     }
 
     /**
@@ -656,10 +640,6 @@ class ExpedientePolicy
             return false;
         }
 
-        if (($user->rol?->codigo ?? null) !== Rol::CODIGO_AUD_FINANCIERO) {
-            return false;
-        }
-
         if ($expediente->estadoActual?->codigo !== DescargoFinancieroService::ESTADO_EJECUCION) {
             return false;
         }
@@ -668,11 +648,10 @@ class ExpedientePolicy
             return false;
         }
 
-        if ($expediente->reglamento?->codigo !== DescargoFinancieroService::REGLAMENTO_AC055) {
-            return false;
-        }
-
-        $catalogo = CatalogoActuado::where('codigo', $codigoActuado)->first();
+        $catalogo = CatalogoActuado::query()
+            ->where('codigo', $codigoActuado)
+            ->where('activo', true)
+            ->first();
 
         return $catalogo?->perteneceAlRolConReglamento(
             rolId: $user->rol_id,

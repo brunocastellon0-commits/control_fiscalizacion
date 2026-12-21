@@ -33,7 +33,7 @@
             </div>
         </template>
 
-        <form @submit.prevent="submitPlanificacion()" x-show="pasoEditable() && !esEncargada()"
+        <form @submit.prevent="submitPlanificacion()" x-show="pasoEditable() && !esEncargada() && expediente?.planificacion_actuado_codigo"
             x-cloak class="space-y-3 border-t border-gris-claro pt-4">
             <p class="text-sm font-semibold text-grafito" x-text="esAc022() ? 'Cargar Cronograma de Trabajo' : 'Registrar MPA'"></p>
             <div x-show="!esAc022()">
@@ -53,7 +53,7 @@
                     title="Registra el Cronograma o MPA e inicia la ejecución"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:bg-verde-institucional disabled:opacity-50">
                     <i class="fa-solid" :class="submittingPlanificacion ? 'fa-spinner fa-spin' : 'fa-upload'"></i>
-                    <span x-text="submittingPlanificacion ? 'Guardando...' : (esAc022() ? 'Subir cronograma' : 'Registrar MPA')"></span>
+                    <span x-text="submittingPlanificacion ? 'Guardando...' : (usaCronograma() ? 'Subir cronograma' : 'Registrar MPA')"></span>
                 </button>
             </div>
         </form>

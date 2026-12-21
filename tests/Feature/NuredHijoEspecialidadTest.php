@@ -131,6 +131,14 @@ function nuredEspRegistrarInforme(Expediente $expediente, CatalogoActuado $catal
     ])->refresh();
 }
 
+function nuredEspInformeActuadoId(Expediente $padre): int
+{
+    return (int) $padre->actuados()
+        ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'like', 'ACT_INFORME%'))
+        ->latest('id')
+        ->value('id');
+}
+
 it('M1: deriva a JURIDICO con reglamento AC_054_2018 y traza via_destino/reglamento_destino_id en el actuado del padre (C8)', function () {
     $semilla = nuredEspSemilla();
     $padre = nuredEspCrearPadre($semilla);
@@ -140,6 +148,7 @@ it('M1: deriva a JURIDICO con reglamento AC_054_2018 y traza via_destino/reglame
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Informe final técnico que recomienda la intervención de la auditoría jurídica.',
+        'informe_actuado_id' => nuredEspInformeActuadoId($padre),
         'via_destino' => 'JURIDICO',
     ])->assertCreated()
         ->assertJsonPath('data.nured_code', '30101260001-01')
@@ -186,6 +195,7 @@ it('el NURED Hijo hereda el origen distrital y la hoja de ruta del padre', funct
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Informe técnico que recomienda auditoría jurídica sobre la causa radicada en distrito.',
+        'informe_actuado_id' => nuredEspInformeActuadoId($padre),
         'via_destino' => 'JURIDICO',
     ])->assertCreated()
         ->assertJsonPath('data.via', Expediente::VIA_INGRESO_DISTRITAL)
@@ -205,6 +215,7 @@ it('M2: deriva a FINANCIERO con reglamento AC_055_2018 (mapeo server-side)', fun
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Informe final técnico que recomienda la intervención de la auditoría financiera.',
+        'informe_actuado_id' => nuredEspInformeActuadoId($padre),
         'via_destino' => 'FINANCIERO',
     ])->assertCreated()
         ->assertJsonPath('data.via', 'INGRESO_VERBAL')
@@ -225,6 +236,7 @@ it('M3: el informe técnico SIN responsabilidad con recomendación también habi
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Informe sin responsabilidad que detecta irregularidades de fondo y recomienda auditoría.',
+        'informe_actuado_id' => nuredEspInformeActuadoId($padre),
         'via_destino' => 'JURIDICO',
     ])->assertCreated()
         ->assertJsonPath('data.via', 'INGRESO_VERBAL')
@@ -240,6 +252,7 @@ it('M5: responde 422 cuando la vía destino es TECNICO (combinación prohibida p
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Intento de derivación a la misma especialidad que el padre.',
+        'informe_actuado_id' => nuredEspInformeActuadoId($padre),
         'via_destino' => 'TECNICO',
     ])->assertStatus(422)
         ->assertJsonValidationErrors('via_destino');
@@ -257,7 +270,7 @@ it('M8 (D-P1): responde 422 si el padre no tiene un informe técnico habilitante
         'motivo' => 'Derivación sin informe previo que la habilite según la matriz.',
         'via_destino' => 'JURIDICO',
     ])->assertStatus(422)
-        ->assertJsonValidationErrors('via_destino');
+        ->assertJsonValidationErrors('informe_actuado_id');
 
     expect(Expediente::where('expediente_padre_id', $padre->id)->count())->toBe(0)
         ->and($padre->actuados()->count())->toBe(0);
@@ -272,9 +285,10 @@ it('M6: un padre bajo AC-054 no habilita ninguna derivación aunque tenga su inf
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Derivación desde una causa jurídica sin fila habilitante en la matriz.',
+        'informe_actuado_id' => nuredEspInformeActuadoId($padre),
         'via_destino' => 'FINANCIERO',
     ])->assertStatus(422)
-        ->assertJsonValidationErrors('via_destino');
+        ->assertJsonValidationErrors('informe_actuado_id');
 
     expect(Expediente::where('expediente_padre_id', $padre->id)->count())->toBe(0);
 });
@@ -288,11 +302,13 @@ it('valida la sintaxis de via_destino: 422 si falta y 422 con un valor fuera de 
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Falta la especialidad de destino requerida por el formulario.',
+        'informe_actuado_id' => nuredEspInformeActuadoId($padre),
     ])->assertStatus(422)
         ->assertJsonValidationErrors('via_destino');
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Especialidad de destino con un código que no es del catálogo de vías.',
+        'informe_actuado_id' => nuredEspInformeActuadoId($padre),
         'via_destino' => 'AUD_JURIDICO',
     ])->assertStatus(422)
         ->assertJsonValidationErrors('via_destino');

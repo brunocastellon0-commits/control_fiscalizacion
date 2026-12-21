@@ -138,6 +138,14 @@ function fnCrearPadre(array $semilla, bool $conHistorial = false): Expediente
     return $padre;
 }
 
+function fnInformeOrigenId(Expediente $padre): int
+{
+    return (int) $padre->actuados()
+        ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', 'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION'))
+        ->latest('id')
+        ->value('id');
+}
+
 it('las líneas de tiempo son independientes: los actuados del hijo jamás aparecen en el padre ni viceversa (RN-10)', function () {
     $semilla = fnSemilla();
     $padre = fnCrearPadre($semilla, conHistorial: true);
@@ -146,6 +154,7 @@ it('las líneas de tiempo son independientes: los actuados del hijo jamás apare
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Derivación para causa independiente con alcance de auditoría especial.',
+        'informe_actuado_id' => fnInformeOrigenId($padre),
         'via_destino' => 'JURIDICO',
     ])->assertCreated();
 
@@ -191,12 +200,14 @@ it('el hijo no hereda plazos ni asignaciones y su segunda derivación usa correl
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Primera derivación con motivo suficientemente largo para el validador.',
+        'informe_actuado_id' => fnInformeOrigenId($padre),
         'via_destino' => 'JURIDICO',
     ])->assertCreated()
         ->assertJsonPath('data.nured_code', '30101260001-01');
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Segunda derivación con motivo suficientemente largo para el validador.',
+        'informe_actuado_id' => fnInformeOrigenId($padre),
         'via_destino' => 'FINANCIERO',
     ])->assertCreated()
         ->assertJsonPath('data.nured_code', '30101260001-02');
@@ -217,6 +228,7 @@ it('las partes copiadas al hijo son copias independientes: modificar las del hij
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Derivación para prueba de independencia de partes entre causas.',
+        'informe_actuado_id' => fnInformeOrigenId($padre),
         'via_destino' => 'JURIDICO',
     ])->assertCreated();
 
@@ -243,6 +255,7 @@ it('devuelve 422 al intentar derivar un NURED desde un expediente ya derivado (R
 
     $this->postJson("/api/expedientes/{$padre->id}/nured-hijo", [
         'motivo' => 'Primera derivación con motivo suficientemente largo para el validador.',
+        'informe_actuado_id' => fnInformeOrigenId($padre),
         'via_destino' => 'JURIDICO',
     ])->assertCreated();
 
@@ -250,6 +263,7 @@ it('devuelve 422 al intentar derivar un NURED desde un expediente ya derivado (R
 
     $this->postJson("/api/expedientes/{$hijo->id}/nured-hijo", [
         'motivo' => 'Intento de sub-derivación rechazado por la regla RN-10 del sistema.',
+        'informe_actuado_id' => fnInformeOrigenId($padre),
         'via_destino' => 'JURIDICO',
     ])->assertStatus(422)
         ->assertJsonPath('message', 'No se pueden generar NURED hijos de un expediente ya derivado (RN-10).');

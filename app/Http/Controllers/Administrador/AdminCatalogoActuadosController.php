@@ -7,12 +7,14 @@ use App\Http\Requests\StoreCatalogoActuadoRequest;
 use App\Http\Requests\UpdateCatalogoActuadoRequest;
 use App\Models\CatalogoActuado;
 use App\Models\CatalogoEstado;
+use App\Models\CatalogoTipoPlazo;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Services\ReglamentoAdminService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AdminCatalogoActuadosController extends Controller
 {
@@ -21,6 +23,10 @@ class AdminCatalogoActuadosController extends Controller
     public function index(Request $request): JsonResponse
     {
         $this->authorize('gestionar', CatalogoActuado::class);
+
+        $reglamentoId = $request->filled('reglamento_id')
+            ? (int) $request->input('reglamento_id')
+            : null;
 
         $query = CatalogoActuado::query()
             ->with([
@@ -43,8 +49,11 @@ class AdminCatalogoActuadosController extends Controller
             });
         }
 
-        if ($request->filled('reglamento_id')) {
-            $query->where('reglamento_id', (int) $request->input('reglamento_id'));
+        if ($reglamentoId !== null) {
+            $query->where(function ($query) use ($reglamentoId): void {
+                $query->where('reglamento_id', $reglamentoId)
+                    ->orWhereNull('reglamento_id');
+            });
         }
 
         if ($request->filled('fase')) {
@@ -57,21 +66,36 @@ class AdminCatalogoActuadosController extends Controller
 
         if ($request->filled('rol_id')) {
             $rolId = (int) $request->input('rol_id');
-            $query->where(function ($q) use ($rolId): void {
-                $q->whereHas('roles', fn ($r) => $r->where('roles.id', $rolId))
-                    ->orWhere('rol_id', $rolId);
+            $query->where(function ($query) use ($rolId, $reglamentoId): void {
+                $query->whereHas('roles', function ($roles) use ($rolId, $reglamentoId): void {
+                    $roles->where('roles.id', $rolId);
+
+                    if ($reglamentoId !== null) {
+                        $roles->where(function ($pivot) use ($reglamentoId): void {
+                            $pivot->whereNull('catalogo_actuado_roles.reglamento_id')
+                                ->orWhere('catalogo_actuado_roles.reglamento_id', $reglamentoId);
+                        });
+                    }
+                })->orWhere(function ($legacy) use ($rolId): void {
+                    $legacy->whereDoesntHave('roles')
+                        ->where('rol_id', $rolId);
+                });
             });
         }
 
         $actuados = $query->get();
 
         return response()->json([
-            'data' => $actuados->map(fn (CatalogoActuado $actuado): array => $this->formatear($actuado)),
+            'data' => $actuados->map(fn (CatalogoActuado $actuado): array => $this->formatear($actuado, $reglamentoId)),
             'reglamentos' => Reglamento::query()->orderBy('codigo')->get(['id', 'codigo', 'nombre']),
             'roles' => Rol::query()->orderBy('nombre')->get(['id', 'codigo', 'nombre']),
             'estados' => CatalogoEstado::query()->orderBy('codigo')->get(['id', 'codigo', 'nombre']),
             'fases' => CatalogoActuado::FASES,
-            'tipos_plazo' => CatalogoActuado::TIPOS_PLAZO,
+            'tipos_plazo' => CatalogoTipoPlazo::query()
+                ->activos()->orderBy('orden')->orderBy('codigo')
+                ->get(['codigo', 'nombre'])
+                ->map(fn (CatalogoTipoPlazo $tipo): array => ['codigo' => $tipo->codigo, 'nombre' => $tipo->nombre])
+                ->all(),
         ]);
     }
 
@@ -237,9 +261,69 @@ class AdminCatalogoActuadosController extends Controller
      */
     private function sincronizarRoles(CatalogoActuado $actuado, array $rolesAsignados): void
     {
-        DB::table('catalogo_actuado_roles')->where('catalogo_actuado_id', $actuado->id)->delete();
+        $permisosActuales = DB::table('catalogo_actuado_roles')
+            ->where('catalogo_actuado_id', $actuado->id)
+            ->get(['rol_id', 'reglamento_id']);
+        $hayPermisosGenerales = $permisosActuales->contains(fn ($permiso): bool => $permiso->reglamento_id === null)
+            || collect($rolesAsignados)->contains(fn (array $permiso): bool => $permiso['reglamento_id'] === null);
+        $reglamentoIds = $permisosActuales->pluck('reglamento_id')
+            ->merge(collect($rolesAsignados)->pluck('reglamento_id'))
+            ->filter()
+            ->map(fn ($reglamentoId): int => (int) $reglamentoId)
+            ->unique()
+            ->values();
+
+        $reglamentos = $hayPermisosGenerales
+            ? Reglamento::query()->orderBy('id')->lockForUpdate()->get(['id', 'estado_publicacion'])
+            : Reglamento::query()->whereKey($reglamentoIds)->orderBy('id')->lockForUpdate()->get(['id', 'estado_publicacion']);
+        $reglamentosCongelados = $reglamentos
+            ->reject(fn (Reglamento $reglamento): bool => $reglamento->esBorrador())
+            ->modelKeys();
+        $hayReglamentosCongelados = $reglamentosCongelados !== [];
+
+        $permisosActualesCongelados = $permisosActuales
+            ->filter(fn ($permiso): bool => $permiso->reglamento_id === null
+                ? $hayReglamentosCongelados
+                : in_array((int) $permiso->reglamento_id, $reglamentosCongelados, true));
+        $permisosSolicitadosCongelados = collect($rolesAsignados)
+            ->filter(fn (array $permiso): bool => $permiso['reglamento_id'] === null
+                ? $hayReglamentosCongelados
+                : in_array($permiso['reglamento_id'], $reglamentosCongelados, true));
+        $clavesActualesCongeladas = $permisosActualesCongelados
+            ->map(fn ($permiso): string => $permiso->rol_id.'|'.($permiso->reglamento_id ?? 'null'))
+            ->sort()
+            ->values();
+        $clavesSolicitadasCongeladas = $permisosSolicitadosCongelados
+            ->map(fn (array $permiso): string => $permiso['rol_id'].'|'.($permiso['reglamento_id'] ?? 'null'))
+            ->sort()
+            ->values();
+
+        if ($clavesActualesCongeladas->all() !== $clavesSolicitadasCongeladas->all()) {
+            throw ValidationException::withMessages([
+                'roles_asignados' => 'No se pueden modificar permisos vinculados a reglamentos publicados o históricos.',
+            ]);
+        }
+
+        $permisosEditables = DB::table('catalogo_actuado_roles')
+            ->where('catalogo_actuado_id', $actuado->id);
+
+        if ($hayReglamentosCongelados) {
+            $permisosEditables->whereNotNull('reglamento_id')
+                ->whereNotIn('reglamento_id', $reglamentosCongelados);
+        }
+
+        $permisosEditables->delete();
 
         foreach ($rolesAsignados as $asignacion) {
+            if ($asignacion['reglamento_id'] === null && $hayReglamentosCongelados) {
+                continue;
+            }
+
+            if ($asignacion['reglamento_id'] !== null
+                && in_array($asignacion['reglamento_id'], $reglamentosCongelados, true)) {
+                continue;
+            }
+
             DB::table('catalogo_actuado_roles')->insert([
                 'catalogo_actuado_id' => $actuado->id,
                 'rol_id' => $asignacion['rol_id'],
@@ -251,16 +335,16 @@ class AdminCatalogoActuadosController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function formatear(CatalogoActuado $actuado): array
+    private function formatear(CatalogoActuado $actuado, ?int $reglamentoId = null): array
     {
-        $roles = $actuado->roles->map(fn (Rol $rol): array => [
+        $rolesCompletos = $actuado->roles->map(fn (Rol $rol): array => [
             'id' => $rol->id,
             'codigo' => $rol->codigo,
             'nombre' => $rol->nombre,
             'reglamento_id' => $rol->pivot?->reglamento_id,
         ])->values();
 
-        return [
+        $datos = [
             'id' => $actuado->id,
             'codigo' => $actuado->codigo,
             'nombre' => $actuado->nombre,
@@ -293,9 +377,19 @@ class AdminCatalogoActuadosController extends Controller
                 'codigo' => $actuado->estadoDestino->codigo,
                 'nombre' => $actuado->estadoDestino->nombre,
             ] : null,
-            'roles_asignados' => $roles,
+            'roles_asignados' => $rolesCompletos
+                ->filter(fn (array $rol): bool => $reglamentoId === null
+                    || $rol['reglamento_id'] === null
+                    || (int) $rol['reglamento_id'] === $reglamentoId)
+                ->values(),
             'protegido' => $actuado->esProtegido(),
             'tiene_emitidos' => (int) ($actuado->actuados_count ?? 0) > 0,
         ];
+
+        if ($reglamentoId !== null) {
+            $datos['roles_asignados_completos'] = $rolesCompletos;
+        }
+
+        return $datos;
     }
 }

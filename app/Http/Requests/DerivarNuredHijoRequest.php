@@ -29,6 +29,7 @@ class DerivarNuredHijoRequest extends FormRequest
     {
         return [
             'motivo' => ['required', 'string', 'min:10', 'max:5000'],
+            'informe_actuado_id' => ['required', 'integer', 'exists:actuados,id'],
             'via_destino' => ['required', 'string', Rule::in(['TECNICO', 'JURIDICO', 'FINANCIERO'])],
         ];
     }
@@ -40,6 +41,8 @@ class DerivarNuredHijoRequest extends FormRequest
             'motivo.min' => 'El motivo debe tener al menos :min caracteres.',
             'via_destino.required' => 'La especialidad de destino es obligatoria.',
             'via_destino.in' => 'La especialidad de destino debe ser TECNICO, JURIDICO o FINANCIERO.',
+            'informe_actuado_id.required' => 'Debe seleccionar el informe técnico que recomienda la auditoría.',
+            'informe_actuado_id.exists' => 'El informe técnico seleccionado no existe.',
         ];
     }
 
