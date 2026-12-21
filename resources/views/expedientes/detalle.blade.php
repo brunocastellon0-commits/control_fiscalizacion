@@ -83,6 +83,10 @@
                                     <div>@include('expedientes.detalle.ejecucion')</div>
                                 </template>
 
+                                <template x-if="pasoActivo === 'descargos'">
+                                    <div>@include('expedientes.detalle.descargos')</div>
+                                </template>
+
                                 <template x-if="pasoActivo === 'cierre'">
                                     <div>@include('expedientes.detalle.cierre')</div>
                                 </template>
@@ -296,7 +300,7 @@
                 // Planificación (paso 3)
                 submittingPlanificacion: false,
                 errorPlanificacion: null,
-                formPlanificacion: { descripcion: '', fecha_limite_propuesta: '' },
+                formPlanificacion: { descripcion: '', dias_habiles_propuestos: null },
                 archivoPlanificacion: null,
                 submittingVistoBuenoPlanificacion: false,
                 formVistoBuenoPlanificacion: { descripcion: '' },
@@ -829,7 +833,9 @@
                         && actual.codigo === 'ejecucion'
                         && actual.estado === 'activo'
                         && !!this.pasoSiguiente()
-                        && this.tieneActividadControl();
+                        && (this.esAc055()
+                            ? this.tieneActuado('ACT_COMUNICACION_HALLAZGOS')
+                            : this.tieneActividadControl());
                 },
 
                 puedeAvanzarPaso() {
@@ -965,7 +971,7 @@
                         if (ok) {
                             this.expediente = data.data || data;
 
-                            const pasosValidos = ['recepcion', 'admisibilidad', 'planificacion', 'ejecucion', 'cierre'];
+                            const pasosValidos = ['recepcion', 'admisibilidad', 'planificacion', 'ejecucion', 'descargos', 'cierre'];
                             let pasoGuardado = null;
                             try {
                                 pasoGuardado = sessionStorage.getItem(`paso-activo-${this.expedienteId}`);
@@ -1406,7 +1412,7 @@
                     try {
                         const formData = new FormData();
                         if (!this.esAc022()) {
-                            formData.append('fecha_limite_propuesta', this.formPlanificacion.fecha_limite_propuesta);
+                            formData.append('dias_habiles_propuestos', this.formPlanificacion.dias_habiles_propuestos);
                         }
                         if (this.archivoPlanificacion) {
                             formData.append('adjunto', this.archivoPlanificacion);
@@ -1417,7 +1423,7 @@
                         });
                         if (ok || status === 201) {
                             window.apiToast('exito', data?.message || 'Planificación registrada correctamente.');
-                            this.formPlanificacion = { descripcion: '', fecha_limite_propuesta: '' };
+                            this.formPlanificacion = { descripcion: '', dias_habiles_propuestos: null };
                             this.archivoPlanificacion = null;
                             await this.recargarTrasAccion();
                         } else {

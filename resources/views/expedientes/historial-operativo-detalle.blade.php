@@ -183,6 +183,9 @@
                                                         x-text="formatoFecha(actuado.fecha_hora || actuado.created_at)"></span>
                                                     <span class="text-sm font-semibold text-grafito"
                                                         x-text="actuado.tipo_actuado?.nombre || actuado.tipo_actuado?.codigo || 'Actuado'"></span>
+                                                    <span x-show="actuado.tipo_actuado?.codigo === 'ACT_RESOLUCION_RATIFICA_RECHAZO'"
+                                                        class="text-xs font-semibold text-amber-800"
+                                                        x-text="`Remitido a Sucre · ${tiempoTranscurrido(actuado.fecha_hora || actuado.created_at)}`"></span>
                                                     <span x-show="actuado.estado_anterior_id && actuado.estado_nuevo_id && actuado.estado_anterior_id !== actuado.estado_nuevo_id"
                                                         class="text-[10px] px-2 py-0.5 rounded-full bg-verde-institucional/10 text-verde-profundo font-bold uppercase">Cambio de fase</span>
                                                 </div>
@@ -293,6 +296,32 @@
                         dateStyle: 'short',
                         timeStyle: 'short',
                     }).format(fecha);
+                },
+
+                tiempoTranscurrido(valor) {
+                    if (!valor) {
+                        return 'sin fecha registrada';
+                    }
+
+                    const fecha = new Date(valor);
+                    if (Number.isNaN(fecha.getTime())) {
+                        return 'sin fecha registrada';
+                    }
+
+                    const segundos = Math.max(0, Math.floor((Date.now() - fecha.getTime()) / 1000));
+                    const relativo = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+                    const unidades = [
+                        ['year', 31536000],
+                        ['month', 2592000],
+                        ['day', 86400],
+                        ['hour', 3600],
+                        ['minute', 60],
+                        ['second', 1],
+                    ];
+                    const [unidad, duracion] = unidades.find(([, duracion]) => segundos >= duracion) || unidades[5];
+                    const cantidad = Math.floor(segundos / duracion);
+
+                    return relativo.format(-cantidad, unidad);
                 },
 
                 volver() {

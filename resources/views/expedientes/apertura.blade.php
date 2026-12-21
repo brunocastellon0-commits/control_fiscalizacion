@@ -184,11 +184,18 @@
                                                    x-text="parte.tipo === 'DENUNCIANTE' ? 'Denunciante' : 'Denunciado'"></p>
                                             </div>
                                         </div>
-                                        <button type="button" @click="quitarParte(idx)" title="Quitar parte"
-                                                class="rounded-lg p-1.5 text-[#B53F12] transition hover:bg-[#FDE8E8]">
-                                            <i class="fa-solid fa-trash-can text-xs"></i>
-                                            <span class="sr-only">Quitar parte</span>
-                                        </button>
+                                        <div class="flex shrink-0 items-center gap-2">
+                                            <button type="button" @click="noConsigna(idx)"
+                                                    x-show="idx === 1 && parte.tipo === 'DENUNCIADO'"
+                                                    class="rounded-lg border border-[#F2C9C9] bg-white/85 px-2.5 py-1.5 text-[11px] font-semibold text-[#991B1B] transition hover:bg-[#FDE8E8]">
+                                                no consigna
+                                            </button>
+                                            <button type="button" @click="quitarParte(idx)" title="Quitar parte"
+                                                    class="rounded-lg p-1.5 text-[#B53F12] transition hover:bg-[#FDE8E8]">
+                                                <i class="fa-solid fa-trash-can text-xs"></i>
+                                                <span class="sr-only">Quitar parte</span>
+                                            </button>
+                                        </div>
                                     </div>
 
                                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -307,6 +314,12 @@
                         documento_identidad: '',
                         cargo_institucion: '',
                     });
+                },
+
+                noConsigna(idx) {
+                    this.partes[idx].nombre_completo = 'NA';
+                    this.partes[idx].documento_identidad = 'NA';
+                    this.partes[idx].cargo_institucion = 'NA';
                 },
 
                 quitarParte(idx) {

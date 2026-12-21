@@ -5,6 +5,7 @@ use App\Models\Expediente;
 use App\Models\Reglamento;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\DocumentoPdfService;
 use Database\Seeders\RolSeeder;
 use Illuminate\Support\Facades\URL;
 
@@ -69,6 +70,61 @@ it('rechaza la verificacion sin firma valida', function () {
         'nured' => $expediente->nured_code,
         'tipo' => 'boleta',
     ]))->assertForbidden();
+});
+
+it('genera la URL de verificacion con el origen publico configurado', function () {
+    config()->set('app.document_verification_url', 'http://verificacion-publica.test');
+
+    $expediente = crearExpedienteVerificacion('PENDIENTE_SORTEO', 'Pendiente de Sorteo');
+
+    $url = app(DocumentoPdfService::class)->urlVerificacion($expediente, 'boleta');
+
+    expect($url)
+        ->toStartWith('http://verificacion-publica.test/verificar/documento/')
+        ->and($url)->toContain('signature=');
+});
+
+it('valida la verificacion relativa aunque cambie el host', function () {
+    config()->set('app.document_verification_url', 'http://firma-original.test');
+
+    $expediente = crearExpedienteVerificacion('PENDIENTE_SORTEO', 'Pendiente de Sorteo');
+
+    $url = app(DocumentoPdfService::class)->urlVerificacion($expediente, 'boleta');
+    $ruta = (string) parse_url($url, PHP_URL_PATH).'?'.(string) parse_url($url, PHP_URL_QUERY);
+
+    $this->get($ruta, ['Host' => 'otro-dominio.test'])->assertOk();
+});
+
+it('acepta firmas absolutas emitidas con el origen publico configurado', function () {
+    config()->set('app.document_verification_url', 'http://firma-original.test');
+
+    $expediente = crearExpedienteVerificacion('PENDIENTE_SORTEO', 'Pendiente de Sorteo');
+
+    URL::forceRootUrl('http://firma-original.test');
+    $url = URL::signedRoute('documentos.verificar', [
+        'nured' => $expediente->nured_code,
+        'tipo' => 'boleta',
+    ]);
+    URL::forceRootUrl(null);
+
+    $ruta = (string) parse_url($url, PHP_URL_PATH).'?'.(string) parse_url($url, PHP_URL_QUERY);
+
+    $this->get($ruta, ['Host' => 'otro-dominio.test'])->assertOk();
+});
+
+it('rechaza la verificacion relativa cuando se modifica el nured', function () {
+    config()->set('app.document_verification_url', 'http://firma-original.test');
+
+    $expediente = crearExpedienteVerificacion('PENDIENTE_SORTEO', 'Pendiente de Sorteo');
+
+    $url = app(DocumentoPdfService::class)->urlVerificacion($expediente, 'boleta');
+    $rutaModificada = str_replace(
+        $expediente->nured_code,
+        'NURED-MODIFICADO',
+        (string) parse_url($url, PHP_URL_PATH),
+    ).'?'.(string) parse_url($url, PHP_URL_QUERY);
+
+    $this->get($rutaModificada, ['Host' => 'otro-dominio.test'])->assertForbidden();
 });
 
 it('responde 404 cuando el expediente no existe pero mantiene datos limitados', function () {

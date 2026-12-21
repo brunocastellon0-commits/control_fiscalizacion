@@ -37,8 +37,8 @@
             x-cloak class="space-y-3 border-t border-gris-claro pt-4">
             <p class="text-sm font-semibold text-grafito" x-text="esAc022() ? 'Cargar Cronograma de Trabajo' : 'Registrar MPA'"></p>
             <div x-show="!esAc022()">
-                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Fecha límite propuesta <span class="text-[#F15A24]">*</span></label>
-                <input type="date" x-model="formPlanificacion.fecha_limite_propuesta" :required="!esAc022()"
+                <label class="block text-xs font-semibold text-grafito uppercase mb-1">Plazo del MPA (días hábiles) <span class="text-[#F15A24]">*</span></label>
+                <input type="number" min="1" max="32767" step="1" x-model.number="formPlanificacion.dias_habiles_propuestos" :required="!esAc022()"
                     class="w-full border border-gris-claro rounded-lg text-sm px-3 py-2 focus:border-verde-institucional focus:ring-verde-institucional">
             </div>
             <div>

@@ -6,12 +6,12 @@
     </div>
 
     <div class="overflow-x-auto px-1 pb-1 pt-2" role="tablist" aria-label="Pasos del expediente">
-        <div class="relative min-w-[820px]">
+        <div class="relative min-w-[980px]">
             <div class="absolute left-[10%] right-[10%] top-[20px] h-0.5 bg-gris-claro" aria-hidden="true"></div>
             <div class="absolute left-[10%] top-[20px] h-0.5 bg-verde-institucional transition-all duration-300"
                 :style="`width: calc(80% * ${progresoPasos()} / 100)`" aria-hidden="true"></div>
 
-            <div class="relative grid grid-cols-5 gap-3">
+            <div class="relative grid gap-3" :class="pasos.length === 6 ? 'grid-cols-6' : 'grid-cols-5'">
                 <template x-for="paso in pasos" :key="paso.codigo">
                     <button type="button" role="tab" @click="seleccionarPaso(paso)"
                         :aria-selected="pasoActivo === paso.codigo ? 'true' : 'false'"

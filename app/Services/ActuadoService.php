@@ -116,6 +116,7 @@ class ActuadoService
         ?Carbon $fechaLimiteExplicita = null,
         ?int $estadoNuevoIdExplicito = null,
         bool $cambiarFase = true,
+        ?int $diasHabilesExplicitos = null,
     ): Actuado {
         return DB::transaction(function () use (
             $expediente,
@@ -129,6 +130,7 @@ class ActuadoService
             $fechaLimiteExplicita,
             $estadoNuevoIdExplicito,
             $cambiarFase,
+            $diasHabilesExplicitos,
         ) {
             // D-6g (AUD-0033): bloqueo pesimista del expediente antes de
             // validar el estado origen, para que dos emisiones concurrentes
@@ -204,7 +206,7 @@ class ActuadoService
                 // actuado concluye; después abre los de la nueva fase si aplica.
                 $this->cerrarPlazosDeFase($expediente, $catalogoActuado, $actuado);
 
-                $this->abrirPlazoSiAplica($expediente, $catalogoActuado, $actuado, $fechaLimiteExplicita);
+                $this->abrirPlazoSiAplica($expediente, $catalogoActuado, $actuado, $fechaLimiteExplicita, $diasHabilesExplicitos);
             }
 
             if ($adjunto !== null) {
@@ -438,10 +440,16 @@ class ActuadoService
         CatalogoActuado $catalogoActuado,
         Actuado $actuado,
         ?Carbon $fechaLimiteExplicita = null,
+        ?int $diasHabilesExplicitos = null,
     ): void {
         $tipoPlazo = $this->resolveTipoPlazo($catalogoActuado);
 
         if ($tipoPlazo === null) {
+            return;
+        }
+
+        if ($tipoPlazo === 'EVALUACION'
+            && in_array($expediente->reglamento?->codigo, ['AC_054_2018', 'AC_055_2018'], true)) {
             return;
         }
 
@@ -483,7 +491,7 @@ class ActuadoService
         if ($fechaLimiteExplicita !== null) {
             $fechaLimite = $fechaLimiteExplicita->copy()->endOfDay();
             $fechaInicio = $this->calculadoraPlazo->nextBusinessDay(now());
-            $diasOtorgados = $parametro?->dias_habiles ?? 0;
+            $diasOtorgados = $diasHabilesExplicitos ?? $parametro?->dias_habiles ?? 0;
         } else {
             $fechaLimite = $this->calculadoraPlazo->calculateDueDate(now(), $parametro->dias_habiles);
             $fechaInicio = now();
@@ -497,7 +505,7 @@ class ActuadoService
             'tipo_plazo' => $tipoPlazo,
             'subtipo' => $parametro?->subtipo ?? $subtipo,
             'modo_calculo' => $parametro?->modo_calculo ?? ($fechaLimiteExplicita !== null ? ParametroPlazo::MODO_FECHA_MPA : ParametroPlazo::MODO_DIAS_HABILES),
-            'dias_habiles' => $parametro?->dias_habiles,
+            'dias_habiles' => $diasHabilesExplicitos ?? $parametro?->dias_habiles,
             'base_legal' => $parametro?->base_legal,
         ];
 
@@ -609,5 +617,128 @@ class ActuadoService
     protected function resolveSubtipoEjecucion(Expediente $expediente): ?string
     {
         return $expediente->naturaleza;
+    }
+
+    /**
+     * Pausa el reloj de ejecución (MPA) conservation el tiempo restante.
+     * Se llama al emitir ACT_COMUNICACION_HALLAZGOS en AC055.
+     * Actualiza el estado a CONGELADO y guarda los días_restantes.
+     */
+    protected function pausarRelojoEjecucion(Expediente $expediente, Actuado $actuador): void
+    {
+        $plazo = Plazo::query()
+            ->where('expediente_id', $expediente->id)
+            ->where('tipo_plazo', 'EJECUCION')
+            ->where('estado', 'VIGENTE')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($plazo === null) {
+            return;
+        }
+
+        $diasRestantes = $this->calculadoraPlazo->businessDaysBetween($plazo->fecha_limite, now());
+
+        $plazo->update([
+            'estado' => 'CONGELADO',
+            'tiempo_restante_dias' => $diasRestantes,
+            'actuado_congelacion_id' => $actuador->id,
+            'fecha_congelacion' => now(),
+        ]);
+    }
+
+    /**
+     * Reanuda el reloj de ejecución (MPA) con el tiempo restante conservado.
+     * Se llama al registrar ACT_RECEPCION_DESCARGOS en AC055.
+     * Restaura el estado a VIGENTE y recalcula la fecha_limite con los días que quedaban.
+     */
+    protected function reanudarRelojoEjecucion(Expediente $expediente): void
+    {
+        $plazo = Plazo::query()
+            ->where('expediente_id', $expediente->id)
+            ->where('tipo_plazo', 'EJECUCION')
+            ->where('estado', 'CONGELADO')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($plazo === null || ! isset($plazo->tiempo_restante_dias)) {
+            return;
+        }
+
+        $diasRestantes = $plazo->tiempo_restante_dias;
+        $nuevaFechaLimite = $this->calculadoraPlazo->calculateDueDate(now(), $diasRestantes);
+
+        $plazo->update([
+            'estado' => 'VIGENTE',
+            'fecha_limite' => $nuevaFechaLimite,
+            'tiempo_restante_dias' => null,
+            'actuado_congelacion_id' => null,
+            'fecha_congelacion' => null,
+        ]);
+    }
+
+    /**
+     * Inicia el reloj de descargos (5 días hábiles) de manera independiente.
+     * Se llama al emitir ACT_COMUNICACION_HALLAZGOS en AC055, después de pausar
+     * el reloj de ejecución. Crea un nuevo registro de Plazo con tipo_plazo 'DESCARGOS'.
+     */
+    protected function iniciarRelojoDescargos(Expediente $expediente, Actuado $actuador): void
+    {
+        // Verificar si ya existe un reloj de descargos activo
+        $descargoExistente = Plazo::query()
+            ->where('expediente_id', $expediente->id)
+            ->where('tipo_plazo', 'DESCARGOS')
+            ->where('estado', 'VIGENTE')
+            ->first();
+
+        if ($descargoExistente !== null) {
+            return; // Ya hay un reloj de descargos activo
+        }
+
+        $fechaInicio = $this->calculadoraPlazo->nextBusinessDay(now());
+        $fechaLimite = $this->calculadoraPlazo->calculateDueDate(now(), 5);
+
+        Plazo::create([
+            'expediente_id' => $expediente->id,
+            'tipo_plazo' => 'DESCARGOS',
+            'dias_habiles_otorgados' => 5,
+            'fecha_inicio' => $fechaInicio,
+            'fecha_limite' => $fechaLimite,
+            'estado' => 'VIGENTE',
+            'actuado_disparador_id' => $actuador->id,
+            'config_snapshot' => [
+                'tipo_plazo' => 'DESCARGOS',
+                'dias_habiles' => 5,
+                'base_legal' => 'Acuerdo 055 - Fase de descargos',
+            ],
+        ]);
+    }
+
+    /**
+     * Finaliza el reloj de descargos y reanuda el de ejecución.
+     * Se llama al registrar ACT_RECEPCION_DESCARGOS en AC055.
+     * Cierra el plazo DESCARGOS y reanuda el MPA con el tiempo que quedaba.
+     */
+    protected function finalizarRelojoDescargos(Expediente $expediente, Actuado $actuador): void
+    {
+        $plazoDescargo = Plazo::query()
+            ->where('expediente_id', $expediente->id)
+            ->where('tipo_plazo', 'DESCARGOS')
+            ->where('estado', 'VIGENTE')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($plazoDescargo === null) {
+            return;
+        }
+
+        // Marcar el plazo de descargos como CERRADO
+        $plazoDescargo->update([
+            'estado' => 'CERRADO',
+            'actuado_cierre_id' => $actuador->id,
+        ]);
+
+        // Reanudar el reloj de ejecución con el tiempo que quedó
+        $this->reanudarRelojoEjecucion($expediente);
     }
 }

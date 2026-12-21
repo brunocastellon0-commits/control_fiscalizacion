@@ -34,10 +34,16 @@ class StorePlanificacionRequest extends FormRequest
         return [
             'descripcion' => ['nullable', 'string', 'max:10000'],
             'fecha_limite_propuesta' => [
-                Rule::requiredIf($esMpa),
                 'nullable',
                 'date_format:Y-m-d',
                 'after:today',
+            ],
+            'dias_habiles_propuestos' => [
+                Rule::requiredIf($esMpa),
+                'nullable',
+                'integer',
+                'min:1',
+                'max:32767',
             ],
             'adjunto' => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ];
@@ -50,6 +56,9 @@ class StorePlanificacionRequest extends FormRequest
             'descripcion.min' => 'La descripción debe tener al menos :min caracteres.',
             'fecha_limite_propuesta.required' => 'El MPA exige una fecha límite propuesta.',
             'fecha_limite_propuesta.after' => 'La fecha límite propuesta debe ser mayor a la fecha de hoy.',
+            'dias_habiles_propuestos.required' => 'El MPA exige indicar el plazo en días hábiles.',
+            'dias_habiles_propuestos.integer' => 'El plazo del MPA debe expresarse en días hábiles enteros.',
+            'dias_habiles_propuestos.min' => 'El plazo del MPA debe ser de al menos un día hábil.',
             'adjunto.required' => 'Debe adjuntarse el documento de la planificación.',
             'adjunto.mimes' => 'El documento adjunto debe ser un PDF.',
             'adjunto.max' => 'El documento adjunto no puede superar los 20 MB.',

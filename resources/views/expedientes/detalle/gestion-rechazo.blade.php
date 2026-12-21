@@ -72,7 +72,7 @@
                 <button type="button"
                     @click="ratificarRechazo()" :disabled="submittingEvaluacion || !archivoResolucion"
                     class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-red-300 bg-red-50 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">
-                    <i class="fa-solid fa-gavel"></i> Ratificar rechazo
+                    <i class="fa-solid fa-gavel"></i> Ratificar rechazo y remitir a Sucre
                 </button>
                 <button type="button"
                     @click="revocarRechazo()" :disabled="submittingEvaluacion || !archivoResolucion"

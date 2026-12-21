@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\CatalogoActuado;
 use App\Models\Expediente;
+use App\Services\CierreExpedienteService;
 use App\Services\DescargoFinancieroService;
 use App\Services\EnmiendaService;
 use App\Services\EvaluacionAdmisibilidadService;
@@ -39,6 +40,10 @@ class StoreActuadoRequest extends FormRequest
         ImpugnacionService::CODIGO_ACT_REMITIR,
         ImpugnacionService::CODIGO_ACT_RATIFICA,
         ImpugnacionService::CODIGO_ACT_REVOCA,
+        DescargoFinancieroService::CODIGO_ACT_COMUNICACION,
+        DescargoFinancieroService::CODIGO_ACT_RECEPCION,
+        CierreExpedienteService::CODIGO_ACT_VISTO_BUENO_FINAL,
+        CierreExpedienteService::CODIGO_ACT_REPARTO_INSTITUCIONAL,
     ];
 
     public function authorize(): bool

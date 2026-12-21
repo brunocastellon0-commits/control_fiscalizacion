@@ -634,7 +634,7 @@ class ExpedientePolicy
      */
     public function comunicarHallazgos(Usuario $user, Expediente $expediente): bool
     {
-        return $this->puedeTramitarDescargos($user, $expediente);
+        return $this->puedeTramitarDescargos($user, $expediente, DescargoFinancieroService::CODIGO_ACT_COMUNICACION);
     }
 
     /**
@@ -643,14 +643,14 @@ class ExpedientePolicy
      */
     public function recibirDescargos(Usuario $user, Expediente $expediente): bool
     {
-        return $this->puedeTramitarDescargos($user, $expediente);
+        return $this->puedeTramitarDescargos($user, $expediente, DescargoFinancieroService::CODIGO_ACT_RECEPCION);
     }
 
     /**
      * Requisitos comunes de la fase de descargos: rol Auditor Financiero
      * activo, bandeja propia y expediente en ejecución bajo el AC055.
      */
-    private function puedeTramitarDescargos(Usuario $user, Expediente $expediente): bool
+    private function puedeTramitarDescargos(Usuario $user, Expediente $expediente, string $codigoActuado): bool
     {
         if (! $user->activo) {
             return false;
@@ -668,7 +668,11 @@ class ExpedientePolicy
             return false;
         }
 
-        $catalogo = CatalogoActuado::where('codigo', DescargoFinancieroService::CODIGO_ACT_COMUNICACION)->first();
+        if ($expediente->reglamento?->codigo !== DescargoFinancieroService::REGLAMENTO_AC055) {
+            return false;
+        }
+
+        $catalogo = CatalogoActuado::where('codigo', $codigoActuado)->first();
 
         return $catalogo?->perteneceAlRolConReglamento(
             rolId: $user->rol_id,

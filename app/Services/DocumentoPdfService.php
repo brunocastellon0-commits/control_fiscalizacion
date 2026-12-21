@@ -110,15 +110,23 @@ class DocumentoPdfService
 
     /**
      * URL pública firmada que permite verificar la constancia impresa.
+     *
+     * La firma se calcula sobre la ruta relativa para que no deje de ser
+     * válida cuando el documento se abre desde otro host o esquema. El origen
+     * que se imprime en el QR se toma de la configuración pública.
      */
     public function urlVerificacion(Expediente $expediente, string $tipo): string
     {
         $this->etiquetaTipoDocumento($tipo);
 
-        return URL::signedRoute('documentos.verificar', [
+        $rutaFirmada = URL::signedRoute('documentos.verificar', [
             'nured' => $expediente->nured_code,
             'tipo' => $tipo,
-        ]);
+        ], absolute: false);
+
+        $origen = (string) (config('app.document_verification_url') ?: config('app.url'));
+
+        return rtrim($origen, '/').$rutaFirmada;
     }
 
     /**

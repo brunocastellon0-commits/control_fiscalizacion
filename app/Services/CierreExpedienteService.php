@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Actuado;
 use App\Models\Asignacion;
 use App\Models\CatalogoActuado;
+use App\Models\CatalogoEstado;
 use App\Models\Expediente;
 use App\Models\Usuario;
 use Illuminate\Http\UploadedFile;
@@ -22,6 +23,22 @@ class CierreExpedienteService
     public const ESTADO_LISTO_PARA_REPARTO = 'LISTO_PARA_REPARTO';
 
     public const ESTADO_CONCLUIDO_REMITIDO = 'CONCLUIDO_REMITIDO';
+
+    public const ESTADO_ARCHIVO_DEFINITIVO = 'ARCHIVO_DEFINITIVO';
+
+    private const INFORMES_SIN_RESPONSABILIDAD = [
+        'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD',
+        'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION',
+        'ACT_INFORME_AUDITORIA_JURIDICA_SIN_RESPONSABILIDAD',
+        'ACT_INFORME_AUDITORIA_FINANCIERA_SIN_RESPONSABILIDAD',
+    ];
+
+    private const INFORMES_CON_RESPONSABILIDAD = [
+        'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD',
+        'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION',
+        'ACT_INFORME_AUDITORIA_JURIDICA_CON_RESPONSABILIDAD',
+        'ACT_INFORME_AUDITORIA_FINANCIERA_CON_RESPONSABILIDAD',
+    ];
 
     /**
      * Destinos externos contemplados por la norma (RN-09/RN-12): solo estos
@@ -57,17 +74,48 @@ class CierreExpedienteService
         return DB::transaction(function () use ($expediente, $encargada, $descripcion, $ipOrigen, $adjunto) {
             $this->validarEstado($expediente, static::ESTADO_PENDIENTE_VISTO_BUENO_FINAL);
 
-            return $this->actuadoService->registerActuado(
+            $archivar = $this->informeFinalSinResponsabilidad($expediente);
+            $estadoArchivo = $archivar
+                ? CatalogoEstado::where('codigo', static::ESTADO_ARCHIVO_DEFINITIVO)->firstOrFail()
+                : null;
+
+            $actuado = $this->actuadoService->registerActuado(
                 expediente: $expediente,
                 catalogoActuado: $this->catalogoPorCodigo(static::CODIGO_ACT_VISTO_BUENO_FINAL),
                 emisor: $encargada,
                 descripcion: $descripcion,
-                usuarioDestinoId: $encargada->id,
+                usuarioDestinoId: $archivar ? null : $encargada->id,
                 metadatos: ['tipo' => 'VISTO_BUENO_FINAL'],
                 ipOrigen: $ipOrigen,
                 adjunto: $adjunto,
+                estadoNuevoIdExplicito: $estadoArchivo?->id,
             );
+
+            if ($archivar) {
+                $this->cerrarBandejaActiva($expediente);
+            }
+
+            return $actuado;
         }, 3);
+    }
+
+    protected function informeFinalSinResponsabilidad(Expediente $expediente): bool
+    {
+        $codigos = array_merge(self::INFORMES_SIN_RESPONSABILIDAD, self::INFORMES_CON_RESPONSABILIDAD, ['ACT_INFORME_FINAL']);
+        $informe = $expediente->actuados()
+            ->whereHas('tipoActuado', fn ($query) => $query->whereIn('codigo', $codigos))
+            ->reorder('id', 'desc')
+            ->first(['id', 'catalogo_actuado_id']);
+
+        $codigo = $informe?->tipoActuado?->codigo;
+
+        if (! in_array($codigo, array_merge(self::INFORMES_SIN_RESPONSABILIDAD, self::INFORMES_CON_RESPONSABILIDAD), true)) {
+            throw ValidationException::withMessages([
+                'expediente' => 'El informe final debe indicar si es con o sin responsabilidad antes del Visto Bueno.',
+            ]);
+        }
+
+        return in_array($codigo, self::INFORMES_SIN_RESPONSABILIDAD, true);
     }
 
     /**
