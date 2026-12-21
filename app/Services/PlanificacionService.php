@@ -101,17 +101,36 @@ class PlanificacionService
             $fechaLimite = null;
 
             if ($catalogo->codigo === static::CODIGO_ACT_MPA) {
-                $diasHabilesPropuestos ??= $this->diasHabilesDesdeFecha($fechaLimitePropuesta);
+                if ($fechaLimitePropuesta !== null && $fechaLimitePropuesta !== '') {
+                    $fecha = Carbon::createFromFormat('Y-m-d', $fechaLimitePropuesta);
 
-                if ($diasHabilesPropuestos < 1 || $diasHabilesPropuestos > 32767) {
-                    throw ValidationException::withMessages([
-                        'dias_habiles_propuestos' => 'El plazo del MPA debe estar entre 1 y 32767 días hábiles.',
-                    ]);
+                    if ($fecha === false
+                        || $fecha->format('Y-m-d') !== $fechaLimitePropuesta
+                        || $fecha->lessThanOrEqualTo(Carbon::today())) {
+                        throw ValidationException::withMessages([
+                            'fecha_limite_propuesta' => 'La fecha límite propuesta debe ser válida y futura.',
+                        ]);
+                    }
+
+                    $fechaLimite = $fecha;
+                    $metadatos[static::METADATO_FECHA_LIMITE] = $fechaLimitePropuesta;
+                    $diasHabilesExplicitos = 0;
+                } else {
+                    $diasHabilesPropuestos ??= $this->diasHabilesDesdeFecha($fechaLimitePropuesta);
+
+                    if ($diasHabilesPropuestos < 1 || $diasHabilesPropuestos > 32767) {
+                        throw ValidationException::withMessages([
+                            'dias_habiles_propuestos' => 'El plazo del MPA debe estar entre 1 y 32767 días hábiles.',
+                        ]);
+                    }
+
+                    $fechaLimite = $this->calculadoraPlazo->calculateDueDate(now(), $diasHabilesPropuestos);
+                    $metadatos[static::METADATO_FECHA_LIMITE] = $fechaLimite->format('Y-m-d');
+                    $metadatos['dias_habiles_propuestos'] = $diasHabilesPropuestos;
+                    $diasHabilesExplicitos = $diasHabilesPropuestos;
                 }
-
-                $fechaLimite = $this->calculadoraPlazo->calculateDueDate(now(), $diasHabilesPropuestos);
-                $metadatos[static::METADATO_FECHA_LIMITE] = $fechaLimite->format('Y-m-d');
-                $metadatos['dias_habiles_propuestos'] = $diasHabilesPropuestos;
+            } else {
+                $diasHabilesExplicitos = null;
             }
 
             $this->cerrarPlazoPlanificacion($expediente);
@@ -128,7 +147,7 @@ class PlanificacionService
                 adjunto: $adjunto,
                 fechaLimiteExplicita: $fechaLimite,
                 estadoNuevoIdExplicito: $estadoNuevoIdExplicito,
-                diasHabilesExplicitos: $esCronograma ? null : $diasHabilesPropuestos,
+                diasHabilesExplicitos: $diasHabilesExplicitos,
             );
 
             if ($esCronograma) {

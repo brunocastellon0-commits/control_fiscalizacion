@@ -15,16 +15,17 @@ return new class extends Migration
         Schema::create('reglamento_auditorias', function (Blueprint $table): void {
             $table->id();
             $table->unsignedSmallInteger('reglamento_id');
-            $table->foreign('reglamento_id', 'reglamento_auditorias_reglamento_id_foreign')
-                ->references('id')->on('reglamentos')->cascadeOnDelete();
+            $table->foreign('reglamento_id')->references('id')->on('reglamentos')->cascadeOnDelete();
             $table->foreignId('usuario_id')->nullable()->constrained('usuarios')->nullOnDelete();
             $table->string('accion', 60);
             $table->string('estado_anterior', 20)->nullable();
             $table->string('estado_nuevo', 20)->nullable();
+            $table->json('datos_antes')->nullable();
+            $table->json('datos_despues')->nullable();
             $table->string('documento_nombre_original')->nullable();
             $table->char('documento_sha256', 64)->nullable();
-            $table->json('detalle')->nullable();
-            $table->timestamps();
+            $table->string('ip_origen', 45)->nullable();
+            $table->timestamp('created_at')->useCurrent();
 
             $table->index(['reglamento_id', 'created_at']);
         });

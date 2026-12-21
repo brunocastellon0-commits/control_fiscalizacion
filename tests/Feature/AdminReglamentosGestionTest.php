@@ -125,7 +125,11 @@ test('un rol operativo no puede crear reglamentos', function (): void {
 
 test('al crear una version copia los permisos del reglamento origen de los actuados compartidos', function (): void {
     $admin = reglamentoAdminUsuario(Rol::CODIGO_ADMIN);
-    $origen = Reglamento::factory()->create(['estado_publicacion' => Reglamento::ESTADO_PUBLICADO]);
+    $origen = Reglamento::factory()->create([
+        'estado_publicacion' => Reglamento::ESTADO_PUBLICADO,
+        'vigente_desde' => '2020-01-01',
+        'vigente_hasta' => '2026-12-31',
+    ]);
     $otroReglamento = Reglamento::factory()->create();
     $rol = Rol::factory()->create(['codigo' => Rol::CODIGO_AUD_JURIDICO]);
     $catalogoActuado = reglamentoAdminCatalogoActuado();
@@ -256,7 +260,11 @@ test('el admin puede editar permisos del borrador sin alterar los de una version
 
 test('rechaza con validacion clonar actuados exclusivos con codigo unico global', function (): void {
     $admin = reglamentoAdminUsuario(Rol::CODIGO_ADMIN);
-    $origen = Reglamento::factory()->create(['estado_publicacion' => Reglamento::ESTADO_PUBLICADO]);
+    $origen = Reglamento::factory()->create([
+        'estado_publicacion' => Reglamento::ESTADO_PUBLICADO,
+        'vigente_desde' => '2020-01-01',
+        'vigente_hasta' => '2026-12-31',
+    ]);
     $catalogoActuado = reglamentoAdminCatalogoActuado($origen->id);
 
     Sanctum::actingAs($admin, ['*']);

@@ -37,12 +37,13 @@ class StorePlanificacionRequest extends FormRequest
         return [
             'descripcion' => ['nullable', 'string', 'max:10000'],
             'fecha_limite_propuesta' => [
+                Rule::requiredIf($esMpa && ! $this->filled('dias_habiles_propuestos')),
                 'nullable',
                 'date_format:Y-m-d',
                 'after:today',
             ],
             'dias_habiles_propuestos' => [
-                Rule::requiredIf($esMpa),
+                Rule::requiredIf($esMpa && ! $this->filled('fecha_limite_propuesta')),
                 'nullable',
                 'integer',
                 'min:1',
