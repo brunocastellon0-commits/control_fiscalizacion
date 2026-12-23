@@ -1,7 +1,7 @@
 <div x-show="modalActuadoOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-grafito/60 p-4" x-cloak>
     <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-gris-claro" @click.away="cerrarModalActuado()">
         <div class="bg-verde-profundo text-white px-6 py-4 flex justify-between items-center">
-            <h3 class="font-bold text-base"><i class="fa-solid fa-file-signature text-verde-institucional mr-2"></i> <span x-text="modalActuadoFijo ? 'Emitir actuado de actividad de control' : 'Emitir actuado'"></span></h3>
+            <h3 class="font-bold text-base"><i class="fa-solid fa-file-signature text-verde-institucional mr-2"></i> <span x-text="modalActuadoFijo ? ('Emitir actuado: ' + (actuadoSeleccionado()?.nombre || 'Actuado')) : 'Emitir actuado'"></span></h3>
             <button type="button" @click="cerrarModalActuado()" class="text-white/70 hover:text-white" aria-label="Cerrar">
                 <i class="fa-solid fa-xmark"></i>
             </button>

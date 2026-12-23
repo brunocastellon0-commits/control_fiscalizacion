@@ -318,6 +318,11 @@
                 submittingAmpliacion: false,
                 formAmpliacion: { justificacion: '' },
                 archivoAmpliacion: null,
+                modalAmpliacionEnviadaOpen: false,
+                mensajeAmpliacionEnviada: '',
+                submittingAprobarAmpliacion: false,
+                modalAmpliacionAprobadaOpen: false,
+                mensajeAmpliacionAprobada: '',
                 submittingDescargos: false,
                 formDescargos: { comunicar: { descripcion: '' }, recibir: { descripcion: '' } },
                 archivoComunicacion: null,
@@ -888,15 +893,19 @@
                     return (this.expediente?.actuados || []).some(a => a.tipo_actuado?.codigo === 'ACT_ACTIVIDAD_CONTROL');
                 },
 
+                ejecucionSatisfechaParaAvance() {
+                    return this.descargosConfigurados()
+                        ? this.tieneActuado('ACT_COMUNICACION_HALLAZGOS')
+                        : this.tieneActividadControl();
+                },
+
                 puedeAvanzarPorActividadControl() {
                     const actual = this.pasoPorCodigo(this.pasoActivo);
                     return !!actual
                         && actual.codigo === 'ejecucion'
                         && actual.estado === 'activo'
                         && !!this.pasoSiguiente()
-                        && (this.esAc055()
-                            ? this.tieneActuado('ACT_COMUNICACION_HALLAZGOS')
-                            : this.tieneActividadControl());
+                        && this.ejecucionSatisfechaParaAvance();
                 },
 
                 puedeEmitirActuado() {
@@ -931,7 +940,7 @@
 
                     // Ejecución: subir la primera actividad de control habilita "Siguiente paso",
                     // pero el paso 4 se marca completado recién al hacer clic aquí.
-                    if (actual && actual.codigo === 'ejecucion' && actual.estado === 'activo' && this.tieneActividadControl()) {
+                    if (actual && actual.codigo === 'ejecucion' && actual.estado === 'activo' && this.ejecucionSatisfechaParaAvance()) {
                         actual.estado = 'completado';
                         actual.mensaje_bloqueo = null;
                         if (siguiente.estado === 'bloqueado') {
@@ -1106,11 +1115,11 @@
                     await this.cargarCatalogoActuados();
                     if (catalogoId) this.verificarRequisitoAdjunto();
                 },
-                async abrirModalActividadControl() {
+                async abrirModalComplementacionDenuncia() {
                     await this.cargarCatalogoActuados();
-                    const cat = (this.catalogoActuados || []).find(c => c.codigo === 'ACT_ACTIVIDAD_CONTROL');
+                    const cat = (this.catalogoActuados || []).find(c => c.codigo === 'ACT_COMPLEMENTACION_DENUNCIA');
                     if (!cat) {
-                        window.apiToast('error', 'No se encontró el tipo \"Actividad de control\". Ejecute el seeder de catálogo.');
+                        window.apiToast('error', 'No se encontro el tipo \"Complementacion de denuncia\". Ejecute el seeder de catalogo.');
                         return;
                     }
                     await this.abrirModalActuado(cat.id, true);
@@ -1133,7 +1142,17 @@
                     if (this.pasoActivo === 'cierre') {
                         return lista.filter(c => (c.codigo || '').startsWith('ACT_INFORME'));
                     }
-                    return lista.filter(c => !(c.codigo || '').startsWith('ACT_INFORME'));
+                    // Actuados de emisión automática o con flujo propio: no se
+                    // ofrecen en el selector manual de "Emitir actuado".
+                    const codigosNoManuales = [
+                        'ACT_REGISTRO_DIGITALIZACION',
+                        'ACT_SOLICITAR_AMPLIACION',
+                        'ACT_APROBAR_AMPLIACION',
+                    ];
+                    return lista.filter(c =>
+                        !(c.codigo || '').startsWith('ACT_INFORME')
+                        && !codigosNoManuales.includes(c.codigo || '')
+                    );
                 },
 
                 estadoActualEtiqueta() {
@@ -1478,7 +1497,7 @@
                     this.errorPlanificacion = null;
                     try {
                         const formData = new FormData();
-                        if (!this.esAc022()) {
+                        if (!this.usaCronograma()) {
                             formData.append('dias_habiles_propuestos', this.formPlanificacion.dias_habiles_propuestos);
                         }
                         if (this.archivoPlanificacion) {
@@ -1578,12 +1597,9 @@
                         if (ok || status === 201) {
                             const mensaje = data?.message || 'Solicitud de ampliación enviada. El expediente quedó en la bandeja de la Encargada hasta su aprobación.';
                             this.formAmpliacion = { justificacion: '' };
-                            try {
-                                sessionStorage.setItem('avisoBandeja', mensaje);
-                            } catch (e) {
-                                window.apiToast('exito', mensaje);
-                            }
-                            window.location.href = '/expedientes';
+                            this.archivoAmpliacion = null;
+                            this.mensajeAmpliacionEnviada = mensaje;
+                            this.modalAmpliacionEnviadaOpen = true;
                             return;
                         } else {
                             window.apiToast('error', data?.message || 'No se pudo solicitar la ampliación.', data?.errors);
@@ -1592,6 +1608,27 @@
                         window.apiToast('error', e.message || 'Error al solicitar la ampliación.');
                     } finally {
                         this.submittingAmpliacion = false;
+                    }
+                },
+
+                async submitAprobarAmpliacion() {
+                    this.submittingAprobarAmpliacion = true;
+                    try {
+                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/ampliacion/aprobar`, {
+                            method: 'POST',
+                        });
+                        if (ok || status === 201) {
+                            const mensaje = data?.message || 'Ampliación aprobada. El expediente regresó a ejecución en la bandeja del operador.';
+                            this.mensajeAmpliacionAprobada = mensaje;
+                            this.modalAmpliacionAprobadaOpen = true;
+                            return;
+                        } else {
+                            window.apiToast('error', data?.message || 'No se pudo aprobar la ampliación.', data?.errors);
+                        }
+                    } catch (e) {
+                        window.apiToast('error', e.message || 'Error al aprobar la ampliación.');
+                    } finally {
+                        this.submittingAprobarAmpliacion = false;
                     }
                 },
 

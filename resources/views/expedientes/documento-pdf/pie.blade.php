@@ -10,7 +10,7 @@
                     <div class="doc-pie-descripcion">
                         Escanee el código QR o ingrese a la siguiente dirección para confirmar que este documento fue emitido por el sistema.
                     </div>
-                    <div class="doc-pie-url">{{ $urlVerificacion }}</div>
+                    <div class="doc-pie-url"><a href="{{ $urlVerificacion }}" style="color: inherit; text-decoration: none;">{{ $urlVerificacion }}</a></div>
                 </td>
             @else
                 <td class="doc-pie-texto" style="padding-left: 0;">

@@ -1,4 +1,4 @@
-<div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden" x-data="{ abierto: false }">
+﻿<div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden" x-data="{ abierto: false }">
     <button type="button" @click="abierto = !abierto"
         class="w-full bg-gris-claro/60 px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-gris-claro/80 transition-colors"
         :class="abierto ? 'border-b border-gris-claro' : ''">
@@ -53,11 +53,88 @@
                         <button type="submit" :disabled="submittingAmpliacion || !archivoAmpliacion"
                             :title="`Solicita ${expediente?.ampliacion_dias_habiles} días hábiles adicionales sujetos a aprobación de la Encargada`"
                             class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-verde-institucional bg-verde-institucional/10 text-verde-profundo text-xs font-semibold hover:bg-verde-institucional hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-                            <i class="fa-solid fa-paper-plane"></i> Solicitar ampliación
+                            <i class="fa-solid" :class="submittingAmpliacion ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
+                            <span x-text="submittingAmpliacion ? 'Enviando...' : 'Solicitar ampliación'"></span>
                         </button>
                     </div>
                 </form>
+
+                <div x-show="esEncargada() && estadoCodigo() === 'PENDIENTE_APROBACION_AMPLIACION' && tieneActuado('ACT_SOLICITAR_AMPLIACION') && !tieneActuado('ACT_APROBAR_AMPLIACION')"
+                    x-cloak class="border-t border-gris-claro pt-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <p class="text-xs text-gris">Revise la solicitud y apruebe la ampliación para devolver el expediente al operador.</p>
+                        <button type="button" @click="submitAprobarAmpliacion()"
+                            :disabled="submittingAprobarAmpliacion"
+                            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-xs font-semibold hover:bg-verde-institucional transition disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i class="fa-solid" :class="submittingAprobarAmpliacion ? 'fa-spinner fa-spin' : 'fa-circle-check'"></i>
+                            <span x-text="submittingAprobarAmpliacion ? 'Aprobando...' : 'Aprobar ampliación'"></span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
+
 </div>
+
+    <!-- Modal: solicitud de ampliación enviada -->
+    <div x-show="modalAmpliacionEnviadaOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4" x-cloak>
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-white/20"
+            @click.away="modalAmpliacionEnviadaOpen = false; window.location.href = '/expedientes'">
+            <div class="bg-verde-profundo px-6 py-4 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center">
+                        <i class="fa-solid fa-paper-plane text-white"></i>
+                    </div>
+                    <div>
+                        <p class="text-white font-bold text-sm">Solicitud enviada</p>
+                        <p class="text-white/70 text-xs">Ampliación de plazo</p>
+                    </div>
+                </div>
+                <button type="button" @click="modalAmpliacionEnviadaOpen = false; window.location.href = '/expedientes'" class="text-white/70 hover:text-white transition" aria-label="Cerrar">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="px-6 py-5 space-y-3">
+                <p class="text-sm text-grafito" x-text="mensajeAmpliacionEnviada || 'La solicitud de ampliación fue enviada a la Encargada para su aprobación.'"></p>
+                <p class="text-xs text-gris">El expediente quedará en la bandeja de la Encargada hasta que se apruebe la ampliación.</p>
+            </div>
+            <div class="px-6 pb-5 flex justify-end">
+                <button type="button" @click="modalAmpliacionEnviadaOpen = false; window.location.href = '/expedientes'"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:bg-verde-institucional transition">
+                    <i class="fa-solid fa-arrow-left"></i> Ir a la bandeja
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: ampliación aprobada -->
+    <div x-show="modalAmpliacionAprobadaOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4" x-cloak>
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-white/20"
+            @click.away="modalAmpliacionAprobadaOpen = false; window.location.href = '/bandeja-supervision'">
+            <div class="bg-verde-profundo px-6 py-4 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center">
+                        <i class="fa-solid fa-circle-check text-white"></i>
+                    </div>
+                    <div>
+                        <p class="text-white font-bold text-sm">Ampliación aprobada</p>
+                        <p class="text-white/70 text-xs">Solicitud aprobada para el técnico</p>
+                    </div>
+                </div>
+                <button type="button" @click="modalAmpliacionAprobadaOpen = false; window.location.href = '/bandeja-supervision'" class="text-white/70 hover:text-white transition" aria-label="Cerrar">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="px-6 py-5 space-y-3">
+                <p class="text-sm text-grafito" x-text="mensajeAmpliacionAprobada || 'Se aprobó la ampliación para el técnico. El expediente regresó a ejecución en su bandeja.'"></p>
+                <p class="text-xs text-gris">El expediente ya no está en tu bandeja de supervisión.</p>
+            </div>
+            <div class="px-6 pb-5 flex justify-end">
+                <button type="button" @click="modalAmpliacionAprobadaOpen = false; window.location.href = '/bandeja-supervision'"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:bg-verde-institucional transition">
+                    <i class="fa-solid fa-arrow-left"></i> Ir a bandeja de supervisión
+                </button>
+            </div>
+        </div>
+    </div>

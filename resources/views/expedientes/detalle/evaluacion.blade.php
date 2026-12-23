@@ -170,6 +170,14 @@
                             ? 'Marque los requisitos que se cumplen. El sistema determinará el resultado según la configuración.'
                             : 'Evaluación conservada para la trazabilidad del expediente.')"></p>
                     <div class="flex flex-wrap items-center gap-2">
+                        <template x-if="!esEncargada() && estadoCodigo() === 'EN_EVALUACION'">
+                            <button type="button" @click="abrirModalComplementacionDenuncia()"
+                                title="Registra documentacion complementaria presentada por el denunciante durante la evaluacion"
+                                class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-verde-profundo text-verde-profundo text-sm font-semibold hover:bg-verde-profundo/5 transition">
+                                <i class="fa-solid fa-file-circle-plus"></i>
+                                <span>Complementaci&oacute;n de denuncia</span>
+                            </button>
+                        </template>
                         <button type="submit" x-show="esEvaluacionEditable()" :disabled="!puedeGuardarEvaluacion()"
                             :title="motivoGuardadoEvaluacion() || 'Registrar la evaluación'"
                             class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:bg-verde-institucional transition disabled:cursor-not-allowed disabled:opacity-50">

@@ -21,6 +21,14 @@ class CatalogoActuadoSeeder extends Seeder
      */
     public function run(): void
     {
+        // Renombrado idempotente: el antiguo ACT_RECEPCION_DESCARGOS (flujo especializado AC055)
+        // pasa a ACT_RECEPCION_DESCARGOS_055 para liberar el código al actuado general.
+        $viejoDescargos = CatalogoActuado::where('codigo', 'ACT_RECEPCION_DESCARGOS')->first();
+        $nuevoDescargos055 = CatalogoActuado::where('codigo', 'ACT_RECEPCION_DESCARGOS_055')->first();
+        if ($viejoDescargos && ! $nuevoDescargos055) {
+            $viejoDescargos->update(['codigo' => 'ACT_RECEPCION_DESCARGOS_055']);
+        }
+
         $encargada = Rol::where('codigo', Rol::CODIGO_ENCARGADA)->firstOrFail();
         $tecnico = Rol::where('codigo', Rol::CODIGO_TECNICO)->firstOrFail();
         $audJuridico = Rol::where('codigo', Rol::CODIGO_AUD_JURIDICO)->firstOrFail();
@@ -97,17 +105,32 @@ class CatalogoActuadoSeeder extends Seeder
             ['codigo' => 'ACT_VB_INCOMPETENCIA', 'nombre' => 'Visto Bueno de Incompetencia', 'fase' => 'INVESTIGACION', 'rol_id' => $encargada->id, 'reglamento_id' => null, 'estado_origen_id' => null, 'estado_destino_id' => null, 'es_automatico' => false, 'requiere_adjunto' => false, 'descripcion' => 'La Encargada resuelve la solicitud de incompetencia (CTR-10); al aprobar congela los relojes vigentes y remite a la unidad externa (REMITIDO_UNIDAD_EXTERNA) con estado_previo_id, al rechazar restaura el estado original'],
             // Fase de descargos de auditoría financiera (E7-S*, RN-09, AC055)
             ['codigo' => 'ACT_COMUNICACION_HALLAZGOS', 'nombre' => 'Comunicación de Hallazgos', 'fase' => 'INVESTIGACION', 'rol_id' => $audFinanciero->id, 'reglamento_id' => null, 'estado_origen_id' => null, 'estado_destino_id' => null, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Comunicación formal de hallazgos a los auditados (AC055); pausa el reloj de ejecución y abre el sub-reloj de 5 días hábiles para descargos (RN-09)'],
-            ['codigo' => 'ACT_RECEPCION_DESCARGOS', 'nombre' => 'Recepción de Descargos', 'fase' => 'INVESTIGACION', 'rol_id' => $audFinanciero->id, 'reglamento_id' => null, 'estado_origen_id' => null, 'estado_destino_id' => null, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Recepción de los descargos presentados por los auditados (AC055); cierra el sub-reloj y reanuda el reloj de ejecución (RN-09)'],
+            ['codigo' => 'ACT_RECEPCION_DESCARGOS_055', 'nombre' => 'Recepción de Descargos', 'fase' => 'INVESTIGACION', 'rol_id' => $audFinanciero->id, 'reglamento_id' => null, 'estado_origen_id' => null, 'estado_destino_id' => null, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Recepción de los descargos presentados por los auditados (AC055); cierra el sub-reloj y reanuda el reloj de ejecución (RN-09)'],
             ['codigo' => 'ACT_INFORME_AUDITORIA_FINANCIERA_CON_RESPONSABILIDAD', 'nombre' => 'Informe Final con Responsabilidad', 'fase' => 'INVESTIGACION', 'rol_id' => $audFinanciero->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe final del auditor financiero con responsabilidad (AC055); exige la fase de descargos previa y habilita el cierre jerárquico (RN-09)'],
             ['codigo' => 'ACT_INFORME_AUDITORIA_FINANCIERA_SIN_RESPONSABILIDAD', 'nombre' => 'Informe Final sin Responsabilidad', 'fase' => 'INVESTIGACION', 'rol_id' => $audFinanciero->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe final del auditor financiero sin responsabilidad (AC055); exige la fase de descargos previa y habilita el cierre jerárquico (RN-09)'],
             // Informes finales exclusivos del Técnico (SRS 374-391, AUD-0008, D-6d)
             ['codigo' => 'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD', 'nombre' => 'Informe Final Técnico con Responsabilidad', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe final técnico con indicios de falta disciplinaria (AC022); pasa a Visto Bueno Final de la Encargada (RN-09)'],
             ['codigo' => 'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD', 'nombre' => 'Informe Final Técnico sin Responsabilidad', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe final técnico sin hallazgo de faltas (AC022); pasa a Visto Bueno Final de la Encargada (RN-09)'],
-            ['codigo' => 'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION', 'nombre' => 'Informe Final Técnico con Responsabilidad y Recomendación de Auditoría', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe final técnico con falta disciplinaria y recomendación de auditoría de fondo (AC022); al recibir Visto Bueno cierra el NURED Padre y gatilla el NURED Hijo (RN-10)'],
-            ['codigo' => 'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION', 'nombre' => 'Informe Final Técnico sin Responsabilidad y Recomendación de Auditoría', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe final técnico sin falta pero con irregularidades de fondo (AC022); al recibir Visto Bueno archiva el Padre y gatilla el NURED Hijo (RN-10)'],
+            ['codigo' => 'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION', 'nombre' => 'Informe con responsabilidad y recomendacion de auditoria', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe final técnico con falta disciplinaria y recomendación de auditoría de fondo (AC022); al recibir Visto Bueno cierra el NURED Padre y gatilla el NURED Hijo (RN-10)'],
+            ['codigo' => 'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION', 'nombre' => 'Informe sin responsabilidad y recomendacion de auditoria', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe final técnico sin falta pero con irregularidades de fondo (AC022); al recibir Visto Bueno archiva el Padre y gatilla el NURED Hijo (RN-10)'],
+            ['codigo' => 'ACT_INFORME_TECNICO_CON_RESP_FORMALIZACION_TRANSP', 'nombre' => 'Informe con responsabilidad y recomendacion de formalizacion ante transparencia', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe final tecnico con responsabilidad y recomendacion de formalizacion ante la Unidad de Transparencia (AC022); flujo posterior por definir.'],
+            ['codigo' => 'ACT_INFORME_TECNICO_SIN_RESP_FORMALIZACION_TRANSP', 'nombre' => 'Informe sin responsabilidad y recomendacion de formalizacion ante transparencia', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe final tecnico sin responsabilidad y recomendacion de formalizacion ante la Unidad de Transparencia (AC022); flujo posterior por definir.'],
             // Informes finales exclusivos del Auditor Jurídico (SRS 393-402, AUD-0008, D-6e)
             ['codigo' => 'ACT_INFORME_AUDITORIA_JURIDICA_CON_RESPONSABILIDAD', 'nombre' => 'Informe de Auditoría Jurídica con Responsabilidad', 'fase' => 'INVESTIGACION', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe de auditoría jurídica que establece fallos contra la ley o daño (AC054); pasa a Visto Bueno Final para remisión externa (RN-09)'],
             ['codigo' => 'ACT_INFORME_AUDITORIA_JURIDICA_SIN_RESPONSABILIDAD', 'nombre' => 'Informe de Auditoría Jurídica sin Responsabilidad', 'fase' => 'INVESTIGACION', 'rol_id' => $audJuridico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $pendienteVbFinal->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Informe de auditoría jurídica que desestima las irregularidades (AC054); pasa a Visto Bueno Final para archivo definitivo (RN-09)'],
+            // Actuados documentales generales (disponibles en todos los pasos; no cambian estado)
+            ['codigo' => 'ACT_RECEPCION_DOCUMENTACION', 'nombre' => 'Recepcion de documentacion', 'fase' => 'REGISTRO', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => null, 'estado_destino_id' => null, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Registro de recepcion de documentacion en cualquier paso del expediente.'],
+            ['codigo' => 'ACT_RECEPCION_CORRESPONDENCIA', 'nombre' => 'Recepcion de correspondencia', 'fase' => 'REGISTRO', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => null, 'estado_destino_id' => null, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Registro de recepcion de correspondencia en cualquier paso del expediente.'],
+            ['codigo' => 'ACT_RECEPCION_DESCARGOS', 'nombre' => 'Recepcion de descargos', 'fase' => 'REGISTRO', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => null, 'estado_destino_id' => null, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Registro documental de recepcion de descargos en cualquier paso del expediente.'],
+            // Complementacion de denuncia (paso 2 admisibilidad, durante evaluacion)
+            ['codigo' => 'ACT_COMPLEMENTACION_DENUNCIA', 'nombre' => 'Complementacion de denuncia', 'fase' => 'ADMISIBILIDAD', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $evaluacion->id, 'estado_destino_id' => null, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Registro de documentacion complementaria presentada por el denunciante durante la evaluacion de admisibilidad.'],
+            // Actuados de ejecucion (paso 4)
+            ['codigo' => 'ACT_SOLICITUD_INFORMACION', 'nombre' => 'Solicitud de informacion', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $ejecucion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Solicitud de informacion durante la ejecucion de la investigacion.'],
+            ['codigo' => 'ACT_SOLICITUD_DESGLOSE', 'nombre' => 'Solicitud de desglose', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $ejecucion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Solicitud de desglose durante la ejecucion de la investigacion.'],
+            ['codigo' => 'ACT_SOLICITUD_INSPECCION_INSITU', 'nombre' => 'Solicitud de inspeccion insitu', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $ejecucion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Solicitud de inspeccion in situ durante la ejecucion de la investigacion.'],
+            ['codigo' => 'ACT_SOLICITUD_COPIAS_LEGALIZADAS', 'nombre' => 'Solicitud de copias legalizadas y/o autenticadas', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $ejecucion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Solicitud de copias legalizadas y/o autenticadas durante la ejecucion de la investigacion.'],
+            ['codigo' => 'ACT_ACTA_VEEDURIA', 'nombre' => 'Acta de veeduria', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $ejecucion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Acta de veeduria registrada durante la ejecucion de la investigacion.'],
+            ['codigo' => 'ACT_ACTA_ENTREGA_DOCUMENTACION', 'nombre' => 'Acta de entrega de documentacion', 'fase' => 'INVESTIGACION', 'rol_id' => $tecnico->id, 'reglamento_id' => null, 'estado_origen_id' => $ejecucion->id, 'estado_destino_id' => $ejecucion->id, 'es_automatico' => false, 'requiere_adjunto' => true, 'descripcion' => 'Acta de entrega de documentacion durante la ejecucion de la investigacion.'],
             // Enmienda de datos caratulados (RF-02 / CTR-09, B1.7): no-op de
             // estado (origen y destino null); el estado nuevo del actuado se
             // fija como `estado_actual_id` en EnmiendaService. Sin entrada en
@@ -153,6 +176,8 @@ class CatalogoActuadoSeeder extends Seeder
             'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
             'ACT_INFORME_TECNICO_CON_RESPONSABILIDAD_RECOMENDACION' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
             'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_INFORME_TECNICO_CON_RESP_FORMALIZACION_TRANSP' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
+            'ACT_INFORME_TECNICO_SIN_RESP_FORMALIZACION_TRANSP' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
             'ACT_INFORME_AUDITORIA_JURIDICA_CON_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
             'ACT_INFORME_AUDITORIA_JURIDICA_SIN_RESPONSABILIDAD' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
             'ACT_VISTO_BUENO_FINAL' => ['EJECUCION', 'EJECUCION_AMPLIADA'],
@@ -221,6 +246,56 @@ class CatalogoActuadoSeeder extends Seeder
                 ['rol_id' => $audJuridico->id, 'reglamento_id' => $ac054->id],
                 ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
             ],
+            'ACT_RECEPCION_DOCUMENTACION' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+                ['rol_id' => $audJuridico->id, 'reglamento_id' => $ac054->id],
+                ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
+            ],
+            'ACT_RECEPCION_CORRESPONDENCIA' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+                ['rol_id' => $audJuridico->id, 'reglamento_id' => $ac054->id],
+                ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
+            ],
+            'ACT_RECEPCION_DESCARGOS' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+                ['rol_id' => $audJuridico->id, 'reglamento_id' => $ac054->id],
+                ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
+            ],
+            'ACT_COMPLEMENTACION_DENUNCIA' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+                ['rol_id' => $audJuridico->id, 'reglamento_id' => $ac054->id],
+                ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
+            ],
+            'ACT_SOLICITUD_INFORMACION' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+                ['rol_id' => $audJuridico->id, 'reglamento_id' => $ac054->id],
+                ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
+            ],
+            'ACT_SOLICITUD_DESGLOSE' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+                ['rol_id' => $audJuridico->id, 'reglamento_id' => $ac054->id],
+                ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
+            ],
+            'ACT_SOLICITUD_INSPECCION_INSITU' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+                ['rol_id' => $audJuridico->id, 'reglamento_id' => $ac054->id],
+                ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
+            ],
+            'ACT_SOLICITUD_COPIAS_LEGALIZADAS' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+                ['rol_id' => $audJuridico->id, 'reglamento_id' => $ac054->id],
+                ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
+            ],
+            'ACT_ACTA_VEEDURIA' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+                ['rol_id' => $audJuridico->id, 'reglamento_id' => $ac054->id],
+                ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
+            ],
+            'ACT_ACTA_ENTREGA_DOCUMENTACION' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+                ['rol_id' => $audJuridico->id, 'reglamento_id' => $ac054->id],
+                ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
+            ],
             'ACT_APROBAR_AMPLIACION' => [
                 ['rol_id' => $encargada->id, 'reglamento_id' => null],
             ],
@@ -254,7 +329,7 @@ class CatalogoActuadoSeeder extends Seeder
             'ACT_COMUNICACION_HALLAZGOS' => [
                 ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
             ],
-            'ACT_RECEPCION_DESCARGOS' => [
+            'ACT_RECEPCION_DESCARGOS_055' => [
                 ['rol_id' => $audFinanciero->id, 'reglamento_id' => $ac055->id],
             ],
             'ACT_INFORME_AUDITORIA_FINANCIERA_CON_RESPONSABILIDAD' => [
@@ -273,6 +348,12 @@ class CatalogoActuadoSeeder extends Seeder
                 ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
             ],
             'ACT_INFORME_TECNICO_SIN_RESPONSABILIDAD_RECOMENDACION' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+            ],
+            'ACT_INFORME_TECNICO_CON_RESP_FORMALIZACION_TRANSP' => [
+                ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
+            ],
+            'ACT_INFORME_TECNICO_SIN_RESP_FORMALIZACION_TRANSP' => [
                 ['rol_id' => $tecnico->id, 'reglamento_id' => $ac022->id],
             ],
             'ACT_INFORME_AUDITORIA_JURIDICA_CON_RESPONSABILIDAD' => [
