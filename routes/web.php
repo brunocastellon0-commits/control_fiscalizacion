@@ -11,6 +11,7 @@ use App\Http\Controllers\Encargada\EncargadaBandejaController;
 use App\Http\Controllers\Encargada\EncargadaHistorialController;
 use App\Http\Controllers\ExpedienteController;
 use App\Http\Controllers\Financiero\FinancieroDashboardController;
+use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\VerificacionDocumentoController;
 use App\Http\Controllers\WorkstationController;
 use App\Http\Middleware\EnsureAdmin;
@@ -171,4 +172,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/expedientes/{expediente}', [WorkstationController::class, 'detalle'])
         ->name('expedientes.show');
+
+    Route::get('/reportes', [ReporteController::class, 'index'])
+        ->name('reportes.index');
 });
