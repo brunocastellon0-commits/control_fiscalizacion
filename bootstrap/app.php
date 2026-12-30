@@ -2,6 +2,7 @@
 
 use App\Exceptions\CannotDeriveNuredException;
 use App\Http\Middleware\SecurityHeaders;
+use App\Models\Usuario;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,6 +18,15 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
         $middleware->statefulApi();
+        $middleware->redirectUsersTo(function (Request $request): string {
+            $user = $request->user();
+
+            if ($user instanceof Usuario) {
+                return $user->homeUrl();
+            }
+
+            return route('expedientes.bandeja');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

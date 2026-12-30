@@ -4,7 +4,7 @@
 @section('subtitulo', 'Administre el catálogo técnico de relojes. Los códigos referenciados no se eliminan; pueden desactivarse.')
 
 @section('contenido')
-<div class="p-6" x-data="tiposPlazoAdmin()" x-init="cargar()">
+<div class="p-6 space-y-6" x-data="tiposPlazoAdmin()" x-init="cargar(); cargarSubtipos()">
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         <div class="px-6 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -44,6 +44,45 @@
         </div>
     </div>
 
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-bold text-slate-800">Subtipos de plazo y naturaleza del expediente</h2>
+                <p class="text-sm text-slate-500 mt-0.5">Las opciones del selector de área al abrir una causa y los subtipos de los parámetros de plazo se leen de este catálogo.</p>
+            </div>
+            <div class="flex gap-2">
+                <input type="text" x-model="qSubtipo" placeholder="Buscar..." class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                <button @click="abrirSubtipoCrear()" class="bg-[#0F4C3A] text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-[#0B3A2C]"><i class="fa-solid fa-plus mr-1"></i> Nuevo subtipo</button>
+            </div>
+        </div>
+        <div class="overflow-auto">
+            <table class="min-w-full text-sm">
+                <thead class="bg-gray-50 text-slate-600"><tr><th class="text-left px-4 py-3">Código</th><th class="text-left px-4 py-3">Tipo de plazo</th><th class="text-left px-4 py-3">Nombre</th><th class="text-left px-4 py-3">Orden</th><th class="text-left px-4 py-3">Flags</th><th class="text-right px-4 py-3">Acciones</th></tr></thead>
+                <tbody>
+                    <template x-if="cargandoSubtipos"><tr><td colspan="6" class="px-4 py-6 text-slate-500">Cargando...</td></tr></template>
+                    <template x-if="!cargandoSubtipos && subtiposFiltrados.length===0"><tr><td colspan="6" class="px-4 py-6 text-slate-500">Sin subtipos de plazo.</td></tr></template>
+                    <template x-for="s in subtiposFiltrados" :key="s.id">
+                        <tr class="border-t border-gray-100">
+                            <td class="px-4 py-3 font-mono text-xs" x-text="s.codigo"></td>
+                            <td class="px-4 py-3" x-text="s.tipo_plazo_nombre || s.tipo_plazo"></td>
+                            <td class="px-4 py-3" x-text="s.nombre"></td>
+                            <td class="px-4 py-3 text-slate-500" x-text="s.orden"></td>
+                            <td class="px-4 py-3">
+                                <span class="inline-flex px-2 py-0.5 rounded-full text-xs mr-1" :class="s.activo?'bg-green-100 text-green-700':'bg-gray-100 text-gray-600'" x-text="s.activo?'Activo':'Inactivo'"></span>
+                                <span x-show="s.es_naturaleza_expediente" class="inline-flex px-2 py-0.5 rounded-full text-xs mr-1 bg-blue-100 text-blue-700">Naturaleza de expediente</span>
+                                <span x-show="s.referenciado" class="inline-flex px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-700">Referenciado</span>
+                            </td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <button @click="abrirSubtipoEditar(s)" class="text-verde-profundo px-2" title="Editar"><i class="fa-solid fa-pen"></i></button>
+                                <button @click="eliminarSubtipo(s)" class="text-red-600 px-2" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <div x-show="modal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6" @click.outside="modal=false">
             <h3 class="text-lg font-bold mb-4" x-text="form.id ? 'Editar tipo de plazo' : 'Nuevo tipo de plazo'"></h3>
@@ -58,13 +97,32 @@
             </form>
         </div>
     </div>
+
+    <div x-show="modalSubtipo" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6" @click.outside="modalSubtipo=false">
+            <h3 class="text-lg font-bold mb-4" x-text="formSubtipo.id ? 'Editar subtipo de plazo' : 'Nuevo subtipo de plazo'"></h3>
+            <form @submit.prevent="guardarSubtipo()" class="space-y-3">
+                <div><label class="block text-xs font-medium mb-1">Código técnico *</label><input x-model="formSubtipo.codigo" required :disabled="!!formSubtipo.id" class="w-full border rounded-lg px-3 py-2 text-sm font-mono" placeholder="JURISDICCIONAL"><p class="text-xs text-slate-500 mt-1">No se puede modificar después de crear el subtipo.</p></div>
+                <div><label class="block text-xs font-medium mb-1">Tipo de plazo *</label><select x-model="formSubtipo.tipo_plazo" required :disabled="!!formSubtipo.id" class="w-full border rounded-lg px-3 py-2 text-sm"><template x-for="t in tiposPlazo" :key="t.codigo"><option :value="t.codigo" x-text="t.nombre"></option></template></select></div>
+                <div><label class="block text-xs font-medium mb-1">Nombre *</label><input x-model="formSubtipo.nombre" required class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+                <div><label class="block text-xs font-medium mb-1">Orden</label><input type="number" min="0" x-model="formSubtipo.orden" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+                <div><label class="block text-xs font-medium mb-1">Descripción</label><textarea x-model="formSubtipo.descripcion" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea></div>
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="formSubtipo.es_naturaleza_expediente"> Disponible como naturaleza al abrir un expediente</label>
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="formSubtipo.activo"> Disponible para nuevas configuraciones</label>
+                <div class="flex justify-end gap-2 pt-2"><button type="button" @click="modalSubtipo=false" class="px-4 py-2 rounded-lg border text-sm">Cancelar</button><button type="submit" class="px-4 py-2 rounded-lg bg-[#0F4C3A] text-white text-sm">Guardar</button></div>
+            </form>
+        </div>
+    </div>
 </div>
 <script>
 function tiposPlazoAdmin(){
     return {
         tipos:[], estados:[], cargando:false, error:null, modal:false, q:'',
         form:{id:null,codigo:'',nombre:'',estado_id:'',descripcion:'',activo:true,orden:0},
+        subtipos:[], tiposPlazo:[], cargandoSubtipos:false, modalSubtipo:false, qSubtipo:'',
+        formSubtipo:{id:null,codigo:'',tipo_plazo:'',nombre:'',descripcion:'',activo:true,es_naturaleza_expediente:false,orden:0},
         get tiposFiltrados(){ const q=this.q.trim().toLowerCase(); return !q ? this.tipos : this.tipos.filter(t => `${t.codigo} ${t.nombre}`.toLowerCase().includes(q)); },
+        get subtiposFiltrados(){ const q=this.qSubtipo.trim().toLowerCase(); return !q ? this.subtipos : this.subtipos.filter(s => `${s.codigo} ${s.nombre} ${s.tipo_plazo}`.toLowerCase().includes(q)); },
         async cargar(){
             this.cargando=true; this.error=null;
             try{
@@ -95,6 +153,36 @@ function tiposPlazoAdmin(){
                 if(!ok) throw new Error(data?.message||Object.values(data?.errors||{}).flat()[0]||'Error');
                 if(window.apiToast) window.apiToast('exito', data.message||'Listo');
                 await this.cargar();
+            } catch(e){ this.error=e.message; }
+        },
+        async cargarSubtipos(){
+            this.cargandoSubtipos=true; this.error=null;
+            try{
+                const {ok,data}=await window.apiFetch('/api/admin/catalogo-subtipos-plazo');
+                if(!ok) throw new Error(data?.message||'Error');
+                this.subtipos=data.data||[]; this.tiposPlazo=data.tipos_plazo||[];
+            } catch(e){ this.error=e.message; } finally { this.cargandoSubtipos=false; }
+        },
+        abrirSubtipoCrear(){ this.formSubtipo={id:null,codigo:'',tipo_plazo:this.tiposPlazo[0]?.codigo||'',nombre:'',descripcion:'',activo:true,es_naturaleza_expediente:false,orden:this.subtipos.length+1}; this.modalSubtipo=true; },
+        abrirSubtipoEditar(s){ this.formSubtipo={id:s.id,codigo:s.codigo,tipo_plazo:s.tipo_plazo,nombre:s.nombre,descripcion:s.descripcion||'',activo:!!s.activo,es_naturaleza_expediente:!!s.es_naturaleza_expediente,orden:s.orden}; this.modalSubtipo=true; },
+        async guardarSubtipo(){
+            this.error=null;
+            try{
+                const url=this.formSubtipo.id?`/api/admin/catalogo-subtipos-plazo/${this.formSubtipo.id}`:'/api/admin/catalogo-subtipos-plazo';
+                const {ok,data}=await window.apiFetch(url,{method:this.formSubtipo.id?'PUT':'POST',body:this.formSubtipo});
+                if(!ok) throw new Error(data?.message||Object.values(data?.errors||{}).flat()[0]||'Error');
+                this.modalSubtipo=false;
+                if(window.apiToast) window.apiToast('exito', data.message||'Guardado');
+                await this.cargarSubtipos();
+            } catch(e){ this.error=e.message; }
+        },
+        async eliminarSubtipo(s){
+            if(!confirm(`¿Eliminar ${s.codigo}?`)) return;
+            try{
+                const {ok,data}=await window.apiFetch(`/api/admin/catalogo-subtipos-plazo/${s.id}`,{method:'DELETE'});
+                if(!ok) throw new Error(data?.message||Object.values(data?.errors||{}).flat()[0]||'Error');
+                if(window.apiToast) window.apiToast('exito', data.message||'Listo');
+                await this.cargarSubtipos();
             } catch(e){ this.error=e.message; }
         },
     }

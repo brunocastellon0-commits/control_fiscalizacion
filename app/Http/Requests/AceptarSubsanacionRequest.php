@@ -31,6 +31,9 @@ class AceptarSubsanacionRequest extends FormRequest
     {
         return [
             'documentos.required' => 'Debe cargar al menos el PDF de la subsanación presentada por el ciudadano.',
+            'documentos.*.archivo.required' => 'Debe adjuntar el archivo PDF de la subsanación.',
+            'documentos.*.archivo.file' => 'El archivo de subsanación no se pudo cargar. Verifique que sea un PDF válido.',
+            'documentos.*.archivo.uploaded' => 'No se pudo subir el archivo. Verifique que sea un PDF válido y que no supere el tamaño permitido por el servidor.',
             'documentos.*.archivo.mimes' => 'Cada subsanación debe estar en formato PDF.',
             'documentos.*.archivo.max' => 'Cada PDF no puede superar los 10 MB.',
         ];

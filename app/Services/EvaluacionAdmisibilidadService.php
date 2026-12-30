@@ -620,7 +620,7 @@ class EvaluacionAdmisibilidadService
             ? "La documentación presentada no cumple requisitos de carácter crítico. Se emite el presente aviso y {$accionPlazo}"
             : "La documentación presentada requiere subsanación de requisitos no críticos. Se emite el presente aviso y {$accionPlazo}";
 
-        $contenidoPdf = $this->documentoPdfService->renderizar('expedientes.aviso-admisibilidad-pdf', [
+        $contenidoPdf = $this->documentoPdfService->renderizar('expedientes.aviso-admisibilidad-pdf', array_merge($this->documentoPdfService->datosInstitucionales(), [
             'expediente' => $expediente,
             'actuado' => $actuado,
             'titulo' => $titulo,
@@ -629,7 +629,12 @@ class EvaluacionAdmisibilidadService
             'estado' => $esRechazo ? 'RECHAZADO' : 'OBSERVADO',
             'fechaLimite' => $plazo?->fecha_limite?->format('d/m/Y H:i'),
             'fechaEmision' => $actuado->fecha_hora?->format('d/m/Y H:i'),
-        ]);
+            'logo' => $this->documentoPdfService->logoLoginBase64(),
+            'qr' => null,
+            'urlVerificacion' => '',
+            'etiquetaTipoDocumento' => $titulo,
+            'fechaDocumento' => $actuado->fecha_hora ?? now(),
+        ]));
 
         $adjunto = $this->adjuntoService->guardarContenidoParaActuado(
             actuado: $actuado,

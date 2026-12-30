@@ -7,6 +7,7 @@
 
 use App\Http\Controllers\Administrador\AdminCatalogoActuadosController;
 use App\Http\Controllers\Administrador\AdminCatalogoEstadosController;
+use App\Http\Controllers\Administrador\AdminCatalogoSubtiposPlazoController;
 use App\Http\Controllers\Administrador\AdminCatalogoTiposPlazoController;
 use App\Http\Controllers\Administrador\AdminDashboardController;
 use App\Http\Controllers\Administrador\AdminFeriadosController;
@@ -73,6 +74,11 @@ Route::get('/admin/catalogo-tipos-plazo', [AdminCatalogoTiposPlazoController::cl
 Route::post('/admin/catalogo-tipos-plazo', [AdminCatalogoTiposPlazoController::class, 'store']);
 Route::put('/admin/catalogo-tipos-plazo/{catalogoTipoPlazo}', [AdminCatalogoTiposPlazoController::class, 'update']);
 Route::delete('/admin/catalogo-tipos-plazo/{catalogoTipoPlazo}', [AdminCatalogoTiposPlazoController::class, 'destroy']);
+
+Route::get('/admin/catalogo-subtipos-plazo', [AdminCatalogoSubtiposPlazoController::class, 'index']);
+Route::post('/admin/catalogo-subtipos-plazo', [AdminCatalogoSubtiposPlazoController::class, 'store']);
+Route::put('/admin/catalogo-subtipos-plazo/{catalogoSubtipoPlazo}', [AdminCatalogoSubtiposPlazoController::class, 'update']);
+Route::delete('/admin/catalogo-subtipos-plazo/{catalogoSubtipoPlazo}', [AdminCatalogoSubtiposPlazoController::class, 'destroy']);
 
 // Parámetros de plazo
 Route::get('/admin/parametros-plazo', [AdminParametrosPlazoController::class, 'index']);

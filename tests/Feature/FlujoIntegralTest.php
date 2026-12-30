@@ -395,7 +395,7 @@ it('recorre el ciclo completo AC055: sorteo, admisión, MPA, visto bueno, descar
     // ---- 7. Recepción de descargos (Auditor asignado) --------------------
     $this->postJson("/api/expedientes/{$expediente->id}/descargos/recibir", fiPayloadRecibir())
         ->assertCreated()
-        ->assertJsonPath('data.tipo_actuado.codigo', 'ACT_RECEPCION_DESCARGOS');
+        ->assertJsonPath('data.tipo_actuado.codigo', 'ACT_RECEPCION_DESCARGOS_055');
 
     $plazoDescargos = fiPlazo($expediente->id, 'DESCARGOS');
 
@@ -451,7 +451,7 @@ it('recorre el ciclo completo AC055: sorteo, admisión, MPA, visto bueno, descar
             'ACT_MPA',
             'ACT_VISTO_BUENO_PLANIFICACION',
             'ACT_COMUNICACION_HALLAZGOS',
-            'ACT_RECEPCION_DESCARGOS',
+            'ACT_RECEPCION_DESCARGOS_055',
             'ACT_INFORME_AUDITORIA_FINANCIERA_SIN_RESPONSABILIDAD',
             'ACT_VISTO_BUENO_FINAL',
             'ACT_REPARTO_INSTITUCIONAL',

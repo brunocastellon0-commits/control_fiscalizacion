@@ -17,7 +17,7 @@ class DescargoFinancieroService
 {
     public const CODIGO_ACT_COMUNICACION = 'ACT_COMUNICACION_HALLAZGOS';
 
-    public const CODIGO_ACT_RECEPCION = 'ACT_RECEPCION_DESCARGOS';
+    public const CODIGO_ACT_RECEPCION = 'ACT_RECEPCION_DESCARGOS_055';
 
     public const CODIGO_INFORME_FINANCIERO_CON_RESPONSABILIDAD = 'ACT_INFORME_AUDITORIA_FINANCIERA_CON_RESPONSABILIDAD';
 
@@ -157,15 +157,64 @@ class DescargoFinancieroService
      */
     public function validarFaseDescargosPrevia(Expediente $expediente): void
     {
+        $this->cerrarDescargosVencidos($expediente->id);
+
         $tieneDescargos = Actuado::where('expediente_id', $expediente->id)
             ->whereHas('tipoActuado', fn ($query) => $query->where('codigo', static::CODIGO_ACT_RECEPCION))
             ->exists();
 
-        if (! $tieneDescargos) {
+        $vencioSinRespuesta = Plazo::query()
+            ->where('expediente_id', $expediente->id)
+            ->where('tipo_plazo', static::TIPO_PLAZO_DESCARGOS)
+            ->where('estado', 'VENCIDO')
+            ->exists();
+
+        if (! $tieneDescargos && ! $vencioSinRespuesta) {
             throw ValidationException::withMessages([
-                'catalogo_actuado_id' => 'La emisiÃ³n del Informe Final de auditorÃ­a financiera exige la fase de descargos previa (RN-09).',
+                'catalogo_actuado_id' => 'La emisión del Informe Final de auditoría financiera exige la fase de descargos previa (RN-09).',
             ]);
         }
+    }
+
+    /** Cierra los subplazos vencidos sin recepción y devuelve al MPA su saldo. */
+    public function cerrarDescargosVencidos(?int $expedienteId = null): int
+    {
+        $ids = Plazo::query()
+            ->where('tipo_plazo', static::TIPO_PLAZO_DESCARGOS)
+            ->where('estado', static::ESTADO_PLAZO_VIGENTE)
+            ->when($expedienteId !== null, fn ($query) => $query->where('expediente_id', $expedienteId))
+            ->where('fecha_limite', '<', today())
+            ->pluck('id');
+        $cerrados = 0;
+
+        foreach ($ids as $id) {
+            $cerrados += DB::transaction(function () use ($id): int {
+                $subReloj = Plazo::query()->lockForUpdate()->find($id);
+
+                if ($subReloj === null || $subReloj->estado !== static::ESTADO_PLAZO_VIGENTE
+                    || ! $subReloj->fecha_limite->lt(today())) {
+                    return 0;
+                }
+
+                $relojPrincipal = Plazo::query()
+                    ->where('expediente_id', $subReloj->expediente_id)
+                    ->where('tipo_plazo', static::TIPO_PLAZO_EJECUCION)
+                    ->where('estado', static::ESTADO_PLAZO_SUSPENDIDO)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($relojPrincipal === null) {
+                    return 0;
+                }
+
+                $subReloj->update(['estado' => 'VENCIDO', 'fuera_de_plazo' => true]);
+                $this->reanudarRelojEjecucion($relojPrincipal, $subReloj->fecha_limite);
+
+                return 1;
+            }, 3);
+        }
+
+        return $cerrados;
     }
 
     /**
@@ -386,19 +435,20 @@ class DescargoFinancieroService
      * (fecha_pausa) y recalcula su vencimiento sumando los dÃ­as hÃ¡biles que
      * restaban al momento de la pausa.
      */
-    protected function reanudarRelojEjecucion(Plazo $reloj): void
+    protected function reanudarRelojEjecucion(Plazo $reloj, ?Carbon $fechaFinDescargos = null): void
     {
         $diasRestantes = $reloj->fecha_pausa !== null
             ? $this->calculadoraPlazo->businessDaysBetween($reloj->fecha_pausa, $reloj->fecha_limite)
             : 0;
 
+        $fechaBase = $fechaFinDescargos ?? Carbon::now();
         $fechaLimite = $diasRestantes > 0
-            ? $this->calculadoraPlazo->calculateDueDate(Carbon::now(), $diasRestantes)
-            : Carbon::now()->endOfDay();
+            ? $this->calculadoraPlazo->calculateDueDate($fechaBase, $diasRestantes)
+            : $fechaBase->copy()->endOfDay();
 
         $reloj->update([
             'estado' => static::ESTADO_PLAZO_VIGENTE,
-            'fecha_reanudacion' => Carbon::now(),
+            'fecha_reanudacion' => $fechaFinDescargos?->copy()->addDay() ?? Carbon::now(),
             'fecha_limite' => $fechaLimite,
         ]);
     }
@@ -411,11 +461,18 @@ class DescargoFinancieroService
         $subReloj = Plazo::where('expediente_id', $expediente->id)
             ->where('tipo_plazo', static::TIPO_PLAZO_DESCARGOS)
             ->where('estado', static::ESTADO_PLAZO_VIGENTE)
+            ->lockForUpdate()
             ->first();
 
         if ($subReloj === null) {
             throw ValidationException::withMessages([
                 'expediente' => 'No hay un sub-reloj de DESCARGOS vigente que cerrar.',
+            ]);
+        }
+
+        if ($subReloj->fecha_limite->lt(today())) {
+            throw ValidationException::withMessages([
+                'expediente' => 'El plazo de 5 días hábiles para descargos ya venció.',
             ]);
         }
 
@@ -430,6 +487,7 @@ class DescargoFinancieroService
         $reloj = Plazo::where('expediente_id', $expediente->id)
             ->where('tipo_plazo', static::TIPO_PLAZO_EJECUCION)
             ->where('estado', static::ESTADO_PLAZO_SUSPENDIDO)
+            ->lockForUpdate()
             ->first();
 
         if ($reloj === null) {

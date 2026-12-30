@@ -246,8 +246,7 @@
         </tr>
     </table>
 
-    <div class="seccion">Verificación</div>
-    <p class="sello">Sello de verificación: <strong>{{ $sello }}</strong></p>
+    <!-- Sello de verificación removido para diseño tipo recepción -->
 
     <table class="firmas">
         <tr>

@@ -31,10 +31,13 @@ class StoreExpedienteRequest extends FormRequest
                 'max:50',
                 Rule::requiredIf(fn () => $this->input('via') === Expediente::VIA_INGRESO_DISTRITAL),
             ],
-            'naturaleza' => ['required', 'string', Rule::in([
-                Expediente::NATURALEZA_JURISDICCIONAL,
-                Expediente::NATURALEZA_ADMINISTRATIVA,
-            ])],
+            'naturaleza' => [
+                'required',
+                'string',
+                Rule::exists('catalogo_subtipos_plazo', 'codigo')
+                    ->where('activo', true)
+                    ->where('es_naturaleza_expediente', true),
+            ],
             'reglamento_id' => [
                 'required',
                 'integer',
@@ -64,6 +67,8 @@ class StoreExpedienteRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'naturaleza.required' => 'Seleccione la naturaleza del expediente.',
+            'naturaleza.exists' => 'La naturaleza seleccionada no está habilitada en el catálogo.',
             'numero_hoja_ruta.required_if' => 'El número de hoja de ruta es obligatorio cuando el ingreso es desde distrital.',
             'reglamento_id.exists' => 'El reglamento seleccionado no es válido o no se encuentra vigente para la apertura de causas.',
         ];

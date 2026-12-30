@@ -1,6 +1,7 @@
 @php
     $logoExpandido = 'images/logoBlanco.png';
     $logoColapsado = 'images/vertical-cm-logo.png';
+    $rolEncargada = \App\Models\Rol::CODIGO_ENCARGADA;
 @endphp
 
 <aside id="sidebar-principal" x-cloak
@@ -138,6 +139,7 @@
             </div>
         </template>
 
+        {{-- Se oculta temporalmente el acceso y el encabezado del panel financiero.
         <template x-if="usuario?.rol === 'AUD_FINANCIERO'">
             <div class="space-y-1 mt-1">
                 <div class="sidebar-section px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
@@ -151,9 +153,10 @@
                     <span class="sidebar-label">Panel financiero</span>
                 </a>
             </div>
-        </template>
+        </template> --}}
 
         <template x-if="usuario?.rol === 'ADMIN'">
+        <div>
             <div class="space-y-1 mt-1">
                 <div class="sidebar-section px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
                     Administración
@@ -198,6 +201,13 @@
                         :class="activo('/administrador/reglamentos') ? 'text-verde-profundo' : 'text-white/70'"></i>
                     <span class="sidebar-label">Reglamentos</span>
                 </a>
+            </div>
+
+            <div class="space-y-1 mt-4">
+                <div class="sidebar-section px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                    Catálogos del flujo
+                </div>
+
                 <a href="/administrador/requisitos" title="Requisitos de admisibilidad"
                     :class="activo('/administrador/requisitos') ? 'bg-white text-verde-profundo shadow-sm' : 'text-white/85 hover:bg-white/10'"
                     class="sidebar-item flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-medium">
@@ -238,9 +248,10 @@
                     <span class="sidebar-label">Parámetros de plazo</span>
                 </a>
             </div>
+        </div>
         </template>
 
-        <template x-if="usuario?.unidad === 'CONTROL_Y_FISCALIZACION' && usuario?.rol !== 'ADMIN' && usuario?.rol !== 'VENTANILLA'">
+        <template x-if="usuario?.unidad === 'CONTROL_Y_FISCALIZACION' && usuario?.rol === '{{ $rolEncargada }}'">
             <div class="space-y-1 mt-4">
                 <div class="sidebar-section px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
                     Reportes

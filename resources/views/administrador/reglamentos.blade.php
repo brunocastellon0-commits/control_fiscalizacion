@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('titulo', 'Reglamentos')
 @section('subtitulo', 'Cree y configure reglamentos (22/54/55 y futuras versiones) con plazos, flujo y roles por reglamento.')

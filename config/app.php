@@ -56,6 +56,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Document Verification URL
+    |--------------------------------------------------------------------------
+    |
+    | Origen publico incluido en los QR de verificacion. Se separa de APP_URL
+    | para que la firma no dependa del host desde el que se genero el PDF.
+    |
+    */
+
+    'document_verification_url' => env('DOCUMENT_VERIFICATION_URL', env('APP_URL', 'http://localhost')),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

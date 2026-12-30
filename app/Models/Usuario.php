@@ -41,6 +41,33 @@ class Usuario extends Authenticatable
         return $this->password_hash;
     }
 
+    /**
+     * Resuelve el nombre de la ruta inicial según la unidad y el rol del usuario.
+     */
+    public function homeRouteName(): string
+    {
+        $this->loadMissing(['rol', 'unidad']);
+
+        if ($this->unidad !== null && $this->unidad->codigo !== Unidad::CODIGO_CONTROL) {
+            return 'unidad.bandeja';
+        }
+
+        return match ($this->rol?->codigo) {
+            Rol::CODIGO_ADMIN => 'administrador.dashboard',
+            Rol::CODIGO_ENCARGADA => 'encargada.dashboard',
+            Rol::CODIGO_VENTANILLA => 'ventanilla.aperturas',
+            default => 'expedientes.bandeja',
+        };
+    }
+
+    /**
+     * URL de inicio correspondiente al usuario autenticado.
+     */
+    public function homeUrl(): string
+    {
+        return route($this->homeRouteName());
+    }
+
     public function rol(): BelongsTo
     {
         return $this->belongsTo(Rol::class, 'rol_id');

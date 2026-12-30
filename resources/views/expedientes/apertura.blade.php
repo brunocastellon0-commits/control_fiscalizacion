@@ -48,9 +48,11 @@
                                     <select id="naturaleza" x-model="form.naturaleza" required
                                         class="mt-1.5 w-full min-w-0 rounded-lg border border-gray-400 bg-white px-3.5 py-2.5 text-sm text-grafito outline-none transition focus:border-[#1E7A52] focus:ring-2 focus:ring-[#1E7A52]/15">
                                         <option value="" disabled>-- Seleccione área --</option>
-                                        <option value="JURISDICCIONAL">Jurisdiccional</option>
-                                        <option value="ADMINISTRATIVA">Administrativa</option>
+                                        <template x-for="n in naturalezas" :key="n.codigo">
+                                            <option :value="n.codigo" x-text="n.nombre"></option>
+                                        </template>
                                     </select>
+                                    <p class="mt-1 text-[11px] text-[#5F6963]">Define la naturaleza del expediente y el subtipo de ejecución aplicable; no depende del reglamento.</p>
                                 </div>
 
                                 <div class="min-w-0">
@@ -184,11 +186,18 @@
                                                    x-text="parte.tipo === 'DENUNCIANTE' ? 'Denunciante' : 'Denunciado'"></p>
                                             </div>
                                         </div>
-                                        <button type="button" @click="quitarParte(idx)" title="Quitar parte"
-                                                class="rounded-lg p-1.5 text-[#B53F12] transition hover:bg-[#FDE8E8]">
-                                            <i class="fa-solid fa-trash-can text-xs"></i>
-                                            <span class="sr-only">Quitar parte</span>
-                                        </button>
+                                        <div class="flex shrink-0 items-center gap-2">
+                                            <button type="button" @click="noConsigna(idx)"
+                                                    x-show="idx === 1 && parte.tipo === 'DENUNCIADO'"
+                                                    class="rounded-lg border border-[#F2C9C9] bg-white/85 px-2.5 py-1.5 text-[11px] font-semibold text-[#991B1B] transition hover:bg-[#FDE8E8]">
+                                                no consigna
+                                            </button>
+                                            <button type="button" @click="quitarParte(idx)" title="Quitar parte"
+                                                    class="rounded-lg p-1.5 text-[#B53F12] transition hover:bg-[#FDE8E8]">
+                                                <i class="fa-solid fa-trash-can text-xs"></i>
+                                                <span class="sr-only">Quitar parte</span>
+                                            </button>
+                                        </div>
                                     </div>
 
                                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -268,6 +277,7 @@
                 },
                 partes: [],
                 reglamentos: [],
+                naturalezas: [],
                 cargandoReglamentos: false,
                 errorReglamentos: false,
                 enviando: false,
@@ -284,6 +294,7 @@
                         const { ok, data } = await window.apiFetch('/api/reglamentos');
                         if (ok) {
                             this.reglamentos = data.data || [];
+                            this.naturalezas = data.naturalezas || [];
                         } else {
                             this.errorReglamentos = true;
                             window.apiToast('error', 'No se pudieron cargar los reglamentos.');
@@ -309,6 +320,12 @@
                     });
                 },
 
+                noConsigna(idx) {
+                    this.partes[idx].nombre_completo = 'NA';
+                    this.partes[idx].documento_identidad = 'NA';
+                    this.partes[idx].cargo_institucion = 'NA';
+                },
+
                 quitarParte(idx) {
                     if (this.partes.length > 1) {
                         this.partes.splice(idx, 1);
@@ -324,7 +341,7 @@
 
                 submit() {
                     if (!this.form.naturaleza) {
-                        window.apiToast('error', 'Seleccione el área del expediente (jurisdiccional o administrativa).');
+                        window.apiToast('error', 'Seleccione el área del expediente.');
                         return;
                     }
                     if (this.form.via === this.viaDistrital && !this.form.numero_hoja_ruta.trim()) {
@@ -377,11 +394,13 @@
                             window.apiToast('exito', 'Expediente registrado correctamente.');
 
                             if (boletaUrl) {
-                                window.imprimirPdf({
-                                    url: boletaUrl,
-                                    titulo: 'Boleta de recepción',
-                                    alCerrar: volverABandeja,
-                                });
+                                const enlace = document.createElement('a');
+                                enlace.href = boletaUrl;
+                                enlace.style.display = 'none';
+                                document.body.appendChild(enlace);
+                                enlace.click();
+                                enlace.remove();
+                                setTimeout(volverABandeja, 900);
                             } else {
                                 setTimeout(volverABandeja, 900);
                             }

@@ -106,7 +106,7 @@ it('impide desactivar o eliminar estados críticos o referenciados por transicio
     $estadoDestino = CatalogoEstado::factory()->create(['codigo' => 'ESTADO_DESTINO_ADMIN']);
     $creador = Usuario::factory()->create();
     $expediente = Expediente::create([
-        'nurej_code' => 'EST-'.fake()->unique()->numberBetween(100000, 999999),
+        'nured_code' => 'EST-'.fake()->unique()->numberBetween(100000, 999999),
         'via' => 'INGRESO_VERBAL',
         'reglamento_id' => Reglamento::factory()->create()->id,
         'estado_actual_id' => $estadoDestino->id,

@@ -86,7 +86,7 @@ function ctrAsignarBandeja(Expediente $expediente, Usuario $usuario, int $estado
 
 /**
  * Payload con el checklist completo de los requisitos activos de AC022
- * (semilla real: 3 requisitos, órdenes 1-3).
+ * (semilla real: 6 requisitos, órdenes 1-6).
  *
  * @return array<string, mixed>
  */
@@ -136,7 +136,7 @@ it('CTR-01: devuelve 200 con la estructura real de requisitos del reglamento', f
 
     $response = $this->getJson('/api/expedientes/'.$expediente->id.'/requisitos')
         ->assertOk()
-        ->assertJsonCount(3, 'data');
+        ->assertJsonCount(6, 'data');
 
     // Estructura REAL de CatalogoRequisitoResource (el contrato CTR-01 exige
     // campos que la BD no provee: ver reporte B1.1, decisión pendiente).
@@ -144,7 +144,7 @@ it('CTR-01: devuelve 200 con la estructura real de requisitos del reglamento', f
         'data' => [['id', 'descripcion', 'orden', 'es_critico', 'reglamento']],
     ]);
 
-    expect(array_column($response->json('data'), 'orden'))->toBe([1, 2, 3]);
+    expect(array_column($response->json('data'), 'orden'))->toBe([1, 2, 3, 4, 5, 6]);
 });
 
 // ─── CTR-02: POST /api/expedientes/{e}/evaluacion ───────────────────────────
@@ -184,7 +184,7 @@ it('CTR-02: 201 con resumen.resultado y evaluaciones ligadas al actuado (comport
         ->assertJsonStructure(['resumen' => ['resultado', 'requisitos_cumplidos', 'requisitos_faltantes', 'faltantes_criticos'], 'evaluaciones'])
         ->assertJsonPath('resumen.resultado', 'ACT_ADMISION')
         ->assertJsonPath('resumen.requisitos_faltantes', 0)
-        ->assertJsonCount(3, 'evaluaciones');
+        ->assertJsonCount(6, 'evaluaciones');
 
     // El contrato CTR-02 exige {resultado, actuado_id} a nivel raíz con 200;
     // la implementación real responde 201 con {resumen, evaluaciones} y el

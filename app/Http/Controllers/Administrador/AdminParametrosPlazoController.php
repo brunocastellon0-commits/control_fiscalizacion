@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Administrador;
 
 use App\Http\Controllers\Controller;
+use App\Models\CatalogoSubtipoPlazo;
 use App\Models\CatalogoTipoPlazo;
 use App\Models\ParametroPlazo;
 use App\Models\Reglamento;
@@ -33,6 +34,7 @@ class AdminParametrosPlazoController extends Controller
                 ->get(['codigo', 'nombre'])
                 ->map(fn (CatalogoTipoPlazo $tipo): array => ['codigo' => $tipo->codigo, 'nombre' => $tipo->nombre])
                 ->all(),
+            'subtipos_por_tipo' => CatalogoSubtipoPlazo::opcionesPorTipo(),
             'modos_calculo' => ParametroPlazo::MODOS,
         ]);
     }
@@ -102,13 +104,32 @@ class AdminParametrosPlazoController extends Controller
         $datos = $request->validate([
             'reglamento_id' => ['required', 'integer', 'exists:reglamentos,id'],
             'tipo_plazo' => ['required', 'string', CatalogoTipoPlazo::ruleActivo()],
-            'subtipo' => ['nullable', 'string', 'max:40'],
+            'subtipo' => [
+                'nullable',
+                'string',
+                'max:40',
+                Rule::exists('catalogo_subtipos_plazo', 'codigo')
+                    ->where('tipo_plazo', $request->input('tipo_plazo'))
+                    ->where('activo', true),
+            ],
             'modo_calculo' => ['required', 'string', Rule::in(ParametroPlazo::MODOS)],
             'dias_habiles' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'base_legal' => ['nullable', 'string', 'max:150'],
             'config' => ['nullable', 'array'],
             'activo' => ['sometimes', 'boolean'],
         ]);
+
+        $subtiposActivos = CatalogoSubtipoPlazo::query()
+            ->activos()
+            ->where('tipo_plazo', $datos['tipo_plazo'])
+            ->pluck('codigo')->all();
+
+        if ($subtiposActivos !== [] && empty($datos['subtipo'])) {
+            throw ValidationException::withMessages(['subtipo' => 'Este tipo de plazo requiere seleccionar un subtipo del catálogo.']);
+        }
+        if ($subtiposActivos === [] && ! empty($datos['subtipo'])) {
+            throw ValidationException::withMessages(['subtipo' => 'Este tipo de plazo no admite subtipo.']);
+        }
 
         if (($datos['modo_calculo'] ?? null) === ParametroPlazo::MODO_DIAS_HABILES && empty($datos['dias_habiles'])) {
             throw ValidationException::withMessages(['dias_habiles' => 'Los días hábiles son obligatorios cuando el modo de cálculo es por días hábiles.']);

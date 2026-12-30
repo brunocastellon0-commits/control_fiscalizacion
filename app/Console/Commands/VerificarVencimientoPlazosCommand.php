@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\ArchivoPorAbandonoService;
+use App\Services\DescargoFinancieroService;
 use App\Services\MarcarPlazosVencidosService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -22,12 +23,15 @@ class VerificarVencimientoPlazosCommand extends Command
     public function handle(
         ArchivoPorAbandonoService $archivoPorAbandonoService,
         MarcarPlazosVencidosService $marcarPlazosVencidosService,
+        DescargoFinancieroService $descargoFinancieroService,
     ): int {
         $archivados = $archivoPorAbandonoService->archivarVencidos();
         $marcados = $marcarPlazosVencidosService->marcarVencidos();
+        $descargosVencidos = $descargoFinancieroService->cerrarDescargosVencidos();
 
         $this->info("Archivo automático ejecutado: {$archivados} expediente(s) archivado(s) por abandono.");
         $this->info("Plazos internos marcados como fuera de plazo: {$marcados}.");
+        $this->info("Fases de descargos vencidas cerradas: {$descargosVencidos}.");
 
         return self::SUCCESS;
     }

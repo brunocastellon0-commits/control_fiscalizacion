@@ -62,22 +62,31 @@ class DocumentoPdfService
     /**
      * Logo institucional usado en la recepción y en la ficha de sorteo.
      *
-     * DomPDF sin GD solo puede incrustar JPEG; por eso se mantiene una copia
-     * JPEG del logo y se usa en servidores sin la extensión GD.
+     * Usa el mismo logo del login. DomPDF sin GD no procesa PNG, por eso
+     * se prioriza JPG/SVG cuando GD no está disponible.
      */
     public function logoLoginBase64(): ?string
     {
         $usaGd = extension_loaded('gd');
 
-        $ruta = public_path($usaGd ? 'images/logo-login.png' : 'images/logo-login.jpg');
+        $candidatos = $usaGd
+            ? [
+                ['ruta' => public_path('images/logo-login.png'), 'mime' => 'image/png'],
+                ['ruta' => public_path('images/logo-login.jpg'), 'mime' => 'image/jpeg'],
+            ]
+            : [
+                // DomPDF sin GD no procesa PNG.
+                ['ruta' => public_path('images/logo-login.jpg'), 'mime' => 'image/jpeg'],
+                ['ruta' => public_path('images/escudo-cm.svg'), 'mime' => 'image/svg+xml'],
+            ];
 
-        if (! is_file($ruta)) {
-            return null;
+        foreach ($candidatos as $candidato) {
+            if (is_file($candidato['ruta'])) {
+                return 'data:'.$candidato['mime'].';base64,'.base64_encode((string) file_get_contents($candidato['ruta']));
+            }
         }
 
-        $mime = $usaGd ? 'image/png' : 'image/jpeg';
-
-        return 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($ruta));
+        return null;
     }
 
     /**
@@ -86,7 +95,7 @@ class DocumentoPdfService
     public function qrBase64(string $contenido, int $tamano = 240): string
     {
         $renderer = new ImageRenderer(
-            new RendererStyle($tamano, 2),
+            new RendererStyle($tamano, 1),
             new SvgImageBackEnd,
         );
 
@@ -101,15 +110,23 @@ class DocumentoPdfService
 
     /**
      * URL pública firmada que permite verificar la constancia impresa.
+     *
+     * La firma se calcula sobre la ruta relativa para que no deje de ser
+     * válida cuando el documento se abre desde otro host o esquema. El origen
+     * que se imprime en el QR se toma de la configuración pública.
      */
     public function urlVerificacion(Expediente $expediente, string $tipo): string
     {
         $this->etiquetaTipoDocumento($tipo);
 
-        return URL::signedRoute('documentos.verificar', [
+        $rutaFirmada = URL::signedRoute('documentos.verificar', [
             'nured' => $expediente->nured_code,
             'tipo' => $tipo,
-        ]);
+        ], absolute: false);
+
+        $origen = (string) (config('app.document_verification_url') ?: config('app.url'));
+
+        return rtrim($origen, '/').$rutaFirmada;
     }
 
     /**

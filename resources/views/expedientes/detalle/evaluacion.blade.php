@@ -1,17 +1,21 @@
 <div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden">
     <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro flex items-center justify-between gap-2">
-        <h3 class="text-sm font-bold text-grafito uppercase"><i class="fa-solid fa-clipboard-check text-verde-institucional mr-2"></i> Evaluación de admisibilidad</h3>
-        <button type="button" @click="cargarRequisitos()" class="text-xs text-verde-profundo hover:underline"
+        <button type="button" @click="evaluacionAbierta = !evaluacionAbierta" class="flex items-center gap-2 min-w-0 text-left">
+            <i class="fa-solid fa-chevron-right text-xs text-gris transition-transform" :class="evaluacionAbierta ? 'rotate-90' : ''"></i>
+            <h3 class="text-sm font-bold text-grafito uppercase"><i class="fa-solid fa-clipboard-check text-verde-institucional mr-2"></i> Evaluación de admisibilidad</h3>
+        </button>
+        <button type="button" @click="cargarRequisitos()" class="text-xs text-verde-profundo hover:underline shrink-0"
             x-show="!cargandoRequisitos && pasoEditable()">
             <i class="fa-solid fa-rotate-right mr-1"></i>Actualizar
         </button>
     </div>
 
-    <div class="border-b border-gris-claro bg-gris-claro/50 px-4 py-2 text-[11px] leading-snug text-gris">
-        <i class="fa-solid fa-circle-info mr-1.5 text-verde-institucional"></i>Revise los requisitos según el reglamento de la causa. El sistema determina admisión, observación o rechazo y el actuado documenta la decisión con un único PDF.
-    </div>
+    <div x-show="evaluacionAbierta" x-transition>
+        <div class="border-b border-gris-claro bg-gris-claro/50 px-4 py-2 text-[11px] leading-snug text-gris">
+            <i class="fa-solid fa-circle-info mr-1.5 text-verde-institucional"></i>Revise los requisitos según el reglamento de la causa. El sistema determina admisión, observación o rechazo y el actuado documenta la decisión con un único PDF.
+        </div>
 
-    <div class="p-4 space-y-4">
+        <div class="p-4 space-y-4">
         <template x-if="resultadoEvaluacionGuardado() || pasoCompletado('admisibilidad')">
             <p class="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs font-semibold text-green-800">
                 <i class="fa-solid fa-lock mr-1"></i> Evaluación registrada. Los requisitos se muestran tal como se guardaron y no pueden modificarse.
@@ -166,6 +170,14 @@
                             ? 'Marque los requisitos que se cumplen. El sistema determinará el resultado según la configuración.'
                             : 'Evaluación conservada para la trazabilidad del expediente.')"></p>
                     <div class="flex flex-wrap items-center gap-2">
+                        <template x-if="!esEncargada() && estadoCodigo() === 'EN_EVALUACION'">
+                            <button type="button" @click="abrirModalComplementacionDenuncia()"
+                                title="Registra documentacion complementaria presentada por el denunciante durante la evaluacion"
+                                class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-verde-profundo text-verde-profundo text-sm font-semibold hover:bg-verde-profundo/5 transition">
+                                <i class="fa-solid fa-file-circle-plus"></i>
+                                <span>Complementaci&oacute;n de denuncia</span>
+                            </button>
+                        </template>
                         <button type="submit" x-show="esEvaluacionEditable()" :disabled="!puedeGuardarEvaluacion()"
                             :title="motivoGuardadoEvaluacion() || 'Registrar la evaluación'"
                             class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-verde-profundo text-white text-sm font-semibold hover:bg-verde-institucional transition disabled:cursor-not-allowed disabled:opacity-50">
@@ -188,5 +200,6 @@
                 </template>
             </form>
         </template>
+    </div>
     </div>
 </div>

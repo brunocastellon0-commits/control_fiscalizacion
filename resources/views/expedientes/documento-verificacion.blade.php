@@ -250,10 +250,14 @@
                             <th>Fecha de emisión</th>
                             <td>{{ $fechaEmision?->format('d/m/Y H:i') ?? 'Sin registro' }}</td>
                         </tr>
+                        <tr>
+                            <th>Estado del trámite</th>
+                            <td>{{ $estadoTramite ?? 'En trámite' }}</td>
+                        </tr>
                     </table>
 
                     <p class="privacidad">
-                        Esta página solo muestra datos de identificación del documento y no expone información personal del expediente.
+                        Esta página solo muestra datos de identificación del documento y el estado general del trámite. No expone información personal del expediente.
                     </p>
                 </div>
             @else

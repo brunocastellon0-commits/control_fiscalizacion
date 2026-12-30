@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\IndexReglamentosRequest;
 use App\Http\Resources\ReglamentoResource;
+use App\Models\CatalogoSubtipoPlazo;
 use App\Models\Expediente;
 use App\Models\Reglamento;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -23,6 +24,7 @@ class ReglamentoController extends Controller
             ->orderBy('codigo')
             ->get();
 
-        return ReglamentoResource::collection($reglamentos);
+        return ReglamentoResource::collection($reglamentos)
+            ->additional(['naturalezas' => CatalogoSubtipoPlazo::optionsNaturalezaExpediente()]);
     }
 }

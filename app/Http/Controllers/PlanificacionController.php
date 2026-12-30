@@ -30,6 +30,7 @@ class PlanificacionController extends Controller
             descripcion: $request->input('descripcion') ?? '',
             fechaLimitePropuesta: $request->input('fecha_limite_propuesta'),
             adjunto: $request->file('adjunto'),
+            diasHabilesPropuestos: $request->integer('dias_habiles_propuestos') ?: null,
         );
 
         return (new ActuadoResource($this->cargarRelaciones($actuado)))->response()->setStatusCode(201);

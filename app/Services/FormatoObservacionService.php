@@ -86,7 +86,7 @@ class FormatoObservacionService
             ->latest('id')
             ->first();
 
-        return [
+        return array_merge($this->documentoPdf->datosInstitucionales(), [
             'expediente' => $expediente,
             'actuado' => $actuado,
             'detalleObservacion' => $contenido['detalle_observacion']
@@ -98,9 +98,13 @@ class FormatoObservacionService
                 $actuado->id,
                 $actuado->hash_actuado,
             ]),
-            'logo' => $this->documentoPdf->logoBase64(),
+            'logo' => $this->documentoPdf->logoLoginBase64(),
+            'qr' => null,
+            'urlVerificacion' => '',
+            'etiquetaTipoDocumento' => 'Formato de observación',
+            'fechaDocumento' => $actuado->fecha_hora ?? now(),
             'generadoEn' => now(),
-        ];
+        ]);
     }
 
     private function nombreFormato(Expediente $expediente): string

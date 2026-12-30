@@ -1,6 +1,6 @@
-﻿<div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden" x-show="seccionActiva === 'resumen'" x-cloak>
-    <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro">
-        <h3 class="text-sm font-bold text-grafito uppercase"><i class="fa-solid fa-circle-info text-verde-institucional mr-2"></i> Información general</h3>
+<div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden" x-show="seccionActiva === 'resumen'" x-cloak>
+    <div class="bg-[#0F4C3A] px-4 py-2 border-b border-[#0F4C3A]">
+        <h3 class="text-xs font-bold text-white uppercase tracking-wide"><i class="fa-solid fa-circle-info text-white/85 mr-2"></i> Información general</h3>
     </div>
     <dl class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
         <div>
@@ -37,8 +37,8 @@
 
 <div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden"
     x-show="seccionActiva === 'resumen' || seccionActiva === 'partes'" x-cloak>
-    <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro">
-        <h3 class="text-sm font-bold text-grafito uppercase"><i class="fa-solid fa-users text-verde-institucional mr-2"></i> Partes procesales</h3>
+    <div class="bg-[#0F4C3A] px-4 py-2 border-b border-[#0F4C3A]">
+        <h3 class="text-xs font-bold text-white uppercase tracking-wide"><i class="fa-solid fa-users text-white/85 mr-2"></i> Partes procesales</h3>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-gris-claro">
         <template x-for="tipo in ['DENUNCIANTE', 'DENUNCIADO']" :key="tipo">

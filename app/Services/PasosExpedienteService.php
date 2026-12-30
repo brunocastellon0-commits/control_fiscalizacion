@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Expediente;
+use App\Models\Plazo;
 
 /**
  * Deriva el estado de los pasos del workstation a partir del estado procesal
@@ -92,6 +93,10 @@ class PasosExpedienteService
     {
         $estado = $expediente->estadoActual?->codigo ?? '';
         $actuados = $this->codigosActuados($expediente);
+        $esAc055 = $expediente->reglamento?->codigo === DescargoFinancieroService::REGLAMENTO_AC055;
+        $plazoDescargos = $esAc055
+            ? Plazo::query()->where('expediente_id', $expediente->id)->where('tipo_plazo', 'DESCARGOS')->latest('id')->first()
+            : null;
 
         $admision = in_array('ACT_ADMISION', $actuados, true)
             || in_array('ACT_RESOLUCION_REVOCA_RECHAZO', $actuados, true)
@@ -104,6 +109,12 @@ class PasosExpedienteService
             || in_array($estado, self::ESTADOS_EVALUACION, true);
         $planificacionAprobada = in_array('ACT_VISTO_BUENO_PLANIFICACION', $actuados, true)
             || in_array($estado, self::ESTADOS_POST_PLANIFICACION, true);
+        $comunicoHallazgos = in_array(DescargoFinancieroService::CODIGO_ACT_COMUNICACION, $actuados, true);
+        $ejecucionCompletada = $esAc055 && $comunicoHallazgos;
+        $descargosCompletados = $plazoDescargos !== null && (
+            in_array($plazoDescargos->estado, ['CUMPLIDO', 'VENCIDO'], true)
+            || $plazoDescargos->fecha_limite->lt(today())
+        );
         $informeFinal = $this->tieneInformeFinal($actuados, $estado);
         $cerrado = $informeFinal && (in_array('ACT_REPARTO_INSTITUCIONAL', $actuados, true)
             || in_array($estado, self::ESTADOS_FINALES, true));
@@ -149,7 +160,7 @@ class PasosExpedienteService
                 4,
                 'Ejecución',
                 'Investigación y descargos',
-                $informeFinal ? 'completado'
+                ($informeFinal || $ejecucionCompletada) ? 'completado'
                     : ($planificacionAprobada && in_array($estado, self::ESTADOS_EJECUCION, true) ? 'activo' : 'bloqueado'),
                 $mensajeBloqueoEjecucion
             ),
@@ -163,6 +174,26 @@ class PasosExpedienteService
                 'Primero debe registrar el informe final de la investigación para habilitar el cierre.'
             ),
         ];
+
+        if ($esAc055) {
+            $pasos[3]['descripcion'] = 'Investigación y evidencias';
+            $pasos[3]['estado'] = $ejecucionCompletada ? 'completado'
+                : ($planificacionAprobada && in_array($estado, self::ESTADOS_EJECUCION, true) ? 'activo' : 'bloqueado');
+            $pasoDescargos = $this->paso(
+                'descargos',
+                5,
+                'Descargos',
+                'Comunicación y plazo de 5 días hábiles',
+                $descargosCompletados ? 'completado'
+                    : ($comunicoHallazgos ? 'activo' : 'bloqueado'),
+                'Primero debe concluir la ejecución y comunicar los hallazgos.'
+            );
+            array_splice($pasos, 4, 0, [$pasoDescargos]);
+            $pasos[5]['numero'] = 6;
+            $pasos[5]['estado'] = $informeFinal ? ($cerrado ? 'completado' : 'activo')
+                : ($descargosCompletados ? 'activo' : 'bloqueado');
+            $pasos[5]['mensaje_bloqueo'] = $descargosCompletados ? null : 'La fase de descargos debe concluir antes del informe final.';
+        }
 
         if ($estado === 'REMITIDO_UNIDAD_EXTERNA') {
             foreach ($pasos as $indice => $paso) {

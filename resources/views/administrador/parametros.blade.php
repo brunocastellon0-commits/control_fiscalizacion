@@ -54,9 +54,16 @@
             <h3 class="text-lg font-bold mb-4" x-text="form.id ? 'Editar parámetro' : 'Nuevo parámetro'"></h3>
             <form @submit.prevent="guardar()" class="space-y-3">
                 <div class="grid grid-cols-2 gap-3">
-                    <div><label class="block text-xs font-medium mb-1">Tipo de plazo *</label><select x-model="form.tipo_plazo" class="w-full border rounded-lg px-3 py-2 text-sm"><template x-for="t in tiposPlazo" :key="t.codigo"><option :value="t.codigo" x-text="t.nombre"></option></template></select></div>
-                    <div><label class="block text-xs font-medium mb-1">Subtipo</label><input x-model="form.subtipo" class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Opcional"></div>
+                    <div><label class="block text-xs font-medium mb-1">Tipo de plazo *</label><select x-model="form.tipo_plazo" @change="onTipoChange()" class="w-full border rounded-lg px-3 py-2 text-sm"><template x-for="t in tiposPlazo" :key="t.codigo"><option :value="t.codigo" x-text="t.nombre"></option></template></select></div>
+                    <div>
+                        <label class="block text-xs font-medium mb-1">Subtipo <span x-show="subtiposDisponibles.length">*</span></label>
+                        <select x-model="form.subtipo" :required="subtiposDisponibles.length > 0" class="w-full border rounded-lg px-3 py-2 text-sm">
+                            <option value="" x-text="subtiposDisponibles.length ? '-- Seleccione subtipo --' : 'No aplica'"></option>
+                            <template x-for="s in subtiposDisponibles" :key="s.codigo"><option :value="s.codigo" x-text="s.nombre"></option></template>
+                        </select>
+                    </div>
                 </div>
+                <p class="text-xs text-slate-500" x-show="subtiposDisponibles.length">El subtipo se define desde la naturaleza del expediente (administrada en “Tipos de plazo”), no desde el reglamento.</p>
                 <div class="grid grid-cols-2 gap-3">
                     <div><label class="block text-xs font-medium mb-1">Modo de cálculo *</label><select x-model="form.modo_calculo" class="w-full border rounded-lg px-3 py-2 text-sm"><template x-for="m in modosCalculo" :key="m"><option :value="m" x-text="m"></option></template></select></div>
                     <div><label class="block text-xs font-medium mb-1">Días hábiles <span x-show="form.modo_calculo==='DIAS_HABILES'">*</span></label><input type="number" min="1" x-model="form.dias_habiles" class="w-full border rounded-lg px-3 py-2 text-sm" :required="form.modo_calculo==='DIAS_HABILES'"></div>
@@ -74,13 +81,15 @@ function parametrosAdmin(){
     const params = new URLSearchParams(window.location.search);
     return {
         reglamentoId: params.get('reglamento_id') || '',
-        reglamentos:[], items:[], tiposPlazo:[], modosCalculo:['DIAS_HABILES','FECHA_MPA'],
+        reglamentos:[], items:[], tiposPlazo:[], subtiposPorTipo:{}, modosCalculo:['DIAS_HABILES','FECHA_MPA'],
         cargando:false, error:null, modal:false,
         form:{id:null,tipo_plazo:null,subtipo:'',modo_calculo:'DIAS_HABILES',dias_habiles:1,base_legal:'',activo:true},
         get reglamentoCongelado(){ const r=this.reglamentos.find(x=>String(x.id)===String(this.reglamentoId)); return !!(r && r.esta_congelado); },
+        get subtiposDisponibles(){ return this.subtiposPorTipo[this.form.tipo_plazo] || []; },
+        onTipoChange(){ this.form.subtipo = ''; },
         async init(){ await this.cargarReglamentos(); if(this.reglamentoId) await this.cargar(); },
         async cargarReglamentos(){ const {ok,data}=await window.apiFetch('/api/admin/reglamentos?per_page=200'); if(ok){ this.reglamentos=data.data||[]; } },
-        async cargar(){ if(!this.reglamentoId){ this.items=[]; return; } this.cargando=true; this.error=null; try{ const {ok,data}=await window.apiFetch(`/api/admin/parametros-plazo?reglamento_id=${this.reglamentoId}`); if(!ok) throw new Error(data?.message||'Error'); this.items=data.data||[]; this.tiposPlazo=data.tipos_plazo||this.tiposPlazo; this.modosCalculo=data.modos_calculo||this.modosCalculo; } catch(e){ this.error=e.message; } finally { this.cargando=false; } },
+        async cargar(){ if(!this.reglamentoId){ this.items=[]; return; } this.cargando=true; this.error=null; try{ const {ok,data}=await window.apiFetch(`/api/admin/parametros-plazo?reglamento_id=${this.reglamentoId}`); if(!ok) throw new Error(data?.message||'Error'); this.items=data.data||[]; this.tiposPlazo=data.tipos_plazo||this.tiposPlazo; this.subtiposPorTipo=data.subtipos_por_tipo||{}; this.modosCalculo=data.modos_calculo||this.modosCalculo; } catch(e){ this.error=e.message; } finally { this.cargando=false; } },
         abrirCrear(){ this.form={id:null,tipo_plazo:this.tiposPlazo[0]?.codigo||null,subtipo:'',modo_calculo:'DIAS_HABILES',dias_habiles:1,base_legal:'',activo:true}; this.modal=true; },
         abrirEditar(p){ this.form={id:p.id,tipo_plazo:p.tipo_plazo,subtipo:p.subtipo||'',modo_calculo:p.modo_calculo||'DIAS_HABILES',dias_habiles:p.dias_habiles,base_legal:p.base_legal||'',activo:!!p.activo}; this.modal=true; },
         async guardar(){ this.error=null; try{ const body={...this.form, reglamento_id:Number(this.reglamentoId), subtipo:this.form.subtipo||null, dias_habiles:this.form.dias_habiles===''?null:Number(this.form.dias_habiles)}; const url=this.form.id?`/api/admin/parametros-plazo/${this.form.id}`:'/api/admin/parametros-plazo'; const {ok,data}=await window.apiFetch(url,{method:this.form.id?'PUT':'POST', body}); if(!ok) throw new Error(data?.message||Object.values(data?.errors||{}).flat()[0]||'Error'); this.modal=false; if(window.apiToast) window.apiToast('exito', data.message||'Guardado'); await this.cargar(); } catch(e){ this.error=e.message; } },

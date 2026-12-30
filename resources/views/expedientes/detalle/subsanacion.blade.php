@@ -1,4 +1,4 @@
-<div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-hidden"
+<div class="bg-white rounded-xl border border-gris-claro shadow-sm overflow-border border-verde-institucional/50"
     x-show="estadoCodigo() === 'EN_SUBSANACION' && catalogoActuados.some(c => c.codigo === 'ACT_SUBSANACION_ACEPTADA')"
     x-cloak>
     <div class="bg-gris-claro px-4 py-3 border-b border-gris-claro flex items-center justify-between gap-2">

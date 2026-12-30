@@ -272,7 +272,11 @@
 
                 <!-- Contenido -->
                 <main class="flex-1 bg-gris-claro">
-                    @include('layouts.breadcrumb')
+                    @hasSection('acciones')
+                        <div class="px-6 pt-4 flex justify-end" x-data="{}">
+                            @yield('acciones')
+                        </div>
+                    @endif
 
                     @yield('contenido')
                 </main>

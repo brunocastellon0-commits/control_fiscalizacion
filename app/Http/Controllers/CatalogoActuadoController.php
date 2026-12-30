@@ -61,7 +61,11 @@ class CatalogoActuadoController extends Controller
         });
 
         if ($request->filled('estado_origen_id')) {
-            $query->where('estado_origen_id', (int) $request->input('estado_origen_id'));
+            $estadoOrigenId = (int) $request->input('estado_origen_id');
+            $query->where(function ($q) use ($estadoOrigenId) {
+                $q->where('estado_origen_id', $estadoOrigenId)
+                    ->orWhereNull('estado_origen_id');
+            });
         }
 
         return CatalogoActuadoResource::collection($query->get());

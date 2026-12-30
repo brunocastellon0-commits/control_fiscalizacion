@@ -11,13 +11,14 @@ return new class extends Migration
         Schema::table('plazos', function (Blueprint $table): void {
             if (! Schema::hasColumn('plazos', 'reglamento_version_id')) {
                 $table->unsignedSmallInteger('reglamento_version_id')->nullable()->after('parametro_plazo_id');
-                $table->foreign('reglamento_version_id')->references('id')->on('reglamentos')->nullOnDelete();
+                $table->foreign('reglamento_version_id', 'plazos_reglamento_version_id_foreign')
+                    ->references('id')->on('reglamentos')->nullOnDelete();
             }
             if (! Schema::hasColumn('plazos', 'fecha_limite_origen')) {
                 $table->string('fecha_limite_origen', 30)->nullable()->after('fecha_limite');
             }
             if (! Schema::hasColumn('plazos', 'config_snapshot')) {
-                $table->json('config_snapshot')->nullable()->after('fecha_limite_origen');
+                $table->json('config_snapshot')->nullable();
             }
         });
     }

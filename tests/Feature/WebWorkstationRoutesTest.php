@@ -1,21 +1,52 @@
 <?php
 
 use App\Models\Rol;
+use App\Models\Unidad;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\Hash;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 
-function paso1WebCrearUsuarioActivo(string $rolCodigo, string $username): Usuario
+function paso1WebCrearUsuarioActivo(string $rolCodigo, string $username, string $unidadCodigo = Unidad::CODIGO_CONTROL): Usuario
 {
-    return Usuario::factory()->create([
+    $factory = Usuario::factory();
+
+    if ($unidadCodigo !== Unidad::CODIGO_CONTROL) {
+        $factory = $factory->deUnidad($unidadCodigo);
+    }
+
+    return $factory->create([
         'username' => $username,
         'password_hash' => Hash::make('password'),
         'activo' => true,
         'rol_id' => Rol::factory()->create(['codigo' => $rolCodigo])->id,
     ]);
 }
+
+it('redirige la raíz al login cuando no hay sesión web', function () {
+    get('/')->assertRedirect(route('login'));
+
+    get('/login')->assertOk();
+});
+
+it('redirige a usuarios autenticados desde raíz y login hacia su bandeja sin bucles', function (string $rolCodigo, string $unidadCodigo, string $rutaEsperada) {
+    $usuario = paso1WebCrearUsuarioActivo($rolCodigo, 'user_'.strtolower($rolCodigo), $unidadCodigo);
+    $destino = route($rutaEsperada);
+
+    actingAs($usuario)->get('/')->assertRedirect($destino);
+    actingAs($usuario)->get('/login')->assertRedirect($destino);
+    actingAs($usuario)->get($destino)->assertOk();
+})->with([
+    'administrador' => [Rol::CODIGO_ADMIN, Unidad::CODIGO_CONTROL, 'administrador.dashboard'],
+    'encargada' => [Rol::CODIGO_ENCARGADA, Unidad::CODIGO_CONTROL, 'encargada.dashboard'],
+    'ventanilla' => [Rol::CODIGO_VENTANILLA, Unidad::CODIGO_CONTROL, 'ventanilla.aperturas'],
+    'tecnico' => [Rol::CODIGO_TECNICO, Unidad::CODIGO_CONTROL, 'expedientes.bandeja'],
+    'auditor juridico' => [Rol::CODIGO_AUD_JURIDICO, Unidad::CODIGO_CONTROL, 'expedientes.bandeja'],
+    'auditor financiero' => [Rol::CODIGO_AUD_FINANCIERO, Unidad::CODIGO_CONTROL, 'expedientes.bandeja'],
+    'unidad externa' => [Rol::CODIGO_FUNCIONARIO_TRANSPARENCIA, 'TRANSPARENCIA', 'unidad.bandeja'],
+    'ventanilla distrital' => [Rol::CODIGO_VENTANILLA, 'REPRESENTACION_DISTRITAL', 'unidad.bandeja'],
+]);
 
 it('redirige a la vista de login cuando no hay sesión web', function () {
     get('/expedientes')->assertRedirect(route('login'));

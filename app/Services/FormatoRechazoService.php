@@ -86,7 +86,7 @@ class FormatoRechazoService
             ->latest('id')
             ->first();
 
-        return [
+        return array_merge($this->documentoPdf->datosInstitucionales(), [
             'expediente' => $expediente,
             'actuado' => $actuado,
             'documentoAdjunto' => $actuado->adjuntos->first(),
@@ -100,9 +100,13 @@ class FormatoRechazoService
                 $actuado->id,
                 $actuado->hash_actuado,
             ]),
-            'logo' => $this->documentoPdf->logoBase64(),
+            'logo' => $this->documentoPdf->logoLoginBase64(),
+            'qr' => null,
+            'urlVerificacion' => '',
+            'etiquetaTipoDocumento' => 'Formato de rechazo',
+            'fechaDocumento' => $actuado->fecha_hora ?? now(),
             'generadoEn' => now(),
-        ];
+        ]);
     }
 
     /**

@@ -31,6 +31,9 @@ class RechazarSubsanacionRequest extends FormRequest
     {
         return [
             'documentos.required' => 'Debe adjuntar el PDF del documento de rechazo o de lo presentado.',
+            'documentos.*.archivo.required' => 'Debe adjuntar el archivo PDF.',
+            'documentos.*.archivo.file' => 'El archivo no se pudo cargar. Verifique que sea un PDF válido.',
+            'documentos.*.archivo.uploaded' => 'No se pudo subir el archivo. Verifique que sea un PDF válido y que no supere el tamaño permitido por el servidor.',
             'documentos.*.archivo.mimes' => 'Cada documento debe estar en formato PDF.',
             'documentos.*.archivo.max' => 'Cada PDF no puede superar los 10 MB.',
         ];

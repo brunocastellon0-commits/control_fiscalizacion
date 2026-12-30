@@ -42,13 +42,17 @@ class CaratulaRecepcionService
             (string) $funcionario->id,
         ]);
 
-        $contenido = $this->documentoPdf->renderizar('expedientes.caratula-pdf', [
+        $contenido = $this->documentoPdf->renderizar('expedientes.caratula-pdf', array_merge($this->documentoPdf->datosInstitucionales(), [
             'expediente' => $expediente,
             'sello' => $sello,
-            'logo' => $this->documentoPdf->logoBase64(),
+            'logo' => $this->documentoPdf->logoLoginBase64(),
             'generadoPor' => trim(($funcionario->nombres ?? '').' '.($funcionario->apellidos ?? '')),
             'generadoEn' => now(),
-        ]);
+            'qr' => null,
+            'urlVerificacion' => '',
+            'etiquetaTipoDocumento' => 'Carátula oficial - Foja Cero',
+            'fechaDocumento' => now(),
+        ]));
 
         return $this->adjuntoService->guardarContenidoParaActuado(
             actuado: $actuado,

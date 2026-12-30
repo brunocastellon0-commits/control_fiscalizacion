@@ -62,7 +62,7 @@
 
                 <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
                     <div class="xl:col-span-2 flex flex-col gap-6">
-                        <div x-show="pasoActivo === 'recepcion'">
+                        <div x-show="pasoActivo === 'recepcion'" class="flex flex-col gap-6">
                             @include('expedientes.detalle.recepcion')
                         </div>
 
@@ -83,6 +83,10 @@
                                     <div>@include('expedientes.detalle.ejecucion')</div>
                                 </template>
 
+                                <template x-if="pasoActivo === 'descargos'">
+                                    <div>@include('expedientes.detalle.descargos')</div>
+                                </template>
+
                                 <template x-if="pasoActivo === 'cierre'">
                                     <div>@include('expedientes.detalle.cierre')</div>
                                 </template>
@@ -94,7 +98,7 @@
                         </template>
 
                         <template x-if="estadoCodigo() === 'EN_SUBSANACION' && catalogoActuados.some(c => c.codigo === 'ACT_SUBSANACION_ACEPTADA')">
-                            <div>@include('expedientes.detalle.subsanacion')</div>
+                            <div id="tarjeta-subsanacion" class="ring-2 ring-verde-institucional/20 rounded-xl">@include('expedientes.detalle.subsanacion')</div>
                         </template>
 
                         <div>@include('expedientes.detalle.historial-actuados')</div>
@@ -187,6 +191,54 @@
                 </form>
             </div>
         </div>
+
+        <div x-show="modalRechazoRemitidoOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4" x-cloak>
+            <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-gris-claro">
+                <div class="bg-verde-institucional px-5 py-3.5 flex justify-between items-center border-b border-verde-institucional/80">
+                    <h3 class="font-bold text-sm text-white uppercase">
+                        <i class="fa-solid fa-circle-check mr-2"></i> Rechazo remitido a la Encargada
+                    </h3>
+                </div>
+                <div class="p-5 space-y-4">
+                    <p class="text-sm text-grafito leading-relaxed">
+                        El rechazo ha sido registrado correctamente y el expediente fue remitido a la Encargada de la unidad para su conocimiento y gestión correspondiente.
+                    </p>
+                    <p class="text-sm text-grafito leading-relaxed">
+                        A partir de este momento, usted ya no cuenta con acciones pendientes sobre este expediente en su bandeja de trabajo.
+                    </p>
+                    <div class="flex justify-end pt-3 border-t border-gris-claro">
+                        <button type="button" @click="window.location.href = '/operativo/historial'"
+                            class="px-4 py-2 rounded-lg bg-verde-institucional text-white text-xs font-semibold hover:bg-verde-institucional/90">
+                            <i class="fa-solid fa-clock-rotate-left mr-1"></i> Ir al historial de expedientes
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div x-show="modalObservacionRegistradaOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4" x-cloak>
+            <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-gris-claro">
+                <div class="bg-verde-institucional px-5 py-3.5 flex justify-between items-center border-b border-verde-institucional/80">
+                    <h3 class="font-bold text-sm text-white uppercase">
+                        <i class="fa-solid fa-circle-check mr-2"></i> Observación registrada
+                    </h3>
+                </div>
+                <div class="p-5 space-y-4">
+                    <p class="text-sm text-grafito leading-relaxed">
+                        La observación ha sido registrada correctamente. El expediente queda en espera de la subsanación por parte del interesado.
+                    </p>
+                    <p class="text-sm text-grafito leading-relaxed">
+                        El plazo para presentar la subsanación es de <span class="font-semibold">3 días hábiles</span>.
+                    </p>
+                    <div class="flex justify-end pt-3 border-t border-gris-claro">
+                        <button type="button" @click="modalObservacionRegistradaOpen = false"
+                            class="px-4 py-2 rounded-lg bg-verde-institucional text-white text-xs font-semibold hover:bg-verde-institucional/90">
+                            <i class="fa-solid fa-check mr-1"></i> Entendido
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -235,7 +287,9 @@
                 archivoActuado: null,
                 forzarRechazo: false,
 
-                // Impugnación (RN-08): el rechazo se remite automáticamente a la Encargada
+                // Impugnación (RN-08): remisión del PDF por el operador y resolución por la Encargada
+                formImpugnacion: { descripcion: 'Impugnación presentada por el ciudadano dentro del plazo de 1 día hábil.' },
+                archivoImpugnacion: null,
                 formResolucion: { justificacion: '' },
                 archivoResolucion: null,
 
@@ -251,7 +305,7 @@
                 // Planificación (paso 3)
                 submittingPlanificacion: false,
                 errorPlanificacion: null,
-                formPlanificacion: { descripcion: '', fecha_limite_propuesta: '' },
+                formPlanificacion: { descripcion: '', dias_habiles_propuestos: null },
                 archivoPlanificacion: null,
                 submittingVistoBuenoPlanificacion: false,
                 formVistoBuenoPlanificacion: { descripcion: '' },
@@ -264,6 +318,11 @@
                 submittingAmpliacion: false,
                 formAmpliacion: { justificacion: '' },
                 archivoAmpliacion: null,
+                modalAmpliacionEnviadaOpen: false,
+                mensajeAmpliacionEnviada: '',
+                submittingAprobarAmpliacion: false,
+                modalAmpliacionAprobadaOpen: false,
+                mensajeAmpliacionAprobada: '',
                 submittingDescargos: false,
                 formDescargos: { comunicar: { descripcion: '' }, recibir: { descripcion: '' } },
                 archivoComunicacion: null,
@@ -285,6 +344,13 @@
                 enmiendaActuadoObjetivo: null,
                 formEnmiendaActuado: { descripcion: '', motivo: '' },
                 archivoEnmiendaActuado: null,
+
+                // Rechazo remitido a Encargada (cierre de trabajo del operador)
+                modalRechazoRemitidoOpen: false,
+
+                // Observación registrada (informativo para el operador)
+                modalObservacionRegistradaOpen: false,
+                evaluacionAbierta: true,
 
                 // Remisión/recepción (B4.9 / CTR-04,05)
                 modalRemisionOpen: false,
@@ -827,13 +893,19 @@
                     return (this.expediente?.actuados || []).some(a => a.tipo_actuado?.codigo === 'ACT_ACTIVIDAD_CONTROL');
                 },
 
+                ejecucionSatisfechaParaAvance() {
+                    return this.descargosConfigurados()
+                        ? this.tieneActuado('ACT_COMUNICACION_HALLAZGOS')
+                        : this.tieneActividadControl();
+                },
+
                 puedeAvanzarPorActividadControl() {
                     const actual = this.pasoPorCodigo(this.pasoActivo);
                     return !!actual
                         && actual.codigo === 'ejecucion'
                         && actual.estado === 'activo'
                         && !!this.pasoSiguiente()
-                        && this.tieneActividadControl();
+                        && this.ejecucionSatisfechaParaAvance();
                 },
 
                 puedeEmitirActuado() {
@@ -868,7 +940,7 @@
 
                     // Ejecución: subir la primera actividad de control habilita "Siguiente paso",
                     // pero el paso 4 se marca completado recién al hacer clic aquí.
-                    if (actual && actual.codigo === 'ejecucion' && actual.estado === 'activo' && this.tieneActividadControl()) {
+                    if (actual && actual.codigo === 'ejecucion' && actual.estado === 'activo' && this.ejecucionSatisfechaParaAvance()) {
                         actual.estado = 'completado';
                         actual.mensaje_bloqueo = null;
                         if (siguiente.estado === 'bloqueado') {
@@ -975,7 +1047,7 @@
                         if (ok) {
                             this.expediente = { ...(data.data || data), ...(data.meta || {}) };
 
-                            const pasosValidos = ['recepcion', 'admisibilidad', 'planificacion', 'ejecucion', 'cierre'];
+                            const pasosValidos = ['recepcion', 'admisibilidad', 'planificacion', 'ejecucion', 'descargos', 'cierre'];
                             let pasoGuardado = null;
                             try {
                                 pasoGuardado = sessionStorage.getItem(`paso-activo-${this.expedienteId}`);
@@ -1043,11 +1115,11 @@
                     await this.cargarCatalogoActuados();
                     if (catalogoId) this.verificarRequisitoAdjunto();
                 },
-                async abrirModalActividadControl() {
+                async abrirModalComplementacionDenuncia() {
                     await this.cargarCatalogoActuados();
-                    const cat = (this.catalogoActuados || []).find(c => c.codigo === 'ACT_ACTIVIDAD_CONTROL');
+                    const cat = (this.catalogoActuados || []).find(c => c.codigo === 'ACT_COMPLEMENTACION_DENUNCIA');
                     if (!cat) {
-                        window.apiToast('error', 'No se encontró el tipo \"Actividad de control\". Ejecute el seeder de catálogo.');
+                        window.apiToast('error', 'No se encontro el tipo \"Complementacion de denuncia\". Ejecute el seeder de catalogo.');
                         return;
                     }
                     await this.abrirModalActuado(cat.id, true);
@@ -1070,7 +1142,17 @@
                     if (this.pasoActivo === 'cierre') {
                         return lista.filter(c => (c.codigo || '').startsWith('ACT_INFORME'));
                     }
-                    return lista.filter(c => !(c.codigo || '').startsWith('ACT_INFORME'));
+                    // Actuados de emisión automática o con flujo propio: no se
+                    // ofrecen en el selector manual de "Emitir actuado".
+                    const codigosNoManuales = [
+                        'ACT_REGISTRO_DIGITALIZACION',
+                        'ACT_SOLICITAR_AMPLIACION',
+                        'ACT_APROBAR_AMPLIACION',
+                    ];
+                    return lista.filter(c =>
+                        !(c.codigo || '').startsWith('ACT_INFORME')
+                        && !codigosNoManuales.includes(c.codigo || '')
+                    );
                 },
 
                 estadoActualEtiqueta() {
@@ -1194,6 +1276,7 @@
                         this.requisitos = [];
                     } finally {
                         this.cargandoRequisitos = false;
+                        this.evaluacionAbierta = this.esEvaluacionEditable();
                     }
                 },
 
@@ -1232,25 +1315,23 @@
                             this.detalleObservacion = '';
                             this.forzarRechazo = false;
                             this.quitarActuadoPdf();
-
                             if (this.resultadoEvaluacion?.resultado === 'ACT_RECHAZO') {
                                 // Un solo paso: el rechazo ya se remitió a la Encargada.
-                                // No se recarga porque el operador pierde el acceso.
+                                // No se recarga ni se abre el formato porque el operador pierde el acceso.
                                 window.apiToast('exito', 'Rechazo registrado y enviado a la Encargada.');
-                                this.imprimirBoletaRechazo(data?.actuado_id);
+                                this.modalRechazoRemitidoOpen = true;
                             } else {
                                 window.apiToast('exito', 'Evaluación de admisibilidad registrada.');
                                 await this.recargarTrasAccion();
                                 if (this.resultadoEvaluacion?.resultado === 'ACT_OBSERVACION') {
-                                    const observacion = [...(this.expediente?.actuados || [])]
-                                        .reverse()
-                                        .find(a => a.tipo_actuado?.codigo === 'ACT_OBSERVACION');
-                                    if (observacion) {
-                                        window.imprimirPdf({
-                                            url: `/api/expedientes/${this.expedienteId}/actuados/${observacion.id}/formato-observacion`,
-                                            titulo: 'Formato de observación',
-                                        });
-                                    }
+                                    this.evaluacionAbierta = false;
+                                    this.modalObservacionRegistradaOpen = true;
+                                    this.$nextTick(() => {
+                                        const tarjeta = document.getElementById('tarjeta-subsanacion');
+                                        if (tarjeta) {
+                                            tarjeta.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                        }
+                                    });
                                 }
                             }
                         } else {
@@ -1258,6 +1339,80 @@
                         }
                     } catch (e) {
                         window.apiToast('error', e.message || 'Error al registrar la evaluación.');
+                    } finally {
+                        this.submittingEvaluacion = false;
+                    }
+                },
+
+                seleccionarImpugnacionPdf(event) {
+                    const input = event?.target;
+                    const archivo = input?.files?.[0] ?? null;
+
+                    if (!archivo) {
+                        this.archivoImpugnacion = null;
+                        return;
+                    }
+
+                    const esPdf = archivo.type === 'application/pdf'
+                        || archivo.name.toLowerCase().endsWith('.pdf');
+
+                    if (!esPdf) {
+                        this.archivoImpugnacion = null;
+                        if (input) {
+                            input.value = '';
+                        }
+                        window.apiToast('error', 'Solo se aceptan archivos PDF.');
+                        return;
+                    }
+
+                    if (archivo.size > 10 * 1024 * 1024) {
+                        this.archivoImpugnacion = null;
+                        if (input) {
+                            input.value = '';
+                        }
+                        window.apiToast('error', 'El PDF no puede superar los 10 MB.');
+                        return;
+                    }
+
+                    this.archivoImpugnacion = archivo;
+                },
+
+                quitarImpugnacionPdf() {
+                    this.archivoImpugnacion = null;
+                    const input = document.getElementById('impug-archivo');
+                    if (input) {
+                        input.value = '';
+                    }
+                },
+
+                async remitirImpugnacion() {
+                    if (this.estadoCodigo() !== 'RECHAZADO' || this.submittingEvaluacion) {
+                        return;
+                    }
+
+                    if (!this.archivoImpugnacion) {
+                        window.apiToast('error', 'Debe adjuntar el PDF de la impugnación presentada por el ciudadano.');
+                        return;
+                    }
+
+                    this.submittingEvaluacion = true;
+                    try {
+                        const formData = new FormData();
+                        formData.append('archivo', this.archivoImpugnacion);
+
+                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/impugnacion/remitir`, {
+                            method: 'POST',
+                            body: formData,
+                        });
+
+                        if (ok || status === 201) {
+                            window.apiToast('exito', 'Impugnación remitida. La Encargada de la unidad la resolverá.');
+                            setTimeout(() => { window.location.href = '/expedientes'; }, 1200);
+                        } else {
+                            window.apiToast('error', data?.message || 'No se pudo remitir la impugnación.', data?.errors);
+                        }
+                    } catch (e) {
+                        window.apiToast('error', e.message || 'Error al remitir la impugnación.');
                     } finally {
                         this.submittingEvaluacion = false;
                     }
@@ -1343,7 +1498,7 @@
                     try {
                         const formData = new FormData();
                         if (!this.usaCronograma()) {
-                            formData.append('fecha_limite_propuesta', this.formPlanificacion.fecha_limite_propuesta);
+                            formData.append('dias_habiles_propuestos', this.formPlanificacion.dias_habiles_propuestos);
                         }
                         if (this.archivoPlanificacion) {
                             formData.append('adjunto', this.archivoPlanificacion);
@@ -1354,7 +1509,7 @@
                         });
                         if (ok || status === 201) {
                             window.apiToast('exito', data?.message || 'Planificación registrada correctamente.');
-                            this.formPlanificacion = { descripcion: '', fecha_limite_propuesta: '' };
+                            this.formPlanificacion = { descripcion: '', dias_habiles_propuestos: null };
                             this.archivoPlanificacion = null;
                             await this.recargarTrasAccion();
                         } else {
@@ -1442,12 +1597,9 @@
                         if (ok || status === 201) {
                             const mensaje = data?.message || 'Solicitud de ampliación enviada. El expediente quedó en la bandeja de la Encargada hasta su aprobación.';
                             this.formAmpliacion = { justificacion: '' };
-                            try {
-                                sessionStorage.setItem('avisoBandeja', mensaje);
-                            } catch (e) {
-                                window.apiToast('exito', mensaje);
-                            }
-                            window.location.href = '/expedientes';
+                            this.archivoAmpliacion = null;
+                            this.mensajeAmpliacionEnviada = mensaje;
+                            this.modalAmpliacionEnviadaOpen = true;
                             return;
                         } else {
                             window.apiToast('error', data?.message || 'No se pudo solicitar la ampliación.', data?.errors);
@@ -1456,6 +1608,27 @@
                         window.apiToast('error', e.message || 'Error al solicitar la ampliación.');
                     } finally {
                         this.submittingAmpliacion = false;
+                    }
+                },
+
+                async submitAprobarAmpliacion() {
+                    this.submittingAprobarAmpliacion = true;
+                    try {
+                        const { ok, status, data } = await window.apiFetch(`/api/expedientes/${this.expedienteId}/ampliacion/aprobar`, {
+                            method: 'POST',
+                        });
+                        if (ok || status === 201) {
+                            const mensaje = data?.message || 'Ampliación aprobada. El expediente regresó a ejecución en la bandeja del operador.';
+                            this.mensajeAmpliacionAprobada = mensaje;
+                            this.modalAmpliacionAprobadaOpen = true;
+                            return;
+                        } else {
+                            window.apiToast('error', data?.message || 'No se pudo aprobar la ampliación.', data?.errors);
+                        }
+                    } catch (e) {
+                        window.apiToast('error', e.message || 'Error al aprobar la ampliación.');
+                    } finally {
+                        this.submittingAprobarAmpliacion = false;
                     }
                 },
 
@@ -1742,7 +1915,7 @@
                         if (ok || status === 201) {
                             window.apiToast('exito', data?.message || 'Subsanación rechazada y enviada a la Encargada.');
                             this.limpiarArchivosSubsanacion();
-                            this.imprimirBoletaRechazo(data?.actuado_id);
+                            this.modalRechazoRemitidoOpen = true;
                         } else {
                             this.errorSubsanacion = data?.message || 'No se pudo rechazar la subsanación.';
                             if (data?.errors) window.apiToast('error', this.errorSubsanacion, data.errors);
