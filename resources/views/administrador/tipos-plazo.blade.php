@@ -4,7 +4,7 @@
 @section('subtitulo', 'Administre el catálogo técnico de relojes. Los códigos referenciados no se eliminan; pueden desactivarse.')
 
 @section('contenido')
-<div class="p-6 space-y-6" x-data="tiposPlazoAdmin()" x-init="cargar(); cargarSubtipos()">
+<div class="p-6 space-y-6" x-data="tiposPlazoAdmin()" x-init="cargar(); cargarSubtipos()" @keydown.escape.window="if (modal) cerrarModal(); if (modalSubtipo) cerrarModalSubtipo()">
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         <div class="px-6 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -84,7 +84,7 @@
     </div>
 
     <div x-show="modal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6" @click.outside="modal=false">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
             <h3 class="text-lg font-bold mb-4" x-text="form.id ? 'Editar tipo de plazo' : 'Nuevo tipo de plazo'"></h3>
             <form @submit.prevent="guardar()" class="space-y-3">
                 <div><label class="block text-xs font-medium mb-1">Código técnico *</label><input x-model="form.codigo" required :disabled="!!form.id" class="w-full border rounded-lg px-3 py-2 text-sm font-mono" placeholder="EJECUCION"><p class="text-xs text-slate-500 mt-1">No se puede modificar después de crear el tipo.</p></div>
@@ -93,13 +93,13 @@
                 <div><label class="block text-xs font-medium mb-1">Orden</label><input type="number" min="0" x-model="form.orden" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
                 <div><label class="block text-xs font-medium mb-1">Descripción</label><textarea x-model="form.descripcion" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea></div>
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="form.activo"> Disponible para nuevas configuraciones</label>
-                <div class="flex justify-end gap-2 pt-2"><button type="button" @click="modal=false" class="px-4 py-2 rounded-lg border text-sm">Cancelar</button><button type="submit" class="px-4 py-2 rounded-lg bg-[#0F4C3A] text-white text-sm">Guardar</button></div>
+                <div class="flex justify-end gap-2 pt-2"><button type="button" @click="cerrarModal()" class="px-4 py-2 rounded-lg border text-sm">Cancelar</button><button type="submit" :disabled="guardando" class="px-4 py-2 rounded-lg bg-[#0F4C3A] text-white text-sm disabled:opacity-60">Guardar</button></div>
             </form>
         </div>
     </div>
 
     <div x-show="modalSubtipo" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6" @click.outside="modalSubtipo=false">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
             <h3 class="text-lg font-bold mb-4" x-text="formSubtipo.id ? 'Editar subtipo de plazo' : 'Nuevo subtipo de plazo'"></h3>
             <form @submit.prevent="guardarSubtipo()" class="space-y-3">
                 <div><label class="block text-xs font-medium mb-1">Código técnico *</label><input x-model="formSubtipo.codigo" required :disabled="!!formSubtipo.id" class="w-full border rounded-lg px-3 py-2 text-sm font-mono" placeholder="JURISDICCIONAL"><p class="text-xs text-slate-500 mt-1">No se puede modificar después de crear el subtipo.</p></div>
@@ -109,7 +109,7 @@
                 <div><label class="block text-xs font-medium mb-1">Descripción</label><textarea x-model="formSubtipo.descripcion" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea></div>
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="formSubtipo.es_naturaleza_expediente"> Disponible como naturaleza al abrir un expediente</label>
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="formSubtipo.activo"> Disponible para nuevas configuraciones</label>
-                <div class="flex justify-end gap-2 pt-2"><button type="button" @click="modalSubtipo=false" class="px-4 py-2 rounded-lg border text-sm">Cancelar</button><button type="submit" class="px-4 py-2 rounded-lg bg-[#0F4C3A] text-white text-sm">Guardar</button></div>
+                <div class="flex justify-end gap-2 pt-2"><button type="button" @click="cerrarModalSubtipo()" class="px-4 py-2 rounded-lg border text-sm">Cancelar</button><button type="submit" :disabled="guardandoSubtipo" class="px-4 py-2 rounded-lg bg-[#0F4C3A] text-white text-sm disabled:opacity-60">Guardar</button></div>
             </form>
         </div>
     </div>
@@ -117,9 +117,9 @@
 <script>
 function tiposPlazoAdmin(){
     return {
-        tipos:[], estados:[], cargando:false, error:null, modal:false, q:'',
+        tipos:[], estados:[], cargando:false, error:null, modal:false, guardando:false, _snapshot:null, q:'',
         form:{id:null,codigo:'',nombre:'',estado_id:'',descripcion:'',activo:true,orden:0},
-        subtipos:[], tiposPlazo:[], cargandoSubtipos:false, modalSubtipo:false, qSubtipo:'',
+        subtipos:[], tiposPlazo:[], cargandoSubtipos:false, modalSubtipo:false, guardandoSubtipo:false, _snapshotSubtipo:null, qSubtipo:'',
         formSubtipo:{id:null,codigo:'',tipo_plazo:'',nombre:'',descripcion:'',activo:true,es_naturaleza_expediente:false,orden:0},
         get tiposFiltrados(){ const q=this.q.trim().toLowerCase(); return !q ? this.tipos : this.tipos.filter(t => `${t.codigo} ${t.nombre}`.toLowerCase().includes(q)); },
         get subtiposFiltrados(){ const q=this.qSubtipo.trim().toLowerCase(); return !q ? this.subtipos : this.subtipos.filter(s => `${s.codigo} ${s.nombre} ${s.tipo_plazo}`.toLowerCase().includes(q)); },
@@ -132,19 +132,21 @@ function tiposPlazoAdmin(){
             } catch(e){ this.error=e.message; } finally { this.cargando=false; }
         },
         filtrar(){},
-        abrirCrear(){ this.form={id:null,codigo:'',nombre:'',estado_id:'',descripcion:'',activo:true,orden:this.tipos.length+1}; this.modal=true; },
-        abrirEditar(t){ this.form={id:t.id,codigo:t.codigo,nombre:t.nombre,estado_id:t.estado_id?String(t.estado_id):'',descripcion:t.descripcion||'',activo:!!t.activo,orden:t.orden}; this.modal=true; },
+        abrirCrear(){ this.error=null; this.form={id:null,codigo:'',nombre:'',estado_id:'',descripcion:'',activo:true,orden:this.tipos.length+1}; this._snapshot=window.snapshotFormulario(this.form); this.modal=true; },
+        abrirEditar(t){ this.error=null; this.form={id:t.id,codigo:t.codigo,nombre:t.nombre,estado_id:t.estado_id?String(t.estado_id):'',descripcion:t.descripcion||'',activo:!!t.activo,orden:t.orden}; this._snapshot=window.snapshotFormulario(this.form); this.modal=true; },
+        cerrarModal(forzar=false){ if(this.guardando && !forzar) return; if(!forzar && !window.confirmarDescartar(this.form, this._snapshot)) return; this.modal=false; this.error=null; },
         async guardar(){
-            this.error=null;
+            this.error=null; this.guardando=true;
             try{
                 const body={...this.form, estado_id:this.form.estado_id===''?null:Number(this.form.estado_id)};
                 const url=this.form.id?`/api/admin/catalogo-tipos-plazo/${this.form.id}`:'/api/admin/catalogo-tipos-plazo';
                 const {ok,data}=await window.apiFetch(url,{method:this.form.id?'PUT':'POST',body});
                 if(!ok) throw new Error(data?.message||Object.values(data?.errors||{}).flat()[0]||'Error');
+                this._snapshot=window.snapshotFormulario(this.form);
                 this.modal=false;
                 if(window.apiToast) window.apiToast('exito', data.message||'Guardado');
                 await this.cargar();
-            } catch(e){ this.error=e.message; }
+            } catch(e){ this.error=e.message; } finally { this.guardando=false; }
         },
         async eliminar(t){
             if(!confirm(`¿Eliminar ${t.codigo}?`)) return;
@@ -163,18 +165,20 @@ function tiposPlazoAdmin(){
                 this.subtipos=data.data||[]; this.tiposPlazo=data.tipos_plazo||[];
             } catch(e){ this.error=e.message; } finally { this.cargandoSubtipos=false; }
         },
-        abrirSubtipoCrear(){ this.formSubtipo={id:null,codigo:'',tipo_plazo:this.tiposPlazo[0]?.codigo||'',nombre:'',descripcion:'',activo:true,es_naturaleza_expediente:false,orden:this.subtipos.length+1}; this.modalSubtipo=true; },
-        abrirSubtipoEditar(s){ this.formSubtipo={id:s.id,codigo:s.codigo,tipo_plazo:s.tipo_plazo,nombre:s.nombre,descripcion:s.descripcion||'',activo:!!s.activo,es_naturaleza_expediente:!!s.es_naturaleza_expediente,orden:s.orden}; this.modalSubtipo=true; },
+        abrirSubtipoCrear(){ this.error=null; this.formSubtipo={id:null,codigo:'',tipo_plazo:this.tiposPlazo[0]?.codigo||'',nombre:'',descripcion:'',activo:true,es_naturaleza_expediente:false,orden:this.subtipos.length+1}; this._snapshotSubtipo=window.snapshotFormulario(this.formSubtipo); this.modalSubtipo=true; },
+        abrirSubtipoEditar(s){ this.error=null; this.formSubtipo={id:s.id,codigo:s.codigo,tipo_plazo:s.tipo_plazo,nombre:s.nombre,descripcion:s.descripcion||'',activo:!!s.activo,es_naturaleza_expediente:!!s.es_naturaleza_expediente,orden:s.orden}; this._snapshotSubtipo=window.snapshotFormulario(this.formSubtipo); this.modalSubtipo=true; },
+        cerrarModalSubtipo(forzar=false){ if(this.guardandoSubtipo && !forzar) return; if(!forzar && !window.confirmarDescartar(this.formSubtipo, this._snapshotSubtipo)) return; this.modalSubtipo=false; this.error=null; },
         async guardarSubtipo(){
-            this.error=null;
+            this.error=null; this.guardandoSubtipo=true;
             try{
                 const url=this.formSubtipo.id?`/api/admin/catalogo-subtipos-plazo/${this.formSubtipo.id}`:'/api/admin/catalogo-subtipos-plazo';
                 const {ok,data}=await window.apiFetch(url,{method:this.formSubtipo.id?'PUT':'POST',body:this.formSubtipo});
                 if(!ok) throw new Error(data?.message||Object.values(data?.errors||{}).flat()[0]||'Error');
+                this._snapshotSubtipo=window.snapshotFormulario(this.formSubtipo);
                 this.modalSubtipo=false;
                 if(window.apiToast) window.apiToast('exito', data.message||'Guardado');
                 await this.cargarSubtipos();
-            } catch(e){ this.error=e.message; }
+            } catch(e){ this.error=e.message; } finally { this.guardandoSubtipo=false; }
         },
         async eliminarSubtipo(s){
             if(!confirm(`¿Eliminar ${s.codigo}?`)) return;

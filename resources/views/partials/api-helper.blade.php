@@ -53,6 +53,29 @@
         }));
     };
 
+    // snapshotFormulario / confirmarDescartar: protegen los modales frente a cierres accidentales.
+    window.snapshotFormulario = function (form) {
+        const normalizar = (valor) => {
+            if (valor === null || valor === undefined) {
+                return '';
+            }
+            if (typeof valor === 'object') {
+                return JSON.stringify(valor);
+            }
+            return String(valor);
+        };
+        return JSON.stringify(Object.fromEntries(
+            Object.entries(form || {}).map(([clave, valor]) => [clave, normalizar(valor)])
+        ));
+    };
+
+    window.confirmarDescartar = function (form, snapshot, adicionalCambio = false) {
+        if (adicionalCambio || window.snapshotFormulario(form) !== snapshot) {
+            return window.confirm('Hay cambios sin guardar. ¿Descartarlos?');
+        }
+        return true;
+    };
+
     // imprimirPdf: abre el documento en una nueva ventana y dispara la
     // impresi?n ah? para conservar el HTML/estilos originales (logo, QR, colores).
     window.imprimirPdf = async function ({ url, titulo = 'Documento PDF', alCerrar = null } = {}) {

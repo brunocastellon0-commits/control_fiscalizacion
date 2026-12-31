@@ -44,8 +44,8 @@
         </div>
     </div>
 
-    <div x-show="modal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6" @click.outside="modal=false">
+    <div x-show="modal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" @keydown.escape.window="if (modal) cerrarModal()">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
             <h3 class="text-lg font-bold mb-4" x-text="form.id ? 'Editar estado' : 'Nuevo estado'"></h3>
             <form @submit.prevent="guardar()" class="space-y-3">
                 <div><label class="block text-xs font-medium mb-1">Código *</label><input x-model="form.codigo" required class="w-full border rounded-lg px-3 py-2 text-sm font-mono" placeholder="EN_EVALUACION"></div>
@@ -53,7 +53,7 @@
                 <div><label class="block text-xs font-medium mb-1">Estado padre</label><select x-model="form.estado_padre_id" class="w-full border rounded-lg px-3 py-2 text-sm"><option value="">(Sin padre)</option><template x-for="p in padres" :key="p.id"><option :value="String(p.id)" x-text="`${p.codigo} - ${p.nombre}`"></option></template></select></div>
                 <div class="flex gap-4 text-sm"><label class="flex items-center gap-2"><input type="checkbox" x-model="form.activo"> Activo</label><label class="flex items-center gap-2"><input type="checkbox" x-model="form.es_final"> Estado final</label><label class="flex items-center gap-2"><input type="checkbox" x-model="form.es_critico"> Crítico</label></div>
                 <p class="text-xs text-slate-500">Los estados críticos o referenciados no se pueden desactivar ni eliminar.</p>
-                <div class="flex justify-end gap-2 pt-2"><button type="button" @click="modal=false" class="px-4 py-2 rounded-lg border text-sm">Cancelar</button><button type="submit" class="px-4 py-2 rounded-lg bg-[#0F4C3A] text-white text-sm">Guardar</button></div>
+                <div class="flex justify-end gap-2 pt-2"><button type="button" @click="cerrarModal()" class="px-4 py-2 rounded-lg border text-sm">Cancelar</button><button type="submit" :disabled="guardando" class="px-4 py-2 rounded-lg bg-[#0F4C3A] text-white text-sm disabled:opacity-60">Guardar</button></div>
             </form>
         </div>
     </div>
@@ -61,13 +61,14 @@
 <script>
 function estadosAdmin(){
     return {
-        estados:[], padres:[], cargando:false, error:null, modal:false, q:'',
+        estados:[], padres:[], cargando:false, error:null, modal:false, guardando:false, _snapshot:null, q:'',
         form:{id:null,codigo:'',nombre:'',estado_padre_id:'',activo:true,es_final:false,es_critico:false},
         mensajeError(data){ return Object.values(data?.errors||{}).flat()[0]||data?.message||'Error al procesar la solicitud.'; },
         async cargar(){ this.cargando=true; this.error=null; try{ const url='/api/admin/catalogo-estados'+(this.q?`?buscar=${encodeURIComponent(this.q)}`:''); const {ok,data}=await window.apiFetch(url); if(!ok) throw new Error(this.mensajeError(data)); this.estados=data.data||[]; this.padres=data.padres||[]; } catch(e){ this.error=e.message; } finally { this.cargando=false; } },
-        abrirCrear(){ this.form={id:null,codigo:'',nombre:'',estado_padre_id:'',activo:true,es_final:false,es_critico:false}; this.modal=true; },
-        abrirEditar(e){ this.form={id:e.id,codigo:e.codigo,nombre:e.nombre,estado_padre_id:e.estado_padre_id?String(e.estado_padre_id):'',activo:!!e.activo,es_final:!!e.es_final,es_critico:!!e.es_critico}; this.modal=true; },
-        async guardar(){ this.error=null; try{ const body={...this.form, estado_padre_id:this.form.estado_padre_id===''?null:Number(this.form.estado_padre_id)}; const url=this.form.id?`/api/admin/catalogo-estados/${this.form.id}`:'/api/admin/catalogo-estados'; const {ok,data}=await window.apiFetch(url,{method:this.form.id?'PUT':'POST', body}); if(!ok) throw new Error(this.mensajeError(data)); this.modal=false; if(window.apiToast) window.apiToast('exito', data.message||'Guardado'); await this.cargar(); } catch(e){ this.error=e.message; } },
+        abrirCrear(){ this.error=null; this.form={id:null,codigo:'',nombre:'',estado_padre_id:'',activo:true,es_final:false,es_critico:false}; this._snapshot=window.snapshotFormulario(this.form); this.modal=true; },
+        abrirEditar(e){ this.error=null; this.form={id:e.id,codigo:e.codigo,nombre:e.nombre,estado_padre_id:e.estado_padre_id?String(e.estado_padre_id):'',activo:!!e.activo,es_final:!!e.es_final,es_critico:!!e.es_critico}; this._snapshot=window.snapshotFormulario(this.form); this.modal=true; },
+        cerrarModal(forzar=false){ if(this.guardando && !forzar) return; if(!forzar && !window.confirmarDescartar(this.form, this._snapshot)) return; this.modal=false; this.error=null; },
+        async guardar(){ this.error=null; this.guardando=true; try{ const body={...this.form, estado_padre_id:this.form.estado_padre_id===''?null:Number(this.form.estado_padre_id)}; const url=this.form.id?`/api/admin/catalogo-estados/${this.form.id}`:'/api/admin/catalogo-estados'; const {ok,data}=await window.apiFetch(url,{method:this.form.id?'PUT':'POST', body}); if(!ok) throw new Error(this.mensajeError(data)); this._snapshot=window.snapshotFormulario(this.form); this.modal=false; if(window.apiToast) window.apiToast('exito', data.message||'Guardado'); await this.cargar(); } catch(e){ this.error=e.message; } finally { this.guardando=false; } },
         async eliminar(e){ if(!confirm(`¿Eliminar ${e.codigo}?`)) return; try{ const {ok,data}=await window.apiFetch(`/api/admin/catalogo-estados/${e.id}`,{method:'DELETE'}); if(!ok) throw new Error(this.mensajeError(data)); if(window.apiToast) window.apiToast('exito', data.message||'Listo'); await this.cargar(); } catch(err){ this.error=err.message; } },
     }
 }

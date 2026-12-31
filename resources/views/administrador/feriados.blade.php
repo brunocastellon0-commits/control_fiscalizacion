@@ -291,12 +291,12 @@
     <div
         x-show="modalAbierto"
         x-cloak
+        @keydown.escape.window="if (modalAbierto) cerrarModal()"
         class="fixed inset-0 z-50 bg-black/40
                flex items-center justify-center p-4"
     >
 
         <div
-            @click.outside="cerrarModal()"
             class="bg-white rounded-xl shadow-xl
                    w-full max-w-md"
         >
@@ -523,6 +523,8 @@ function gestionFeriados() {
 
         modalAbierto: false,
 
+        _snapshot: null,
+
         modoEdicion: false,
 
         guardando: false,
@@ -747,6 +749,8 @@ function gestionFeriados() {
 
             };
 
+            this._snapshot = window.snapshotFormulario(this.form);
+
             this.modalAbierto = true;
 
         },
@@ -774,14 +778,20 @@ function gestionFeriados() {
 
             };
 
+            this._snapshot = window.snapshotFormulario(this.form);
+
             this.modalAbierto = true;
 
         },
 
 
-        cerrarModal() {
+        cerrarModal(forzar = false) {
 
-            if (this.guardando) {
+            if (this.guardando && !forzar) {
+                return;
+            }
+
+            if (!forzar && !window.confirmarDescartar(this.form, this._snapshot)) {
                 return;
             }
 
@@ -861,7 +871,7 @@ function gestionFeriados() {
                 );
 
 
-                this.cerrarModal();
+                this.cerrarModal(true);
 
                 await this.cargar();
 

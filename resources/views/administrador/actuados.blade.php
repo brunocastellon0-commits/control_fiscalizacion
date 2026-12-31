@@ -130,9 +130,9 @@
         </div>
     </div>
     <!-- MODAL -->
-    <div x-show="modalAbierto" x-cloak>
+    <div x-show="modalAbierto" x-cloak @keydown.escape.window="if (modalAbierto) cerrarModal()">
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-            <div class="bg-white rounded-xl shadow-xl w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto" @click.outside="cerrarModal()">
+            <div class="bg-white rounded-xl shadow-xl w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between mb-4">
                     <h2 class="text-lg font-bold text-slate-800" x-text="editando ? 'Editar tipo de actuado' : 'Nuevo tipo de actuado'"></h2>
                     <button @click="cerrarModal()" class="text-gray-500 hover:text-slate-800"><i class="fa-solid fa-xmark"></i></button>
@@ -287,6 +287,7 @@ function gestionCatalogoActuados() {
         error: null,
         modalAbierto: false,
         editando: null,
+        _snapshot: null,
         errores: {},
         filtros: { buscar: '', reglamento_id: '', fase: '', rol_id: '', activo: '' },
         pagina: 1,
@@ -330,6 +331,7 @@ function gestionCatalogoActuados() {
             this.editando = null; this.errores = {}; this.error = null;
             this.formulario = this.formVacio();
             if (this.fases.length) this.formulario.fase = this.fases[0];
+            this._snapshot = window.snapshotFormulario(this.formulario);
             this.modalAbierto = true;
         },
         abrirEditar(a) {
@@ -345,9 +347,10 @@ function gestionCatalogoActuados() {
                 descripcion: a.descripcion || '',
                 roles_asignados: (a.roles_asignados_completos || a.roles_asignados || []).map(r => ({ rol_id: r.id, reglamento_id: r.reglamento_id ?? '' })),
             };
+            this._snapshot = window.snapshotFormulario(this.formulario);
             this.modalAbierto = true;
         },
-        cerrarModal() { if (this.guardando) return; this.modalAbierto = false; this.errores = {}; },
+        cerrarModal(forzar = false) { if (this.guardando && !forzar) return; if (!forzar && !window.confirmarDescartar(this.formulario, this._snapshot)) return; this.modalAbierto = false; this.errores = {}; },
         agregarRol() { this.formulario.roles_asignados.push({ rol_id: '', reglamento_id: '' }); },
         quitarRol(i) { this.formulario.roles_asignados.splice(i,1); },
         payload() {
@@ -380,6 +383,7 @@ function gestionCatalogoActuados() {
                     if (data?.errors) this.errores = Object.fromEntries(Object.entries(data.errors).map(([k,v]) => [k, Array.isArray(v)?v[0]:v]));
                     throw new Error(data?.message || 'No se pudo guardar el tipo de actuado.');
                 }
+                this._snapshot = window.snapshotFormulario(this.formulario);
                 this.modalAbierto = false;
                 if (window.apiToast) window.apiToast('exito', data.message || 'Guardado.');
                 await this.cargar();

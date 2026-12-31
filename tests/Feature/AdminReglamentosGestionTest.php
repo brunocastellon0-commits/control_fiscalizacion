@@ -296,3 +296,31 @@ test('el admin puede abrir el listado y el detalle de reglamentos', function ():
         ->assertSuccessful()
         ->assertSee('Configuración de reglamento', false);
 });
+
+test('el gestor de parametros de plazo y el detalle del reglamento comparten la misma interfaz', function (): void {
+    $admin = reglamentoAdminUsuario(Rol::CODIGO_ADMIN);
+    $reglamento = Reglamento::factory()->create([
+        'estado_publicacion' => Reglamento::ESTADO_BORRADOR,
+        'activo' => false,
+    ]);
+
+    $this->actingAs($admin)
+        ->get('/administrador/parametros')
+        ->assertSuccessful()
+        ->assertSee('parametrosPlazoFactory({})', false)
+        ->assertSee('Clasificación del plazo', false)
+        ->assertSee('bg-gray-50 text-slate-600', false)
+        ->assertDontSee('Base legal / nota', false)
+        ->assertDontSee('precargarPlantilla', false);
+
+    $this->actingAs($admin)
+        ->get("/administrador/reglamentos/{$reglamento->id}")
+        ->assertSuccessful()
+        ->assertSee('parametrosPlazoFactory({reglamentoId})', false)
+        ->assertSee(':congelado="!!reglamento?.esta_congelado"', false)
+        ->assertSee('Clasificación del plazo', false)
+        ->assertSee('bg-[#0F4C3A] text-white', false)
+        ->assertSee('Base legal / nota', false)
+        ->assertDontSee('precargarPlantilla', false)
+        ->assertDontSee('x-model="formPlazo.base_legal"', false);
+});

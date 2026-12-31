@@ -86,8 +86,8 @@
         </div>
     </div>
 
-    <div x-show="modalAbierto" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-        <div class="bg-white rounded-xl shadow-xl w-full max-w-3xl p-6 max-h-[92vh] overflow-y-auto" @click.outside="cerrarModal()">
+    <div x-show="modalAbierto" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" @keydown.escape.window="if (modalAbierto) cerrarModal()">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-3xl p-6 max-h-[92vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
                 <div>
                     <h2 class="text-lg font-bold text-slate-800" x-text="editando ? 'Editar reglamento' : 'Nuevo reglamento (borrador)'"></h2>
@@ -154,7 +154,7 @@
 function gestionReglamentos() {
     return {
         reglamentos: [], rolesSorteo: [], estadosPublicacion: [], cargando: false, guardando: false, error: null,
-        modalAbierto: false, editando: null, paso: 1,
+        modalAbierto: false, editando: null, paso: 1, _snapshot: null,
         filtros: { buscar: '', estado_publicacion: '' },
         formulario: { codigo:'', nombre:'', version:'1.0', vigente_desde:'', vigente_hasta:'', rol_sorteo_id:'', documento:null },
         async cargar() {
@@ -173,9 +173,9 @@ function gestionReglamentos() {
         badgeEstado(r){
             return { 'BORRADOR':'bg-gray-100 text-gray-700', 'PUBLICADO':'bg-blue-100 text-blue-700', 'VIGENTE':'bg-green-100 text-green-700', 'HISTORICO':'bg-amber-100 text-amber-800' }[r.estado_publicacion] || 'bg-gray-100 text-gray-700';
         },
-        abrirCrear(){ this.editando=null; this.error=null; this.paso=1; this.formulario={codigo:'',nombre:'',version:'1.0',vigente_desde:'',vigente_hasta:'',rol_sorteo_id:'',documento:null}; this.modalAbierto=true; },
-        abrirEditar(r){ this.editando=r; this.error=null; this.paso=1; this.formulario={codigo:r.codigo,nombre:r.nombre,version:r.version,vigente_desde:r.vigente_desde||'',vigente_hasta:r.vigente_hasta||'',rol_sorteo_id:r.rol_sorteo?.id||'',documento:null}; this.modalAbierto=true; },
-        cerrarModal(){ if(!this.guardando) this.modalAbierto=false; },
+        abrirCrear(){ this.editando=null; this.error=null; this.paso=1; this.formulario={codigo:'',nombre:'',version:'1.0',vigente_desde:'',vigente_hasta:'',rol_sorteo_id:'',documento:null}; this._snapshot=window.snapshotFormulario(this.formulario); this.modalAbierto=true; },
+        abrirEditar(r){ this.editando=r; this.error=null; this.paso=1; this.formulario={codigo:r.codigo,nombre:r.nombre,version:r.version,vigente_desde:r.vigente_desde||'',vigente_hasta:r.vigente_hasta||'',rol_sorteo_id:r.rol_sorteo?.id||'',documento:null}; this._snapshot=window.snapshotFormulario(this.formulario); this.modalAbierto=true; },
+        cerrarModal(forzar=false){ if(this.guardando && !forzar) return; if(!forzar && !window.confirmarDescartar(this.formulario, this._snapshot)) return; this.modalAbierto=false; this.error=null; },
         async guardar(){
             if (!this.editando && this.paso === 1) { this.paso = 2; return; }
             this.guardando=true; this.error=null;
@@ -194,6 +194,7 @@ function gestionReglamentos() {
                 const resp = await fetch(url, { method: 'POST', headers: { 'Accept':'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With':'XMLHttpRequest' }, credentials:'same-origin', body: fd });
                 const data = await resp.json().catch(()=> ({}));
                 if (!resp.ok) throw new Error(data?.message || Object.values(data?.errors||{}).flat()[0] || 'No se pudo guardar.');
+                this._snapshot=window.snapshotFormulario(this.formulario);
                 this.modalAbierto=false;
                 if(window.apiToast) window.apiToast('exito', data.message || 'Guardado.');
                 if (!this.editando && data?.data?.id) { window.location.href = `/administrador/reglamentos/${data.data.id}?tab=plazos`; return; }

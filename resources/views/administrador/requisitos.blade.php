@@ -207,10 +207,10 @@
     </div>
 
     <!-- MODAL CREAR / EDITAR -->
-    <div x-show="modalAbierto" x-cloak>
+    <div x-show="modalAbierto" x-cloak @keydown.escape.window="if (modalAbierto) cerrarModal()">
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
 
-            <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6" @click.outside="cerrarModal()">
+            <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
 
                 <div class="flex items-center justify-between mb-4">
                     <h2
@@ -349,6 +349,7 @@ function gestionRequisitos() {
         error: null,
         modalAbierto: false,
         editando: null,
+        _snapshot: null,
         errores: {},
         filtros: {
             buscar: '',
@@ -450,6 +451,7 @@ function gestionRequisitos() {
                 es_critico: false,
                 activo: true,
             };
+            this._snapshot = window.snapshotFormulario(this.formulario);
             this.modalAbierto = true;
         },
 
@@ -464,11 +466,15 @@ function gestionRequisitos() {
                 es_critico: Boolean(requisito.es_critico),
                 activo: Boolean(requisito.activo),
             };
+            this._snapshot = window.snapshotFormulario(this.formulario);
             this.modalAbierto = true;
         },
 
-        cerrarModal() {
-            if (this.guardando) {
+        cerrarModal(forzar = false) {
+            if (this.guardando && !forzar) {
+                return;
+            }
+            if (!forzar && !window.confirmarDescartar(this.formulario, this._snapshot)) {
                 return;
             }
 
@@ -506,6 +512,7 @@ function gestionRequisitos() {
                     throw new Error(data?.message || 'No se pudo guardar el requisito.');
                 }
 
+                this._snapshot = window.snapshotFormulario(this.formulario);
                 this.modalAbierto = false;
 
                 if (window.apiToast) {

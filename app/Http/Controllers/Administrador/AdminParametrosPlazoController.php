@@ -68,13 +68,12 @@ class AdminParametrosPlazoController extends Controller
         $this->assertUnico($datos, $parametroPlazo->id);
 
         if ($parametroPlazo->plazos()->exists()) {
-            // no cambiar semántica de parámetro ya usado: solo permitir activar/desactivar/base_legal
+            // no cambiar semántica de parámetro ya usado: solo permitir activar/desactivar
             $parametroPlazo->update([
-                'base_legal' => $datos['base_legal'] ?? null,
                 'activo' => $datos['activo'] ?? $parametroPlazo->activo,
             ]);
 
-            return response()->json(['message' => 'Parámetro ya usado en plazos: solo se actualizó base legal/activo (conservando integridad histórica).', 'data' => $this->formatear($parametroPlazo->fresh('reglamento:id,codigo,nombre,version,estado_publicacion'))]);
+            return response()->json(['message' => 'Parámetro ya usado en plazos: solo se actualizó el estado activo (conservando integridad histórica).', 'data' => $this->formatear($parametroPlazo->fresh('reglamento:id,codigo,nombre,version,estado_publicacion'))]);
         }
 
         $parametroPlazo->update($datos);
@@ -135,7 +134,7 @@ class AdminParametrosPlazoController extends Controller
             throw ValidationException::withMessages(['dias_habiles' => 'Los días hábiles son obligatorios cuando el modo de cálculo es por días hábiles.']);
         }
         if (($datos['modo_calculo'] ?? null) === ParametroPlazo::MODO_FECHA_MPA) {
-            $datos['dias_habiles'] = $datos['dias_habiles'] ?? null; // informativo opcional
+            $datos['dias_habiles'] = null;
         }
 
         return $datos;

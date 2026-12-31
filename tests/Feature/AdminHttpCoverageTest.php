@@ -18,6 +18,9 @@ function ahcRutasPanel(): array
         '/administrador/usuarios',
         '/administrador/feriados',
         '/administrador/requisitos',
+        '/administrador/tipos-plazo',
+        '/administrador/parametros',
+        '/administrador/reglamentos',
         '/administrador/monitoreo',
     ];
 }

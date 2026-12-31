@@ -212,6 +212,7 @@
 
 <body class="h-full bg-gris-claro antialiased">
     @include('partials.api-helper')
+    @include('partials.parametros-plazo-js')
 
     @php
         $usuarioAutenticado = auth()->user();

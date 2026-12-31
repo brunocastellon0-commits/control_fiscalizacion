@@ -137,8 +137,8 @@
         {{-- MODAL CREAR/EDITAR --}}
         <div x-show="modalAbierto" x-cloak
              class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-             @keydown.escape.window="cerrarModal()">
-            <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6" @click.outside="cerrarModal()">
+             @keydown.escape.window="if (modalAbierto) cerrarModal()">
+            <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
                 <div class="flex items-center justify-between mb-4">
                     <h2 class="text-lg font-bold text-grafito" x-text="modoEdicion ? 'Editar usuario' : 'Nuevo usuario'"></h2>
                     <button @click="cerrarModal()" class="text-gris hover:text-grafito"><i class="fa-solid fa-xmark"></i></button>
@@ -241,6 +241,7 @@
                 _debounce: null,
 
                 modalAbierto: false,
+                _snapshot: null,
                 modoEdicion: false,
                 guardando: false,
                 erroresForm: '',
@@ -280,6 +281,7 @@
                     this.modoEdicion = false;
                     this.erroresForm = '';
                     this.form = { id: null, ci: '', nombres: '', apellidos: '', cargo: '', username: '', password: '', rol_id: '', unidad_id: '' };
+                    this._snapshot = window.snapshotFormulario(this.form);
                     this.modalAbierto = true;
                 },
 
@@ -297,10 +299,17 @@
                         rol_id: usuario.rol?.id ?? '',
                         unidad_id: usuario.unidad?.id ?? '',
                     };
+                    this._snapshot = window.snapshotFormulario(this.form);
                     this.modalAbierto = true;
                 },
 
-                cerrarModal() {
+                cerrarModal(forzar = false) {
+                    if (this.guardando && !forzar) {
+                        return;
+                    }
+                    if (!forzar && !window.confirmarDescartar(this.form, this._snapshot)) {
+                        return;
+                    }
                     this.modalAbierto = false;
                 },
 
@@ -326,7 +335,7 @@
                         }
 
                         window.apiToast('exito', this.modoEdicion ? 'Usuario actualizado correctamente.' : 'Usuario creado correctamente.');
-                        this.cerrarModal();
+                        this.cerrarModal(true);
                         await this.cargar();
                     } catch (e) {
                         if (!this.erroresForm) {
